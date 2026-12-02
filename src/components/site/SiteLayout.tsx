@@ -213,7 +213,7 @@ export function SiteFooter() {
             <Link to="/contact" className="hover:text-gold">Contact</Link>
           </nav>
         </div>
-        <div className="mx-auto max-w-7xl px-5 pb-6 text-xs text-ink-foreground/40 lg:px-8">
+        <div className="mx-auto max-w-7xl px-5 pb-6 text-center text-xs text-ink-foreground/40 lg:px-8">
           Développé par <a href={DEVELOPER.site} target="_blank" rel="noreferrer noopener" className="text-gold/80 hover:underline">{DEVELOPER.name}</a> - <a href={DEVELOPER.whatsapp} target="_blank" rel="noreferrer noopener" className="text-gold/80 hover:underline">{DEVELOPER.phone}</a>
         </div>
       </div>
