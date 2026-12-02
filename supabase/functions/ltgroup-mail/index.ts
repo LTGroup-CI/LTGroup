@@ -4,9 +4,12 @@ const LOGO_URL =
   "https://ltgroup-ci.com/media/logo.jpg";
 const SITE_URL = "https://ltgroup-ci.com";
 const NOTIFY_LIST = [
-  "lightterragroup@gmail.com",
-  "raissaamon@ltgroup-ci.com",
   "contact@ltgroup-ci.com",
+  "raissa.amon@ltgroup-ci.com",
+  "amonraissa93@gmail.com",
+  "francis.bouma2019@gmail.com",
+  "ligthtteragroup@gmail.com",
+  "lightterragroup@gmail.com",
 ];
 
 type Payload = Record<string, unknown>;
@@ -214,6 +217,14 @@ export default {
           ),
         });
 
+        await sendResend({
+          to: NOTIFY_LIST,
+          replyTo: email,
+          subject: `Nouvelle inscription newsletter — ${fullName}`,
+          text: `Nouvelle inscription à la newsletter\n\nNom : ${fullName}\nE-mail : ${email}\nTéléphone : ${phone}`,
+          html: emailLayout(`<div style="padding:34px"><h1 style="font-size:24px">Nouvelle inscription newsletter</h1><p style="font-size:15px;line-height:1.8;color:#59635e">Nom : ${name}<br>E-mail : ${escapeHtml(email)}<br>Téléphone : ${escapeHtml(phone)}</p></div>`),
+        }).catch((e) => console.error("notify newsletter", e));
+
         await db.from("newsletter_subscribers").update({ welcome_sent_at: new Date().toISOString(), status: "active" }).eq("id", subscriber.id);
         return Response.json({ ok: true, alreadySubscribed: false, welcomeSent: true, message: "Inscription confirmée. Un e-mail de bienvenue vient de vous être envoyé." });
       }
@@ -320,6 +331,13 @@ export default {
             `<div style="padding:34px"><h1 style="font-size:28px;margin:0 0 16px">Bonjour ${escapeHtml(fullName)},</h1><p style="font-size:16px;line-height:1.7;color:#59635e">Raï, l’assistante virtuelle de LT GROUP, a bien enregistré vos informations. Notre équipe pourra reprendre votre demande si nécessaire.</p></div>`
           ),
         });
+        await sendResend({
+          to: NOTIFY_LIST,
+          replyTo: email,
+          subject: `Nouveau contact via Raï — ${fullName}`,
+          text: `Un visiteur a laissé ses coordonnées à Raï (assistante du site).\n\nNom : ${fullName}\nE-mail : ${email}\nTéléphone : ${String(body.phone || "")}`,
+          html: emailLayout(`<div style="padding:34px"><h1 style="font-size:24px">Nouveau contact via Raï</h1><p style="font-size:15px;line-height:1.8;color:#59635e">Nom : ${escapeHtml(fullName)}<br>E-mail : ${escapeHtml(email)}<br>Téléphone : ${escapeHtml(String(body.phone || ""))}</p></div>`),
+        }).catch((e) => console.error("notify assistant", e));
         return Response.json({ ok: true });
       }
 
