@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Breadcrumb } from "@/components/site/Breadcrumb";
 import { PageHero, SiteLayout } from "@/components/site/SiteLayout";
 import { DetailMedia } from "@/components/site/DetailMedia";
+import { LocationMap } from "@/components/site/Immersive";
 import { companyQuery, projectItemQuery, projectsQuery } from "@/lib/site-data";
 import { SITE_URL } from "@/lib/media";
 
@@ -121,6 +122,8 @@ function Page() {
           <Link to="/contact" className="mt-8 inline-flex font-semibold underline underline-offset-4">
             Parler de ce projet →
           </Link>
+
+          {project.location ? <LocationMap place={project.location} /> : null}
         </div>
 
         {related.length ? (

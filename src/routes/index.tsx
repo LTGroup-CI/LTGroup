@@ -13,6 +13,7 @@ import heroConseil from "@/assets/hero-conseil.jpg";
 
 import { PartnersStrip, SiteFooter, SiteHeader } from "@/components/site/SiteLayout";
 import { AiAssistant } from "@/components/site/AiAssistant";
+import { CountUp, Parallax, ProjectsMarquee, WhatsAppFloat } from "@/components/site/Immersive";
 import { NewsletterSignup } from "@/components/site/NewsletterSignup";
 import { Button } from "@/components/ui/button";
 import { SITE_URL, OG_IMAGE_URL } from "@/lib/media";
@@ -155,7 +156,7 @@ function Hero() {
 
   return (
     <section className="relative isolate overflow-hidden border-b border-gold/20 bg-ink">
-      <div className="absolute inset-0">
+      <Parallax speed={0.25}>
         {slides.map((slide, i) => {
           const active = i === index % slides.length;
           return (
@@ -173,7 +174,7 @@ function Hero() {
         <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/40 to-black/15" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-black/20" />
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_80%_35%,rgba(212,175,55,0.12),transparent_38%)]" />
-      </div>
+      </Parallax>
 
       <div className="relative mx-auto max-w-[1480px] px-5 sm:px-8 lg:px-12 xl:px-16">
         <div className="mx-auto grid min-h-[68vh] max-w-7xl items-center gap-10 py-24 sm:py-28 lg:min-h-[78vh] lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:py-20">
@@ -243,7 +244,7 @@ function KeyFigures() {
       <div className="grid gap-px overflow-hidden rounded-2xl border border-border/80 bg-border shadow-elevated sm:grid-cols-2 lg:grid-cols-4">
         {items.map((it) => (
           <div key={it.label} className="group bg-card p-6 transition-colors duration-300 hover:bg-accent/40 lg:p-8">
-            <p className="font-display text-2xl text-gold-deep transition-transform duration-300 group-hover:-translate-y-0.5 lg:text-3xl">{it.value}</p>
+            <p className="font-display text-2xl text-gold-deep transition-transform duration-300 group-hover:-translate-y-0.5 lg:text-3xl"><CountUp value={it.value} /></p>
             <p className="mt-2 text-sm text-muted-foreground">{it.label}</p>
           </div>
         ))}
@@ -332,12 +333,14 @@ function Index() {
         <Hero />
         <KeyFigures />
         <Activities />
+        <ProjectsMarquee />
         <WhyUs />
         <NewsletterSignup />
         <CallToAction />
       </main>
       <PartnersStrip />
       <SiteFooter />
+      <WhatsAppFloat />
       <AiAssistant />
     </div>
   );

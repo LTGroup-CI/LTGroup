@@ -430,3 +430,8 @@ main > section.reveal { animation: none; }
 .ken-burns-2 { animation: kb-2 9s ease-out both; }
 .ken-burns-3 { animation: kb-3 9s ease-out both; }
 .page-hero .ken-burns-1 { animation-duration: 22s; }
+
+@keyframes marquee { from { transform: translate3d(0,0,0); } to { transform: translate3d(-50%,0,0); } }
+.marquee-track { animation: marquee 45s linear infinite; }
+.marquee-track:hover { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .marquee-track { animation: none; } }

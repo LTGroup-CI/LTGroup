@@ -8,6 +8,7 @@ import { companyQuery, partnersQuery } from "@/lib/site-data";
 import { Button } from "@/components/ui/button";
 import { AiAssistant } from "@/components/site/AiAssistant";
 import { MediaPreview } from "@/components/site/MediaPreview";
+import { Parallax, WhatsAppFloat } from "@/components/site/Immersive";
 
 const NAV = [
   { to: "/", label: "Accueil" },
@@ -286,6 +287,7 @@ export function SiteLayout({
       <main className="flex-1">{children}</main>
       {withPartners ? <PartnersStrip /> : null}
       <SiteFooter />
+      <WhatsAppFloat />
       <AiAssistant />
     </div>
   );
@@ -306,7 +308,7 @@ export function PageHero({
 }) {
   return (
     <section className="page-hero relative isolate overflow-hidden border-b border-gold/20 bg-ink-gradient pb-14 pt-28 text-ink-foreground sm:pb-16 lg:pb-20 lg:pt-40">
-      {image ? <img src={image} alt={imageAlt ?? ""} aria-hidden={!imageAlt} className="absolute inset-0 h-full w-full object-cover opacity-65 ken-burns ken-burns-1" /> : null}
+      {image ? <Parallax speed={0.3}><img src={image} alt={imageAlt ?? ""} aria-hidden={!imageAlt} className="absolute inset-0 h-full w-full object-cover opacity-65 ken-burns ken-burns-1" /></Parallax> : null}
       <div aria-hidden className="page-hero-glow pointer-events-none absolute inset-0" />
       <div aria-hidden className="pointer-events-none absolute -right-24 -top-28 h-[360px] w-[360px] rounded-full border border-gold/20 sm:h-[520px] sm:w-[520px] lg:-right-10 lg:h-[680px] lg:w-[680px]">
         <div className="absolute inset-8 rounded-full border border-gold/10" />
