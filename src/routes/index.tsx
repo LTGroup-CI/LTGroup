@@ -14,6 +14,7 @@ import heroConseil from "@/assets/hero-conseil.jpg";
 import { PartnersStrip, SiteFooter, SiteHeader } from "@/components/site/SiteLayout";
 import { AiAssistant } from "@/components/site/AiAssistant";
 import { CountUp, Parallax, ProjectsMarquee, WhatsAppFloat } from "@/components/site/Immersive";
+import { BudgetSimulator } from "@/components/site/BudgetSimulator";
 import { NewsletterSignup } from "@/components/site/NewsletterSignup";
 import { Button } from "@/components/ui/button";
 import { SITE_URL, OG_IMAGE_URL } from "@/lib/media";
@@ -334,6 +335,7 @@ function Index() {
         <KeyFigures />
         <Activities />
         <ProjectsMarquee />
+        <BudgetSimulator />
         <WhyUs />
         <NewsletterSignup />
         <CallToAction />
