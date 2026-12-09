@@ -510,3 +510,29 @@ main > section.reveal { animation: none; }
   .admin-shell main article p { overflow-wrap: anywhere; }
   .admin-shell main .overflow-x-auto { overscroll-behavior-x: contain; }
 }
+
+
+/* Pages publiques — réduire les grands vides sans uniformiser les compositions. */
+@layer components {
+  main > section[class*="py-"] {
+    padding-top: clamp(1.75rem, 3.5vw, 3.25rem);
+    padding-bottom: clamp(1.75rem, 3.5vw, 3.25rem);
+  }
+  main > section[class*="py-"] > .mx-auto {
+    min-width: 0;
+  }
+  main section .grid,
+  main section .flex {
+    min-width: 0;
+  }
+  main section article,
+  main section a {
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 640px) {
+  main > section[class*="py-"] {
+    padding-top: 1.5rem;
+    padding-bottom: 1.5rem;
+  }
+}
