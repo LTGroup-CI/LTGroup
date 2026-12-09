@@ -92,24 +92,24 @@ function Page() {
     <SiteLayout>
       <PageHero eyebrow="Nos services" title="Nos 10 services" description="Des études à la remise des clés : LIGHT TERRA GROUP SARL réunit toutes les expertises foncières, techniques et immobilières dont votre projet a besoin." image={heroBtp} />
 
-      <section className="mx-auto max-w-7xl px-5 py-12 lg:px-8">
+      <section className="mx-auto max-w-7xl px-5 py-7 lg:px-8">
         <ServicesGrid detailed />
       </section>
 
-      <section className="mx-auto grid max-w-7xl gap-12 px-5 py-12 lg:grid-cols-[1fr_1.4fr] lg:px-8 lg:py-12 border-t border-border">
+      <section className="mx-auto grid max-w-7xl gap-6 px-5 py-7 lg:grid-cols-[0.85fr_1.15fr] lg:px-8 lg:py-8 border-t border-border">
         <div id="devis" className="min-w-0">
           <p className="eyebrow">Devis gratuit</p>
-          <h2 className="mt-3 text-2xl lg:text-3xl">Demandez votre devis</h2>
+          <h2 className="mt-2 text-xl lg:text-2xl">Demandez votre devis</h2>
           <hr className="gold-rule mt-4 w-16" />
-          <p className="mt-6 text-justify text-sm leading-relaxed text-muted-foreground">
+          <p className="mt-4 text-justify text-sm leading-snug text-muted-foreground">
             Décrivez votre projet en quelques lignes. Nos équipes l'étudient et vous répondent rapidement avec une proposition adaptée à votre besoin, votre budget et vos délais.
           </p>
-          <p className="mt-4 text-justify text-sm leading-relaxed text-muted-foreground">
+          <p className="mt-3 text-justify text-sm leading-snug text-muted-foreground">
             <strong className="text-foreground">Vente de terrains :</strong> terrains vérifiés à la vente, accompagnement des acquéreurs et commercialisation pour les propriétaires.
           </p>
         </div>
 
-        <div className="rounded-2xl border border-border/80 bg-card p-6 shadow-soft lg:p-8">
+        <div className="rounded-xl border border-border/80 bg-card p-4 shadow-soft sm:p-5">
           {done ? (
             <div className="rounded-md border border-gold/40 bg-muted p-6">
               <h3 className="font-display text-xl">Demande envoyée</h3>
@@ -122,8 +122,8 @@ function Page() {
               </Button>
             </div>
           ) : (
-            <form onSubmit={onSubmit} className="space-y-4">
-              <div className="grid gap-4 sm:grid-cols-2">
+            <form onSubmit={onSubmit} className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2">
                 <label className="text-sm">
                   Nom et prénoms *
                   <input name="full_name" required minLength={2} maxLength={120} className={field} />
@@ -171,7 +171,7 @@ function Page() {
               </div>
               <label className="block text-sm">
                 Décrivez votre projet *
-                <textarea name="message" required minLength={5} maxLength={5000} rows={6} className={field} />
+                <textarea name="message" required minLength={5} maxLength={5000} rows={4} className={field} />
               </label>
               <Button type="submit" variant="gold" size="lg" disabled={loading} className="w-full">
                 {loading ? "Envoi en cours…" : "Envoyer ma demande de devis"}
