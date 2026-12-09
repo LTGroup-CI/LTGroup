@@ -38,7 +38,7 @@ function Page() {
   return (
     <SiteLayout>
       <PageHero eyebrow="Actualités" title="La vie du groupe" description={description} image={heroConseil} />
-      <section className="mx-auto max-w-7xl px-5 py-12 lg:px-8">
+      <section className="mx-auto max-w-7xl px-5 py-7 lg:px-8">
         {isLoading ? <p className="text-muted-foreground">Chargement…</p> : null}
         {isError ? (
           <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-5 text-sm">
@@ -51,33 +51,33 @@ function Page() {
           <p className="text-muted-foreground">Aucune actualité publiée pour le moment.</p>
         ) : null}
 
-        <div className="grid gap-8">
+        <div className="grid gap-4">
           {list.map((item) => {
             const mediaUrl = item.cover_image_url ?? item.image_url ?? item.video_url;
             return (
               <Link
                 key={item.id} to="/actualites/$slug" params={{ slug: item.slug }}
-                className="group grid gap-0 overflow-hidden rounded-xl border border-border/80 bg-card shadow-soft transition duration-500 hover:-translate-y-1 hover:border-gold/40 hover:shadow-elevated md:grid-cols-[minmax(260px,0.72fr)_1.28fr]"
+                className="group grid gap-0 overflow-hidden rounded-xl border border-border/80 bg-card shadow-soft transition duration-500 hover:-translate-y-1 hover:border-gold/40 hover:shadow-elevated md:grid-cols-[minmax(220px,0.62fr)_1.38fr]"
               >
                 {mediaUrl ? (
                   <MediaPreview
                     url={mediaUrl}
                     alt={item.title}
                     poster={item.video_poster_url}
-                    className="h-full min-h-56 w-full object-cover transition duration-700 group-hover:scale-105"
+                    className="h-full min-h-40 w-full object-cover transition duration-700 group-hover:scale-105"
                   />
                 ) : (
-                  <div className="flex min-h-56 items-end bg-ink-gradient p-6"><span className="text-xs font-semibold uppercase tracking-[0.22em] text-gold/80">LIGHT TERRA GROUP · ACTUALITÉ</span></div>
+                  <div className="flex min-h-40 items-end bg-ink-gradient p-4"><span className="text-xs font-semibold uppercase tracking-[0.22em] text-gold/80">LIGHT TERRA GROUP · ACTUALITÉ</span></div>
                 )}
-                <div className="min-w-0 p-6 sm:p-8">
+                <div className="min-w-0 p-4 sm:p-5">
                   {serviceFor(item.title, item.excerpt) ? <p className="eyebrow mb-2">{serviceFor(item.title, item.excerpt)!.n} · {serviceFor(item.title, item.excerpt)!.title}</p> : null}
                   <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">
                     {formatDateFr(item.published_at ?? item.created_at)}
                     {` — Par ${item.author || "LT GROUP"} · Éditeur : LIGHT TERRA GROUP SARL`}
                   </p>
-                  <h2 className="mt-3 text-2xl transition-colors group-hover:text-gold-deep">{item.title}</h2>
-                  <p className="mt-3 text-justify leading-relaxed text-muted-foreground">{item.excerpt}</p>
-                  <span className="mt-5 inline-flex text-sm font-semibold underline underline-offset-4">Lire l’actualité →</span>
+                  <h2 className="mt-2 text-xl transition-colors group-hover:text-gold-deep">{item.title}</h2>
+                  <p className="mt-2 text-sm text-justify leading-snug text-muted-foreground line-clamp-3">{item.excerpt}</p>
+                  <span className="mt-3 inline-flex text-sm font-semibold underline underline-offset-4">Lire l’actualité →</span>
                 </div>
               </Link>
             );
