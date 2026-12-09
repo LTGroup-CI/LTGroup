@@ -443,7 +443,8 @@ function AdminPage() {
           </div>
           <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-5">
             <SidebarItem active={tab === "dashboard"} onClick={() => selectTab("dashboard")}>Tableau de bord</SidebarItem>
-            <SidebarItem active={tab === "messages"} onClick={() => selectTab("messages")}>Demandes</SidebarItem>\n            <SidebarItem active={tab === "appointments"} onClick={() => selectTab("appointments")}><CalendarDays className="mr-2 h-4 w-4" />Agenda & rendez-vous</SidebarItem>
+            <SidebarItem active={tab === "messages"} onClick={() => selectTab("messages")}>Demandes</SidebarItem>
+            <SidebarItem active={tab === "appointments"} onClick={() => selectTab("appointments")}><CalendarDays className="mr-2 h-4 w-4" />Agenda & rendez-vous</SidebarItem>
             <SidebarItem active={tab === "company_info"} onClick={() => selectTab("company_info")}>Paramètres — identité & logo</SidebarItem>
             {[...TABLES, ...AI_ADMIN_DEFS].filter((t) => t.key !== "company_info").map((t) => <SidebarItem key={t.key} active={tab === t.key} onClick={() => selectTab(t.key)}>{t.label}</SidebarItem>)}
           </nav>
@@ -466,7 +467,7 @@ function AdminPage() {
               </button>
               <div className="min-w-0">
                 <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">LT GROUP</p>
-                <h1 className="min-w-0 break-words text-sm font-semibold sm:text-lg">{tab === "dashboard" ? "Tableau de bord" : tab === "messages" ? "Demandes" : [...TABLES, ...AI_ADMIN_DEFS].find((t) => t.key === tab)?.label ?? "Administration"}</h1>
+                <h1 className="min-w-0 break-words text-sm font-semibold sm:text-lg">{tab === "dashboard" ? "Tableau de bord" : tab === "messages" ? "Demandes" : tab === "appointments" ? "Agenda & rendez-vous" : [...TABLES, ...AI_ADMIN_DEFS].find((t) => t.key === tab)?.label ?? "Administration"}</h1>
               </div>
             </div>
           </div>
@@ -651,8 +652,8 @@ function AppointmentAdminPanel() {
         <div><p className="eyebrow">Planification</p><h2 className="mt-1 text-xl font-semibold sm:text-2xl">Agenda & rendez-vous</h2><p className="mt-1 text-xs text-muted-foreground">Gérez les demandes, les confirmations et les disponibilités.</p></div>
         <a href="/rendez-vous" target="_blank" rel="noreferrer" className="rounded-lg border px-3 py-2 text-xs font-semibold hover:bg-muted">Voir la page publique ↗</a>
       </div>
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
-        <div className="rounded-xl border bg-white p-3 shadow-sm"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">En attente</p><p className="mt-1 text-2xl font-semibold tabular-nums">{pending}</p></div>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3">
+        <div className="rounded-xl border bg-white p-2.5 shadow-sm sm:p-3"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">En attente</p><p className="mt-1 text-2xl font-semibold tabular-nums">{pending}</p></div>
         <div className="rounded-xl border bg-white p-3 shadow-sm"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">Confirmés</p><p className="mt-1 text-2xl font-semibold tabular-nums">{confirmed}</p></div>
         <div className="rounded-xl border bg-white p-3 shadow-sm"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">Total affiché</p><p className="mt-1 text-2xl font-semibold tabular-nums">{bookings.length}</p></div>
       </div>
