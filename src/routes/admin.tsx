@@ -267,7 +267,7 @@ const TABLES: TableDef[] = [
 ];
 
 const field =
-  "mt-1 block min-w-0 w-full max-w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-ring";
+  "mt-1 block h-9 min-w-0 w-full max-w-full rounded-lg border border-input bg-background px-2.5 py-1.5 text-[13px] leading-5 outline-none transition focus:border-gold focus:ring-2 focus:ring-gold/20";
 
 function slugify(value: string) {
   return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
@@ -975,7 +975,7 @@ function CrudPanel({ def }: { def: TableDef }) {
 
   return (
     <div className="min-w-0">
-      <div className="mb-3 flex flex-row flex-wrap items-center justify-between gap-2">
+      <div className="mb-2 flex flex-row flex-wrap items-center justify-between gap-2">
         <div><p className="eyebrow">{def.table === "testimonials" ? "Modération" : "Gestion de contenu"}</p><h2 className="mt-1 text-lg font-semibold sm:text-xl">{def.label}</h2><p className="mt-0.5 text-xs text-muted-foreground">{rows.length} élément{rows.length > 1 ? "s" : ""}</p></div>
         {def.create ? <Button variant="gold" size="sm" onClick={() => setEditing(newRowFor(def, rows))}>+ Ajouter</Button> : null}
       </div>
@@ -1001,23 +1001,23 @@ function CrudPanel({ def }: { def: TableDef }) {
 
       {editing ? (
         <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/60 p-2 sm:p-6" role="dialog" aria-modal="true" aria-label={def.create && !editing["id"] ? "Ajouter" : "Modifier"}>
-          <div className="my-1 flex max-h-[98dvh] w-full min-w-0 max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl sm:my-0">
-            <div className="flex min-w-0 items-center justify-between gap-3 border-b px-3 py-3 sm:px-6 sm:py-4"><div className="min-w-0"><p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">{def.create && !editing["id"] ? "Nouvel élément" : "Modification"}</p><h3 className="truncate text-base font-semibold sm:text-lg">{def.label}</h3></div><button type="button" onClick={() => setEditing(null)} className="rounded-lg p-2 hover:bg-slate-100" aria-label="Fermer"><X className="h-5 w-5" /></button></div>
-            <form className="grid min-h-0 min-w-0 gap-2.5 overflow-x-hidden overflow-y-auto p-3 sm:grid-cols-2 sm:p-4" onSubmit={(e) => { e.preventDefault(); save.mutate(editing); }}>
+          <div className="my-1 flex max-h-[94dvh] w-full min-w-0 max-w-5xl flex-col overflow-hidden rounded-2xl border border-white/30 bg-white shadow-2xl ring-1 ring-black/5 sm:my-0">
+            <div className="flex min-w-0 items-center justify-between gap-3 border-b bg-white/95 px-3 py-2.5 sm:px-4 sm:py-3"><div className="min-w-0"><p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">{def.create && !editing["id"] ? "Nouvel élément" : "Modification"}</p><h3 className="truncate text-base font-semibold sm:text-lg">{def.label}</h3></div><button type="button" onClick={() => setEditing(null)} className="rounded-lg p-2 hover:bg-slate-100" aria-label="Fermer"><X className="h-5 w-5" /></button></div>
+            <form className="grid min-h-0 min-w-0 auto-rows-min gap-2 overflow-x-hidden overflow-y-auto bg-slate-50/70 p-3 sm:grid-cols-2 sm:gap-2.5 sm:p-4" onSubmit={(e) => { e.preventDefault(); save.mutate(editing); }}>
               {def.table === "testimonials" ? <div className="rounded-xl bg-slate-50 p-4 text-sm sm:col-span-2"><p className="font-medium">{String(editing["author_name"] ?? "")}</p><p className="mt-1 text-muted-foreground">{String(editing["message"] ?? "")}</p></div> : null}
               {def.table === "company_info" ? <div className="min-w-0 rounded-xl border border-gold/40 bg-amber-50/60 p-4 text-sm sm:col-span-2"><p className="font-medium">Localisation du bureau</p><p className="mt-1 text-xs text-muted-foreground">Collez un lien Google Maps : la latitude et la longitude se remplissent automatiquement et la carte du site se met à jour.</p><input type="text" placeholder="https://maps.google.com/maps?q=5.3554,-3.9251" className={field} onChange={(e) => { const m = decodeURIComponent(e.target.value).match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/); if (m) { setEditing((current) => current ? { ...current, latitude: Number(m[1]), longitude: Number(m[2]) } : current); toast.success("Coordonnées détectées."); } }} />{editing["latitude"] != null && editing["longitude"] != null ? <a className="mt-2 inline-block text-xs font-semibold text-gold-deep underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${editing["latitude"]},${editing["longitude"]}`}>Vérifier sur Google Maps →</a> : null}</div> : null}
               {def.fields.map((f) => (
                 <div key={f.name} className={"min-w-0 break-words " + (f.kind === "textarea" || f.kind === "file" ? "text-sm sm:col-span-2" : "text-sm")}>
                   <span className="font-medium">{f.label}{f.required ? " *" : ""}</span>
-                  {f.kind === "textarea" ? <textarea rows={f.name === "content" || f.name === "description" ? 5 : 3} wrap="soft" className={field + " resize-y break-words"} value={String(editing[f.name] ?? "")} onChange={(e) => setEditing({ ...editing, [f.name]: e.target.value })} />
+                  {f.kind === "textarea" ? <textarea rows={f.name === "content" || f.name === "description" ? 3 : 2} wrap="soft" className={field + " resize-y break-words"} value={String(editing[f.name] ?? "")} onChange={(e) => setEditing({ ...editing, [f.name]: e.target.value })} />
                   : f.kind === "boolean" ? <div className="mt-2 flex items-center gap-2"><input type="checkbox" checked={Boolean(editing[f.name])} onChange={(e) => setEditing({ ...editing, [f.name]: e.target.checked })} /><span className="text-xs text-muted-foreground">{editing[f.name] ? "Activé" : "Désactivé"}</span></div>
                   : f.kind === "select" ? <select className={field} value={String(editing[f.name] ?? "")} onChange={(e) => setEditing({ ...editing, [f.name]: e.target.value })}><option value="">—</option>{(f.name === "category" ? categoryOptions : f.options ?? []).map((o) => <option key={o} value={o}>{f.name === "placement" ? (o === "hero_intro" ? "Hero — introduction / identité" : "Accueil — carousel projets") : o}</option>)}</select>
-                  : f.kind === "file" ? <div className="mt-1.5 rounded-lg border border-dashed border-slate-300 p-2.5">
+                  : f.kind === "file" ? <div className="mt-1.5 rounded-xl border border-dashed border-slate-300 bg-white p-2">
                     <input
                       type="file"
                       accept={f.accept ?? "image/*,video/*"}
                       multiple={Boolean(f.multiple)}
-                      className="block w-full max-w-full text-sm"
+                      className="block w-full max-w-full cursor-pointer text-xs file:mr-2 file:rounded-md file:border-0 file:bg-[#10251d] file:px-3 file:py-1.5 file:text-[11px] file:font-semibold file:text-white hover:file:bg-black"
                       onChange={async (e) => {
                         const files = Array.from(e.target.files ?? []);
                         if (!files.length) return;
@@ -1073,22 +1073,22 @@ function CrudPanel({ def }: { def: TableDef }) {
                     />
                     {uploading === f.name ? <p className="mt-2 text-xs text-muted-foreground">Téléversement…</p> : null}
                     {f.multiple ? (
-                      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+                      <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5">
                         {(Array.isArray(editing["media_urls"]) ? editing["media_urls"] as Array<{ url: string; kind?: "photo" | "video" }> : []).map((item, i) => (
-                          <div key={item.url + i} className="relative overflow-hidden rounded-lg border bg-slate-50">
-                            {item.kind === "video" ? <video src={item.url} muted playsInline className="aspect-square h-full w-full object-cover" /> : <img src={item.url} alt="" className="aspect-square h-full w-full object-cover" />}
+                          <div key={item.url + i} className="group relative aspect-[4/3] min-w-0 overflow-hidden rounded-lg border bg-slate-100 shadow-sm">
+                            {item.kind === "video" ? <video src={item.url} muted playsInline className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" /> : <img src={item.url} alt="" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />}
                             <button type="button" onClick={() => setEditing((current) => current ? { ...current, media_urls: (current["media_urls"] as Array<{ url: string; kind?: "photo" | "video" }>).filter((_, index) => index !== i) } : current)} className="absolute right-1 top-1 rounded-full bg-black/70 px-2 py-1 text-xs text-white">×</button>
                           </div>
                         ))}
                       </div>
                     ) : (
-                      editing[f.name] ? <div className="mt-3 overflow-hidden rounded-lg border bg-slate-50 p-2">{/\.(mp4|webm|mov|m4v|ogg|ogv)(?:$|[?#])/i.test(String(editing[f.name])) ? <video src={String(editing[f.name])} controls muted playsInline className="max-h-56 w-full object-contain" /> : <img src={String(editing[f.name])} alt="" className="max-h-48 w-full object-contain" />}<button type="button" className="mt-2 text-xs font-medium text-destructive underline" onClick={() => setEditing((current) => current ? { ...current, [f.name]: null } : current)}>Retirer ce fichier</button></div> : <p className="mt-2 text-xs text-muted-foreground">Aucun fichier.</p>
+                      editing[f.name] ? <div className="mt-2 max-w-[360px] overflow-hidden rounded-lg border bg-white p-1.5">{/\.(mp4|webm|mov|m4v|ogg|ogv)(?:$|[?#])/i.test(String(editing[f.name])) ? <video src={String(editing[f.name])} controls muted playsInline className="max-h-36 w-full rounded-md object-contain" /> : <img src={String(editing[f.name])} alt="" className="max-h-32 w-full rounded-md object-contain" />}<button type="button" className="mt-1 inline-flex text-[11px] font-medium text-destructive underline" onClick={() => setEditing((current) => current ? { ...current, [f.name]: null } : current)}>Retirer ce fichier</button></div> : <p className="mt-2 text-xs text-muted-foreground">Aucun fichier.</p>
                     )}
                   </div>
                   : <input type={f.kind === "number" ? "number" : "text"} step={f.kind === "number" ? "any" : undefined} className={field} value={String(editing[f.name] ?? "")} onChange={(e) => { const value = f.kind === "number" ? (e.target.value === "" ? null : Number(e.target.value)) : e.target.value; const next = { ...editing, [f.name]: value }; if ((def.table === "news" || def.table === "projects" || def.table === "activities") && f.name === "title" && !editing["id"]) next["slug"] = slugify(String(value ?? "")); setEditing(next); }} disabled={def.table === "news" && f.name === "author"} />}
                 </div>
               ))}
-              <div className="flex flex-col gap-2 border-t pt-4 sm:col-span-2 sm:flex-row"><Button type="submit" className="w-full sm:w-auto" variant="gold" disabled={save.isPending || uploading !== null}>{save.isPending ? "Enregistrement…" : "Enregistrer"}</Button><Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => setEditing(null)}>Annuler</Button></div>
+              <div className="sticky bottom-0 -mx-3 flex flex-col gap-2 border-t bg-white/95 px-3 py-2.5 backdrop-blur sm:col-span-2 sm:-mx-4 sm:flex-row sm:px-4"><Button type="submit" className="w-full sm:w-auto" variant="gold" disabled={save.isPending || uploading !== null}>{save.isPending ? "Enregistrement…" : "Enregistrer"}</Button><Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => setEditing(null)}>Annuler</Button></div>
             </form>
           </div>
         </div>
