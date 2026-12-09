@@ -779,6 +779,92 @@ export type Database = {
         }
         Relationships: []
       }
+      appointment_settings: {
+        Row: {
+          id: boolean
+          timezone: string
+          slot_duration_minutes: number
+          min_notice_hours: number
+          max_days_ahead: number
+          weekly_hours: Json
+          updated_at: string
+        }
+        Insert: {
+          id?: boolean
+          timezone?: string
+          slot_duration_minutes?: number
+          min_notice_hours?: number
+          max_days_ahead?: number
+          weekly_hours?: Json
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          timezone?: string
+          slot_duration_minutes?: number
+          min_notice_hours?: number
+          max_days_ahead?: number
+          weekly_hours?: Json
+          updated_at?: string
+        }
+        Relationships: []
+        ComputedFields: never
+      }
+      appointments: {
+        Row: {
+          id: string
+          full_name: string
+          email: string
+          phone: string
+          company: string | null
+          subject: string
+          message: string | null
+          starts_at: string
+          ends_at: string
+          status: string
+          admin_note: string | null
+          reminder_sent_at: string | null
+          confirmation_sent_at: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          full_name: string
+          email: string
+          phone: string
+          company?: string | null
+          subject?: string
+          message?: string | null
+          starts_at: string
+          ends_at: string
+          status?: string
+          admin_note?: string | null
+          reminder_sent_at?: string | null
+          confirmation_sent_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          full_name?: string
+          email?: string
+          phone?: string
+          company?: string | null
+          subject?: string
+          message?: string | null
+          starts_at?: string
+          ends_at?: string
+          status?: string
+          admin_note?: string | null
+          reminder_sent_at?: string | null
+          confirmation_sent_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+        ComputedFields: never
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -806,7 +892,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      get_available_appointment_slots: {
+        Args: { p_date: string }
+        Returns: { starts_at: string; ends_at: string }[]
+      }
     }
     Enums: {
       app_role: "admin" | "super_admin"
