@@ -5,8 +5,12 @@ const LOGO_URL =
 const SITE_URL = "https://ltgroup-ci.com";
 const NOTIFY_LIST = [
   "contact@ltgroup-ci.com",
-  "raissa.amon@ltgroup-ci.com",
+  "dev@ltgroup-ci.com",
   "francis.bouma@ltgroup-ci.com",
+  "raissa.amon@ltgroup-ci.com",
+  "lightterragroup@gmail.com",
+  "francis.bouma2019@gmail.com",
+  "amonraissa93@gmail.com",
 ];
 
 type Payload = Record<string, unknown>;
@@ -287,7 +291,7 @@ export default {
       }
 
       if (action === "newsletter_broadcast") {
-        if (ctx.authMode !== "user" || !ctx.userClaims?.sub) {
+        if (!ctx.userClaims?.sub) {
           return Response.json({ ok: false, message: "Session administrateur requise." }, { status: 401 });
         }
 
@@ -428,7 +432,7 @@ export default {
       }
 
       if (action === "appointment_decision") {
-        if (ctx.authMode !== "user" || !ctx.userClaims?.sub) {
+        if (!ctx.userClaims?.sub) {
           return Response.json({ ok: false, message: "Session administrateur requise." }, { status: 401 });
         }
         const { data: role } = await ctx.supabaseAdmin.from("user_roles").select("role")
@@ -458,7 +462,7 @@ export default {
       }
 
       if (action === "admin_reply") {
-        if (ctx.authMode !== "user" || !ctx.userClaims?.sub) {
+        if (!ctx.userClaims?.sub) {
           return Response.json({ ok: false, message: "Session administrateur requise." }, { status: 401 });
         }
         const { data: replyRole } = await ctx.supabaseAdmin.from("user_roles").select("role").eq("user_id", ctx.userClaims.sub).in("role", ["admin", "super_admin"]).maybeSingle();
