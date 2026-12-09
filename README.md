@@ -51,3 +51,11 @@ Répartition des contenus :
 ### Publication vérifiée — 25 novembre 2026
 - Le commit `6225675` est déployé en production Vercel (statut READY). Il inclut la première tranche de la refonte immersive : hero de l'accueil, PageHero photographique partagé, cartes et galeries retravaillées, transitions et migration des validateurs TanStack. Elle **ne signifie pas** que toute la refonte immersive du site est terminée.
 - Mettre à jour `LOVABLE_HANDOFF.md`, `roadmap.md` et cette liste après chaque tâche réellement vérifiée.
+
+
+### Densité UI & rendez-vous — 9 décembre 2026
+- [x] Recomposer la réservation publique `/rendez-vous` en deux panneaux compacts : choix de date/créneaux et coordonnées, sans grand bandeau héroïque consommant la hauteur.
+- [x] Compacter les indicateurs et la liste de l'agenda admin ; rendre les réglages de disponibilités repliables et limiter la liste à une zone de défilement interne.
+- [x] Réduire la densité typographique globale et renforcer les règles responsive de l'espace admin.
+- [ ] Poursuivre l'audit visuel page par page (desktop, tablette, mobile) et réduire les sections/cartes restantes qui ne respectent pas cette densité.
+- [ ] Vérifier les écrans admin CRUD, messages, médias et paramètres sur petits écrans et hauteurs d'écran courtes.
