@@ -438,10 +438,21 @@ export default {
           console.error("Admin appointment action rejected: no verified user", { authError: authError?.message });
           return Response.json({ ok: false, message: "Session administrateur requise. Reconnectez-vous puis réessayez." }, { status: 401 });
         }
-        const { data: role, error: roleError } = await ctx.supabaseAdmin.from("user_roles").select("role")
-          .eq("user_id", authenticatedUserId).in("role", ["admin", "super_admin"]).limit(1).maybeSingle();
-        if (roleError) throw new Error("Vérification du rôle administrateur impossible.");
-        if (!role) return Response.json({ ok: false, message: "Accès administrateur requis." }, { status: 403 });
+        const { data: roleRows, error: roleError } = await ctx.supabaseAdmin
+          .from("user_roles")
+          .select("role")
+          .eq("user_id", authenticatedUserId)
+          .in("role", ["admin", "super_admin"]);
+        if (roleError) {
+          console.error("appointment_decision role lookup failed", {
+            code: roleError.code, message: roleError.message, details: roleError.details, hint: roleError.hint,
+            userId: authenticatedUserId,
+          });
+          throw new Error("Vérification du rôle administrateur impossible.");
+        }
+        if (!Array.isArray(roleRows) || roleRows.length === 0) {
+          return Response.json({ ok: false, message: "Accès administrateur requis." }, { status: 403 });
+        }
         const id = String(body.appointment_id || "");
         const status = String(body.status || "");
         const adminNote = String(body.admin_note || "").trim();
@@ -481,10 +492,21 @@ export default {
           console.error("Admin reply rejected: no verified user", { authError: replyAuthError?.message });
           return Response.json({ ok: false, message: "Session administrateur requise. Reconnectez-vous puis réessayez." }, { status: 401 });
         }
-        const { data: replyRole, error: replyRoleError } = await ctx.supabaseAdmin.from("user_roles").select("role")
-          .eq("user_id", replyUserId).in("role", ["admin", "super_admin"]).limit(1).maybeSingle();
-        if (replyRoleError) throw new Error("Vérification du rôle administrateur impossible.");
-        if (!replyRole) return Response.json({ ok: false, message: "Accès administrateur requis." }, { status: 403 });
+        const { data: replyRoleRows, error: replyRoleError } = await ctx.supabaseAdmin
+          .from("user_roles")
+          .select("role")
+          .eq("user_id", replyUserId)
+          .in("role", ["admin", "super_admin"]);
+        if (replyRoleError) {
+          console.error("admin_reply role lookup failed", {
+            code: replyRoleError.code, message: replyRoleError.message, details: replyRoleError.details, hint: replyRoleError.hint,
+            userId: replyUserId,
+          });
+          throw new Error("Vérification du rôle administrateur impossible.");
+        }
+        if (!Array.isArray(replyRoleRows) || replyRoleRows.length === 0) {
+          return Response.json({ ok: false, message: "Accès administrateur requis." }, { status: 403 });
+        }
         const email = String(body.email || "").trim().toLowerCase();
         const fullName = String(body.full_name || "Visiteur").trim();
         const subject = String(body.subject || "LIGHT TERRA GROUP").trim();
