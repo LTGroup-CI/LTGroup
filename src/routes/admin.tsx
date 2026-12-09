@@ -608,7 +608,7 @@ function AppointmentAdminPanel() {
       return data ?? [];
     },
   });
-  const { data: settings } = useQuery({
+  const { data: settings, isLoading: settingsLoading, isError: settingsIsError, error: settingsError } = useQuery({
     queryKey: ["admin", "appointment-settings"],
     queryFn: async () => {
       const { data, error } = await supabase.from("appointment_settings").select("*").eq("id", true).single();
@@ -663,9 +663,12 @@ function AppointmentAdminPanel() {
         <div className="flex items-center justify-between gap-2 rounded-lg border bg-white px-3 py-2 shadow-sm"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">Confirmés</p><p className="text-xl font-semibold tabular-nums">{confirmed}</p></div>
         <div className="flex items-center justify-between gap-2 rounded-lg border bg-white px-3 py-2 shadow-sm"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">Total</p><p className="text-xl font-semibold tabular-nums">{bookings.length}</p></div>
       </div>
-      <details className="rounded-xl border bg-white p-3 shadow-sm">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold">Disponibilités et règles de réservation <span className="text-[11px] font-normal text-muted-foreground">Abidjan · GMT · modifier</span></summary>
-        <div className="pt-3">
+      <section className="rounded-xl border border-gold/30 bg-white p-3 shadow-sm sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2">
+          <div><h3 className="text-sm font-semibold">Disponibilités et règles de réservation</h3><p className="text-[11px] text-muted-foreground">Horaires visibles et modifiables · Abidjan (GMT)</p></div>
+          <span className="rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-800">{weekDays.filter((day) => (weeklyHours[day.key] ?? []).length > 0).length} jours ouverts</span>
+        </div>
+        <div className="pt-2">
         {settings ? <form className="mt-3 grid gap-3 sm:grid-cols-3" onSubmit={(e) => { e.preventDefault(); saveSettings.mutate(new FormData(e.currentTarget)); }}>
           <label className="text-xs">Durée d’un rendez-vous (minutes)<input name="slot_duration_minutes" type="number" min="15" max="180" defaultValue={settings.slot_duration_minutes} className={field + " mt-1"} /></label>
           <label className="text-xs">Délai minimum (heures)<input name="min_notice_hours" type="number" min="0" max="720" defaultValue={settings.min_notice_hours} className={field + " mt-1"} /></label>
@@ -701,9 +704,9 @@ function AppointmentAdminPanel() {
             </div>
           </div>
           <div className="sm:col-span-3"><Button type="submit" size="sm" variant="gold" disabled={saveSettings.isPending}>{saveSettings.isPending ? "Enregistrement…" : "Enregistrer les disponibilités"}</Button></div>
-        </form> : <p className="mt-3 text-xs text-muted-foreground">Chargement des paramètres…</p>}
+        </form> : settingsIsError ? <div role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800">Impossible de charger les horaires et règles de réservation : {settingsError instanceof Error ? settingsError.message : "Erreur inconnue."}. Vérifiez les droits d’accès à la configuration de l’agenda.</div> : settingsLoading ? <p className="mt-3 text-xs text-muted-foreground">Chargement des paramètres…</p> : <p className="mt-3 text-xs text-red-700">Les paramètres de réservation sont introuvables. Aucun horaire n’a été modifié.</p>}
         </div>
-      </details>
+      </section>
       <section>
         <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-semibold">Demandes de rendez-vous</h3><span className="text-xs text-muted-foreground">{bookings.length} dossier(s)</span></div>
         {isLoading ? <p className="text-sm text-muted-foreground">Chargement…</p> : bookings.length ? <div className="grid max-h-[52dvh] gap-2 overflow-y-auto pr-1">
