@@ -592,11 +592,13 @@ function DashboardCard({ label, table, onClick }: { label: string; table: TableD
 }
 
 
+type AppointmentAdminRow = { id: string; full_name: string; email: string; phone: string; company: string | null; subject: string; message: string | null; starts_at: string; status: string; admin_note: string | null };
+
 function AppointmentAdminPanel() {
   const qc = useQueryClient();
   const adminDb = supabase as any;
   const [weeklyText, setWeeklyText] = useState("");
-  const { data: bookings = [], isLoading } = useQuery({
+  const { data: bookings = [], isLoading } = useQuery<AppointmentAdminRow[]>({
     queryKey: ["admin", "appointments"],
     queryFn: async () => {
       const { data, error } = await adminDb.from("appointments").select("*").order("starts_at", { ascending: true }).limit(250);
@@ -604,7 +606,7 @@ function AppointmentAdminPanel() {
       return data ?? [];
     },
   });
-  const { data: settings } = useQuery({
+  const { data: settings } = useQuery<any>({
     queryKey: ["admin", "appointment-settings"],
     queryFn: async () => {
       const { data, error } = await adminDb.from("appointment_settings").select("*").eq("id", true).single();
@@ -634,7 +636,7 @@ function AppointmentAdminPanel() {
         weekly_hours: weekly,
         updated_at: new Date().toISOString(),
       };
-      const { error } = await supabase.from("appointment_settings").update(payload).eq("id", true);
+      const { error } = await adminDb.from("appointment_settings").update(payload).eq("id", true);
       if (error) throw error;
     },
     onSuccess: () => { toast.success("Paramètres de l’agenda enregistrés."); void qc.invalidateQueries({ queryKey: ["admin", "appointment-settings"] }); void qc.invalidateQueries({ queryKey: ["appointment-slots"] }); },
