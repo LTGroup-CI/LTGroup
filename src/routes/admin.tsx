@@ -4,7 +4,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { CalendarDays, Menu, X } from "lucide-react";
+import { CalendarDays, Mail, Menu, X } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
@@ -442,6 +442,7 @@ function AdminPage() {
             <p className="mt-1 truncate text-xs text-ink-foreground/60">{email}</p>
           </div>
           <nav className="flex-1 space-y-0.5 overflow-y-auto px-2.5 pb-3">
+            <a href="/mail" className="mx-1 mb-2 flex items-center gap-2 rounded-lg border border-emerald-300/20 bg-emerald-400/10 px-3 py-2.5 text-sm font-medium text-emerald-50 transition hover:border-emerald-200/40 hover:bg-emerald-400/20"><Mail className="h-4 w-4" /> Messagerie professionnelle <span className="ml-auto text-[10px] text-emerald-200">↗</span></a>
             <SidebarItem active={tab === "dashboard"} onClick={() => selectTab("dashboard")}>Tableau de bord</SidebarItem>
             <SidebarItem active={tab === "messages"} onClick={() => selectTab("messages")}>Demandes</SidebarItem>
             <SidebarItem active={tab === "appointments"} onClick={() => selectTab("appointments")}><CalendarDays className="mr-2 h-4 w-4" />Agenda & rendez-vous</SidebarItem>
