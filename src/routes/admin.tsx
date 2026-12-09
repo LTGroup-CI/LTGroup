@@ -552,13 +552,13 @@ function DashboardOverview({ onSelect }: { onSelect: (key: string) => void }) {
     ["Messages de Raï", "ai_conversation_messages"],
   ] as const;
   return (
-    <div className="space-y-8">
+    <div className="space-y-4">
       <div>
         <p className="eyebrow">Vue d'ensemble</p>
         <h2 className="mt-2 text-3xl font-semibold tracking-tight">Bienvenue dans votre espace d'administration</h2>
         <p className="mt-2 max-w-2xl text-sm text-slate-500">Publiez, organisez et modérez le contenu du site depuis un seul espace. Les visuels de l’accueil, des pôles, projets, actualités, partenaires et de la médiathèque restent remplaçables depuis l’administration.</p>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
         {queries.map(([label, key]) => <DashboardCard key={key} label={label} table={key} onClick={() => onSelect(key)} />)}
       </div>
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -585,10 +585,9 @@ function DashboardCard({ label, table, onClick }: { label: string; table: TableD
   const value = isLoading ? "…" : isError ? "!" : String(data ?? 0);
   const detail = isError ? (error instanceof Error ? error.message : "Erreur de connexion") : "élément(s) — ouvrir";
   return (
-    <button type="button" onClick={onClick} className="w-full rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-gold">
-      <p className="text-sm text-slate-500">{label}</p>
-      <p className={"mt-2 text-3xl font-semibold tracking-tight " + (isError ? "text-red-600" : "")}>{value}</p>
-      <p className="mt-1 truncate text-xs text-slate-400">{detail}</p>
+    <button type="button" onClick={onClick} className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-gold/60 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-gold">
+      <span className="min-w-0"><span className="block truncate text-xs font-medium text-slate-600">{label}</span><span className="mt-0.5 block truncate text-[10px] text-slate-400">{detail}</span></span>
+      <span className={"shrink-0 text-xl font-semibold tabular-nums " + (isError ? "text-red-600" : "")}>{value}</span>
     </button>
   );
 }
