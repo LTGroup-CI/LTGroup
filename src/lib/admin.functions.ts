@@ -2,12 +2,10 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { invokeLtgroupMail } from "@/lib/edge-mail";
 
 const replySchema = z.object({
   messageId: z.string().uuid(),
   reply: z.string().trim().min(2).max(5000),
-  accessToken: z.string().min(20),
 });
 
 /** Répond à une demande : enregistre la réponse puis envoie l'e-mail au demandeur. */
@@ -33,16 +31,19 @@ export const replyToMessage = createServerFn({ method: "POST" })
     if (readError || !msg) throw new Error("Demande introuvable");
 
     try {
-      await invokeLtgroupMail(
-        "admin_reply",
-        {
+      const { data: mailResult, error: mailError } = await supabase.functions.invoke("ltgroup-mail", {
+        body: {
+          action: "admin_reply",
           email: msg.email,
           full_name: msg.full_name,
           subject: msg.subject ?? "LIGHT TERRA GROUP",
           reply: data.reply,
         },
-        data.accessToken,
-      );
+      });
+      if (mailError) throw mailError;
+      if (mailResult?.ok === false) {
+        throw new Error(String(mailResult.message || "Le service e-mail a refusé la réponse."));
+      }
     } catch (error) {
       const detail = error instanceof Error ? error.message : "Erreur inconnue.";
       throw new Error(`E-mail non envoyé : ${detail}`);
