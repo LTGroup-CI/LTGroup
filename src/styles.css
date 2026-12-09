@@ -176,8 +176,8 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
-    font-size: 1.0625rem;
-    line-height: 1.7;
+    font-size: 1rem;
+    line-height: 1.58;
     -webkit-font-smoothing: antialiased;
   }
 
@@ -479,4 +479,34 @@ main > section.reveal { animation: none; }
   .admin-shell main .text-2xl { font-size: 1.18rem; }
   .admin-shell main .text-xl { font-size: 1.04rem; }
   .admin-shell main button { min-height: 36px; }
+}
+
+
+/* LT GROUP — densité compacte transversale, sans réduire les zones tactiles. */
+@layer base {
+  body { font-size: 1rem; line-height: 1.58; }
+}
+@layer components {
+  .admin-shell { font-size: 13px; line-height: 1.42; }
+  .admin-shell main { min-width: 0; }
+  .admin-shell main h2 { letter-spacing: -.025em; }
+  .admin-shell main input:not([type="checkbox"]):not([type="radio"]),
+  .admin-shell main select,
+  .admin-shell main textarea { min-height: 36px; padding-top: .45rem; padding-bottom: .45rem; }
+  .admin-shell main label { line-height: 1.35; }
+  .admin-shell main .space-y-5 > :not([hidden]) ~ :not([hidden]) { margin-top: .75rem; }
+  .admin-shell main .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: .65rem; }
+  .admin-shell main .space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: .5rem; }
+  .admin-shell main table th, .admin-shell main table td { white-space: nowrap; }
+  .admin-shell main article { min-width: 0; }
+  .admin-shell details > summary::-webkit-details-marker { display: none; }
+  .admin-shell details > summary::after { content: "+"; color: var(--gold-deep); font-size: 1rem; font-weight: 700; }
+  .admin-shell details[open] > summary::after { content: "−"; }
+}
+@media (max-width: 640px) {
+  .admin-shell main { padding-left: .55rem; padding-right: .55rem; }
+  .admin-shell main .grid.grid-cols-3 { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .admin-shell main button { min-height: 34px; }
+  .admin-shell main article p { overflow-wrap: anywhere; }
+  .admin-shell main .overflow-x-auto { overscroll-behavior-x: contain; }
 }
