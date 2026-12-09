@@ -32,16 +32,6 @@ export const replyToMessage = createServerFn({ method: "POST" })
       .maybeSingle();
     if (readError || !msg) throw new Error("Demande introuvable");
 
-    const { error } = await supabase
-      .from("messages")
-      .update({
-        admin_reply: data.reply,
-        replied_at: new Date().toISOString(),
-        status: "traite",
-      })
-      .eq("id", data.messageId);
-    if (error) throw new Error(error.message);
-
     try {
       await invokeLtgroupMail(
         "admin_reply",
@@ -57,6 +47,16 @@ export const replyToMessage = createServerFn({ method: "POST" })
       const detail = error instanceof Error ? error.message : "Erreur inconnue.";
       throw new Error(`Réponse enregistrée, mais e-mail non envoyé : ${detail}`);
     }
+
+    const { error } = await supabase
+      .from("messages")
+      .update({
+        admin_reply: data.reply,
+        replied_at: new Date().toISOString(),
+        status: "traite",
+      })
+      .eq("id", data.messageId);
+    if (error) throw new Error(error.message);
 
     return { ok: true as const, emailed: true as const, message: "Réponse envoyée par e-mail." };
   });
