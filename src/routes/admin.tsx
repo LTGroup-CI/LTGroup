@@ -555,19 +555,19 @@ function DashboardOverview({ onSelect }: { onSelect: (key: string) => void }) {
     <div className="space-y-4">
       <div>
         <p className="eyebrow">Vue d'ensemble</p>
-        <h2 className="mt-2 text-3xl font-semibold tracking-tight">Bienvenue dans votre espace d'administration</h2>
-        <p className="mt-2 max-w-2xl text-sm text-slate-500">Publiez, organisez et modérez le contenu du site depuis un seul espace. Les visuels de l’accueil, des pôles, projets, actualités, partenaires et de la médiathèque restent remplaçables depuis l’administration.</p>
+        <h2 className="mt-1 text-xl font-semibold tracking-tight">Bienvenue dans votre espace d’administration</h2>
+        <p className="mt-1 max-w-3xl text-xs text-slate-500">Gérez les contenus, les demandes et les paramètres du site depuis un espace centralisé.</p>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
         {queries.map(([label, key]) => <DashboardCard key={key} label={label} table={key} onClick={() => onSelect(key)} />)}
       </div>
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
         <p className="text-sm font-semibold">Flux de publication</p>
         <p className="mt-1 text-sm text-slate-500">Les éléments publiés apparaissent automatiquement sur les sections publiques correspondantes.</p>
-        <div className="mt-5 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs uppercase tracking-wider text-slate-400">1</p><p className="mt-1 text-sm font-medium">Téléverser</p></div>
-          <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs uppercase tracking-wider text-slate-400">2</p><p className="mt-1 text-sm font-medium">Activer / publier</p></div>
-          <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs uppercase tracking-wider text-slate-400">3</p><p className="mt-1 text-sm font-medium">Visible sur le site</p></div>
+        <div className="mt-2 grid grid-cols-3 gap-2">
+          <div className="rounded-lg bg-slate-50 p-2"><p className="text-xs uppercase tracking-wider text-slate-400">1</p><p className="mt-1 text-sm font-medium">Téléverser</p></div>
+          <div className="rounded-lg bg-slate-50 p-2"><p className="text-xs uppercase tracking-wider text-slate-400">2</p><p className="mt-1 text-sm font-medium">Activer / publier</p></div>
+          <div className="rounded-lg bg-slate-50 p-2"><p className="text-xs uppercase tracking-wider text-slate-400">3</p><p className="mt-1 text-sm font-medium">Visible sur le site</p></div>
         </div>
       </div>
     </div>
@@ -691,7 +691,7 @@ function AppointmentAdminPanel() {
                   {opened ? <div className="mt-3 space-y-2">
                     {ranges.map((range, index) => <div key={index} className="flex flex-wrap items-end gap-2">
                       <label className="min-w-0 flex-1 text-[11px] text-muted-foreground">De<input aria-label={day.label + " heure de début"} type="time" value={range.start} onChange={(event) => updateDayHours(day.key, ranges.map((item, i) => i === index ? { ...item, start: event.target.value } : item))} className={field + " mt-1 py-1"} /></label>
-                      <label className="min-w-0 flex-1 text-[11px] text-muted-foreground">À<input aria-label={day.label + " heure de fin"} type="time" value={range.end} onChange={(event) => updateDayHours(day.key, ranges.map((item, i) => i === index ? { ...item, end: event.target.value } : item))} className={field + " mt-1 py-2"} /></label>
+                      <label className="min-w-0 flex-1 text-[11px] text-muted-foreground">À<input aria-label={day.label + " heure de fin"} type="time" value={range.end} onChange={(event) => updateDayHours(day.key, ranges.map((item, i) => i === index ? { ...item, end: event.target.value } : item))} className={field + " mt-1 py-1"} /></label>
                       <button type="button" aria-label={"Supprimer la plage " + day.label} onClick={() => updateDayHours(day.key, ranges.filter((_, i) => i !== index))} className="mb-1 rounded-lg border px-2.5 py-2 text-xs text-muted-foreground hover:border-red-300 hover:text-red-600">Retirer</button>
                     </div>)}
                     <button type="button" onClick={() => updateDayHours(day.key, [...ranges, { start: "13:00", end: "17:00" }])} className="text-xs font-semibold text-gold-deep hover:underline">+ Ajouter une plage horaire</button>
