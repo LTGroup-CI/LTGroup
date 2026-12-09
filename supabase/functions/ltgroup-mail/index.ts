@@ -95,7 +95,7 @@ async function enforcePublicRateLimit(
     "unknown";
   const keys = [
     `${action}:email:${email.toLowerCase()}`,
-    `${action}:ip:${ip}`,
+    ...(ip && ip !== "unknown" ? [`${action}:ip:${ip}`] : []),
   ];
   for (const rawKey of keys) {
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(rawKey));
