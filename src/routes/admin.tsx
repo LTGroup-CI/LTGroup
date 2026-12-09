@@ -611,7 +611,13 @@ function MessagesPanel() {
   });
 
   const send = useMutation({
-    mutationFn: async (vars: { messageId: string; reply: string }) => reply({ data: vars }),
+    mutationFn: async (vars: { messageId: string; reply: string }) => {
+      const { data: sessionData, error } = await supabase.auth.getSession();
+      if (error || !sessionData.session?.access_token) {
+        throw new Error("Votre session administrateur a expiré. Reconnectez-vous.");
+      }
+      return reply({ data: { ...vars, accessToken: sessionData.session.access_token } });
+    },
     onSuccess: (res) => {
       toast.success(res.message);
       setOpenId(null);
