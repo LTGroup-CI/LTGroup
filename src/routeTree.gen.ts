@@ -16,14 +16,17 @@ import { Route as ActualitesRouteImport } from './routes/actualites'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ConfidentialiteRouteImport } from './routes/confidentialite'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as CpanelRouteImport } from './routes/cpanel'
 import { Route as DesabonnementRouteImport } from './routes/desabonnement'
 import { Route as FaqRouteImport } from './routes/faq'
+import { Route as MailRouteImport } from './routes/mail'
 import { Route as MeRouteImport } from './routes/me'
 import { Route as MentionsLegalesRouteImport } from './routes/mentions-legales'
 import { Route as ProjetsRouteImport } from './routes/projets'
 import { Route as ServicesRouteImport } from './routes/services'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TemoignagesRouteImport } from './routes/temoignages'
+import { Route as WebmailRouteImport } from './routes/webmail'
 import { Route as ActivitesSlugRouteImport } from './routes/activites_.$slug'
 import { Route as ActualitesSlugRouteImport } from './routes/actualites_.$slug'
 import { Route as ProjetsSlugRouteImport } from './routes/projets_.$slug'
@@ -63,6 +66,11 @@ const ContactRoute = ContactRouteImport.update({
   path: '/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CpanelRoute = CpanelRouteImport.update({
+  id: '/cpanel',
+  path: '/cpanel',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DesabonnementRoute = DesabonnementRouteImport.update({
   id: '/desabonnement',
   path: '/desabonnement',
@@ -71,6 +79,11 @@ const DesabonnementRoute = DesabonnementRouteImport.update({
 const FaqRoute = FaqRouteImport.update({
   id: '/faq',
   path: '/faq',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MailRoute = MailRouteImport.update({
+  id: '/mail',
+  path: '/mail',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MeRoute = MeRouteImport.update({
@@ -103,6 +116,11 @@ const TemoignagesRoute = TemoignagesRouteImport.update({
   path: '/temoignages',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WebmailRoute = WebmailRouteImport.update({
+  id: '/webmail',
+  path: '/webmail',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ActivitesSlugRoute = ActivitesSlugRouteImport.update({
   id: '/activites_/$slug',
   path: '/activites/$slug',
@@ -127,14 +145,17 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/confidentialite': typeof ConfidentialiteRoute
   '/contact': typeof ContactRoute
+  '/cpanel': typeof CpanelRoute
   '/desabonnement': typeof DesabonnementRoute
   '/faq': typeof FaqRoute
+  '/mail': typeof MailRoute
   '/me': typeof MeRoute
   '/mentions-legales': typeof MentionsLegalesRoute
   '/projets': typeof ProjetsRoute
   '/services': typeof ServicesRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/temoignages': typeof TemoignagesRoute
+  '/webmail': typeof WebmailRoute
   '/activites/$slug': typeof ActivitesSlugRoute
   '/actualites/$slug': typeof ActualitesSlugRoute
   '/projets/$slug': typeof ProjetsSlugRoute
@@ -147,14 +168,17 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/confidentialite': typeof ConfidentialiteRoute
   '/contact': typeof ContactRoute
+  '/cpanel': typeof CpanelRoute
   '/desabonnement': typeof DesabonnementRoute
   '/faq': typeof FaqRoute
+  '/mail': typeof MailRoute
   '/me': typeof MeRoute
   '/mentions-legales': typeof MentionsLegalesRoute
   '/projets': typeof ProjetsRoute
   '/services': typeof ServicesRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/temoignages': typeof TemoignagesRoute
+  '/webmail': typeof WebmailRoute
   '/activites/$slug': typeof ActivitesSlugRoute
   '/actualites/$slug': typeof ActualitesSlugRoute
   '/projets/$slug': typeof ProjetsSlugRoute
@@ -168,14 +192,17 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/confidentialite': typeof ConfidentialiteRoute
   '/contact': typeof ContactRoute
+  '/cpanel': typeof CpanelRoute
   '/desabonnement': typeof DesabonnementRoute
   '/faq': typeof FaqRoute
+  '/mail': typeof MailRoute
   '/me': typeof MeRoute
   '/mentions-legales': typeof MentionsLegalesRoute
   '/projets': typeof ProjetsRoute
   '/services': typeof ServicesRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/temoignages': typeof TemoignagesRoute
+  '/webmail': typeof WebmailRoute
   '/activites_/$slug': typeof ActivitesSlugRoute
   '/actualites_/$slug': typeof ActualitesSlugRoute
   '/projets_/$slug': typeof ProjetsSlugRoute
@@ -190,14 +217,17 @@ export interface FileRouteTypes {
     | '/admin'
     | '/confidentialite'
     | '/contact'
+    | '/cpanel'
     | '/desabonnement'
     | '/faq'
+    | '/mail'
     | '/me'
     | '/mentions-legales'
     | '/projets'
     | '/services'
     | '/sitemap.xml'
     | '/temoignages'
+    | '/webmail'
     | '/activites/$slug'
     | '/actualites/$slug'
     | '/projets/$slug'
@@ -210,14 +240,17 @@ export interface FileRouteTypes {
     | '/admin'
     | '/confidentialite'
     | '/contact'
+    | '/cpanel'
     | '/desabonnement'
     | '/faq'
+    | '/mail'
     | '/me'
     | '/mentions-legales'
     | '/projets'
     | '/services'
     | '/sitemap.xml'
     | '/temoignages'
+    | '/webmail'
     | '/activites/$slug'
     | '/actualites/$slug'
     | '/projets/$slug'
@@ -230,14 +263,17 @@ export interface FileRouteTypes {
     | '/admin'
     | '/confidentialite'
     | '/contact'
+    | '/cpanel'
     | '/desabonnement'
     | '/faq'
+    | '/mail'
     | '/me'
     | '/mentions-legales'
     | '/projets'
     | '/services'
     | '/sitemap.xml'
     | '/temoignages'
+    | '/webmail'
     | '/activites_/$slug'
     | '/actualites_/$slug'
     | '/projets_/$slug'
@@ -251,14 +287,17 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   ConfidentialiteRoute: typeof ConfidentialiteRoute
   ContactRoute: typeof ContactRoute
+  CpanelRoute: typeof CpanelRoute
   DesabonnementRoute: typeof DesabonnementRoute
   FaqRoute: typeof FaqRoute
+  MailRoute: typeof MailRoute
   MeRoute: typeof MeRoute
   MentionsLegalesRoute: typeof MentionsLegalesRoute
   ProjetsRoute: typeof ProjetsRoute
   ServicesRoute: typeof ServicesRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TemoignagesRoute: typeof TemoignagesRoute
+  WebmailRoute: typeof WebmailRoute
   ActivitesSlugRoute: typeof ActivitesSlugRoute
   ActualitesSlugRoute: typeof ActualitesSlugRoute
   ProjetsSlugRoute: typeof ProjetsSlugRoute
@@ -315,6 +354,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContactRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/cpanel': {
+      id: '/cpanel'
+      path: '/cpanel'
+      fullPath: '/cpanel'
+      preLoaderRoute: typeof CpanelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/desabonnement': {
       id: '/desabonnement'
       path: '/desabonnement'
@@ -327,6 +373,13 @@ declare module '@tanstack/react-router' {
       path: '/faq'
       fullPath: '/faq'
       preLoaderRoute: typeof FaqRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mail': {
+      id: '/mail'
+      path: '/mail'
+      fullPath: '/mail'
+      preLoaderRoute: typeof MailRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/me': {
@@ -371,6 +424,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TemoignagesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/webmail': {
+      id: '/webmail'
+      path: '/webmail'
+      fullPath: '/webmail'
+      preLoaderRoute: typeof WebmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/activites_/$slug': {
       id: '/activites_/$slug'
       path: '/activites/$slug'
@@ -403,14 +463,17 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   ConfidentialiteRoute: ConfidentialiteRoute,
   ContactRoute: ContactRoute,
+  CpanelRoute: CpanelRoute,
   DesabonnementRoute: DesabonnementRoute,
   FaqRoute: FaqRoute,
+  MailRoute: MailRoute,
   MeRoute: MeRoute,
   MentionsLegalesRoute: MentionsLegalesRoute,
   ProjetsRoute: ProjetsRoute,
   ServicesRoute: ServicesRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TemoignagesRoute: TemoignagesRoute,
+  WebmailRoute: WebmailRoute,
   ActivitesSlugRoute: ActivitesSlugRoute,
   ActualitesSlugRoute: ActualitesSlugRoute,
   ProjetsSlugRoute: ProjetsSlugRoute,
