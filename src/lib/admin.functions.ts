@@ -40,7 +40,19 @@ export const replyToMessage = createServerFn({ method: "POST" })
           reply: data.reply,
         },
       });
-      if (mailError) throw mailError;
+      if (mailError) {
+        let detail = mailError.message || "Échec de l'envoi.";
+        const response = (mailError as typeof mailError & { context?: Response }).context;
+        if (response) {
+          try {
+            const body = await response.clone().json() as { message?: string };
+            if (body?.message) detail = body.message;
+          } catch {
+            // Conserver le message de l'erreur si la réponse n'est pas du JSON.
+          }
+        }
+        throw new Error(detail);
+      }
       if (mailResult?.ok === false) {
         throw new Error(String(mailResult.message || "Le service e-mail a refusé la réponse."));
       }
