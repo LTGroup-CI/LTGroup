@@ -594,11 +594,12 @@ function DashboardCard({ label, table, onClick }: { label: string; table: TableD
 
 function AppointmentAdminPanel() {
   const qc = useQueryClient();
+  const adminDb = supabase as any;
   const [weeklyText, setWeeklyText] = useState("");
   const { data: bookings = [], isLoading } = useQuery({
     queryKey: ["admin", "appointments"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("appointments").select("*").order("starts_at", { ascending: true }).limit(250);
+      const { data, error } = await adminDb.from("appointments").select("*").order("starts_at", { ascending: true }).limit(250);
       if (error) throw error;
       return data ?? [];
     },
@@ -606,7 +607,7 @@ function AppointmentAdminPanel() {
   const { data: settings } = useQuery({
     queryKey: ["admin", "appointment-settings"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("appointment_settings").select("*").eq("id", true).single();
+      const { data, error } = await adminDb.from("appointment_settings").select("*").eq("id", true).single();
       if (error) throw error;
       return data;
     },
