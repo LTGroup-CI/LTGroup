@@ -635,7 +635,7 @@ function AppointmentAdminPanel() {
         weekly_hours: weekly,
         updated_at: new Date().toISOString(),
       };
-      const { error } = await adminDb.from("appointment_settings").update(payload).eq("id", true);
+      const { error } = await supabase.from("appointment_settings").update(payload).eq("id", true);
       if (error) throw error;
     },
     onSuccess: () => { toast.success("Paramètres de l’agenda enregistrés."); void qc.invalidateQueries({ queryKey: ["admin", "appointment-settings"] }); void qc.invalidateQueries({ queryKey: ["appointment-slots"] }); },
