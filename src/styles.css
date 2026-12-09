@@ -435,3 +435,48 @@ main > section.reveal { animation: none; }
 .marquee-track { animation: marquee 45s linear infinite; }
 .marquee-track:hover { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .marquee-track { animation: none; } }
+
+
+/* Administration LT GROUP — densité maîtrisée et responsive */
+.admin-shell { font-size: 14px; line-height: 1.5; }
+.admin-shell main { padding-top: clamp(.75rem, 1.6vw, 1.35rem); padding-bottom: clamp(1rem, 2vw, 1.75rem); }
+.admin-shell main .rounded-2xl:not([role="dialog"]):not([aria-modal="true"]) { border-radius: 13px; }
+.admin-shell main .shadow-sm { box-shadow: 0 5px 18px -14px rgb(15 23 42 / 28%); }
+.admin-shell main .grid { min-width: 0; }
+.admin-shell main .grid.gap-4 { gap: .7rem; }
+.admin-shell main .grid.gap-5 { gap: .85rem; }
+.admin-shell main .grid.gap-6 { gap: 1rem; }
+.admin-shell main .p-6 { padding: 1rem; }
+.admin-shell main .p-5 { padding: .9rem; }
+.admin-shell main .p-4 { padding: .8rem; }
+.admin-shell main .px-6 { padding-left: 1rem; padding-right: 1rem; }
+.admin-shell main .py-5 { padding-top: .8rem; padding-bottom: .8rem; }
+.admin-shell main .mb-6 { margin-bottom: 1rem; }
+.admin-shell main .mb-5 { margin-bottom: .85rem; }
+.admin-shell main .mt-6 { margin-top: 1rem; }
+.admin-shell main h2 { line-height: 1.2; }
+.admin-shell main h3 { line-height: 1.25; }
+.admin-shell aside nav button { min-height: 38px; padding-top: .55rem; padding-bottom: .55rem; font-size: .82rem; }
+.admin-shell header { box-shadow: 0 4px 18px -18px rgb(0 0 0 / 45%); }
+.admin-shell main table th, .admin-shell main table td { padding: .55rem .7rem; }
+.admin-shell main article { padding: .85rem !important; border-radius: 13px; }
+.admin-shell main article .mt-4 { margin-top: .65rem; }
+.admin-shell main article .space-y-2 > :not([hidden]) ~ :not([hidden]) { margin-top: .35rem; }
+.admin-shell main button { transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease; }
+.admin-shell main button:active { transform: scale(.985); }
+.admin-shell main .text-3xl { font-size: 1.55rem; line-height: 1.2; }
+.admin-shell main .text-2xl { font-size: 1.3rem; line-height: 1.25; }
+.admin-shell main .text-xl { font-size: 1.12rem; line-height: 1.3; }
+.admin-shell main .text-lg { font-size: .98rem; line-height: 1.35; }
+@media (max-width: 640px) {
+  .admin-shell main { padding-left: .65rem; padding-right: .65rem; }
+  .admin-shell main .grid { grid-template-columns: minmax(0,1fr); }
+  .admin-shell main .grid.gap-3 { gap: .5rem; }
+  .admin-shell main .rounded-2xl:not([role="dialog"]):not([aria-modal="true"]) { border-radius: 11px; }
+  .admin-shell main .p-6, .admin-shell main .p-5, .admin-shell main .p-4 { padding: .7rem; }
+  .admin-shell main article { padding: .7rem !important; }
+  .admin-shell main .text-3xl { font-size: 1.35rem; }
+  .admin-shell main .text-2xl { font-size: 1.18rem; }
+  .admin-shell main .text-xl { font-size: 1.04rem; }
+  .admin-shell main button { min-height: 36px; }
+}
