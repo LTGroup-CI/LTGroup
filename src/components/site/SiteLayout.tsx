@@ -202,7 +202,7 @@ export function SiteFooter() {
             <li className="flex items-start gap-2">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
               <span>
-                Siège social : Abidjan Cocody Akouédo extension sud-est, Lot 640, îlot 60 ; 01 BP 2259 Abidjan 01
+                Siège social : Abidjan Cocody Akouédo extension sud-est, Lot 637, îlot 60 ; 01 BP 2259 Abidjan 01
               </span>
             </li>
           </ul>
