@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, Clock3, Mail, Phone, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 
-import { PageHero, SiteLayout } from "@/components/site/SiteLayout";
+import { SiteLayout } from "@/components/site/SiteLayout";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -23,7 +23,7 @@ export const Route = createFileRoute("/rendez-vous")({
   component: AppointmentPage,
 });
 
-const field = "mt-1 w-full rounded-xl border border-border bg-white/90 px-3.5 py-3 text-sm outline-none transition focus:border-gold-deep focus:ring-2 focus:ring-gold/20";
+const field = "mt-1 w-full min-w-0 rounded-lg border border-white/15 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-gold-deep focus:ring-2 focus:ring-gold/20";
 const today = () => {
   const d = new Date();
   return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
@@ -95,59 +95,68 @@ function AppointmentPage() {
 
   return (
     <SiteLayout>
-      <PageHero eyebrow="Agenda & rencontres" title="Prenons rendez-vous" description="Choisissez un créneau disponible pour échanger avec notre équipe sur votre projet. Votre demande sera confirmée par e-mail après validation." />
-      <section className="mx-auto grid max-w-6xl gap-6 px-4 py-8 sm:px-6 lg:grid-cols-[.9fr_1.1fr] lg:gap-8 lg:px-8 lg:py-12">
-        <div className="relative overflow-hidden rounded-3xl bg-[#0b1f18] p-5 text-white shadow-elevated sm:p-7">
-          <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-gold/15 blur-3xl" />
-          <p className="eyebrow text-gold">Un échange utile, au bon moment</p>
-          <h2 className="mt-3 text-2xl leading-tight text-white sm:text-3xl">Parlons concrètement de votre projet.</h2>
-          <p className="mt-3 max-w-md text-sm leading-7 text-white/70">Sélectionnez une date et un horaire. Notre équipe examine chaque demande et vous confirme le rendez-vous par e-mail.</p>
-          <div className="mt-7 space-y-4">
-            <div className="flex items-start gap-3"><CalendarDays className="mt-0.5 h-5 w-5 text-gold" /><div><p className="text-sm font-semibold">Calendrier actualisé</p><p className="text-xs text-white/60">Seuls les créneaux disponibles sont proposés.</p></div></div>
-            <div className="flex items-start gap-3"><Mail className="mt-0.5 h-5 w-5 text-gold" /><div><p className="text-sm font-semibold">Suivi par e-mail</p><p className="text-xs text-white/60">Accusé de réception, confirmation et informations de suivi.</p></div></div>
-            <div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 h-5 w-5 text-gold" /><div><p className="text-sm font-semibold">Validation par l’équipe</p><p className="text-xs text-white/60">Le créneau devient confirmé après acceptation.</p></div></div>
+      <main className="mx-auto w-full max-w-6xl px-3 pb-8 pt-5 sm:px-5 lg:px-7 lg:pt-7">
+        <header className="mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-border/70 pb-3">
+          <div className="min-w-0">
+            <p className="eyebrow">Agenda & rencontres</p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Prenons rendez-vous</h1>
+            <p className="mt-1 max-w-2xl text-sm leading-5 text-muted-foreground">Choisissez un créneau pour échanger avec notre équipe. Votre rendez-vous sera confirmé après validation.</p>
           </div>
-          <div className="mt-8 border-t border-white/10 pt-5 text-xs text-white/60">Fuseau horaire : Abidjan (GMT)</div>
-        </div>
-
-        <div className="rounded-3xl border border-border/80 bg-white p-4 shadow-soft sm:p-6 lg:p-7">
-          <div className="flex items-center justify-between gap-3">
-            <div><p className="eyebrow">Réservation</p><h2 className="mt-1 text-xl font-semibold sm:text-2xl">Choisir un créneau</h2></div>
-            <span className="rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-800">En ligne</span>
-          </div>
-          <div className="mt-5">
-            <label className="text-sm font-medium">Date souhaitée</label>
-            <input type="date" value={date} min={today()} max={maxDate} onChange={(e) => { setDate(e.target.value); setSlot(""); }} className={field} />
-          </div>
-          <div className="mt-4">
-            <div className="mb-2 flex items-center justify-between"><label className="text-sm font-medium">Horaires disponibles</label><span className="text-xs text-muted-foreground">{slots.length} créneau(x)</span></div>
-            {slotsLoading ? <p className="rounded-xl bg-muted/50 p-4 text-sm text-muted-foreground">Recherche des disponibilités…</p> : slots.length ? (
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                {slots.map((item) => {
-                  const time = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Abidjan" }).format(new Date(item.starts_at));
-                  return <button type="button" key={item.starts_at} onClick={() => setSlot(item.starts_at)} className={"rounded-xl border px-2 py-2.5 text-sm font-semibold transition " + (slot === item.starts_at ? "border-gold-deep bg-[#0b1f18] text-white shadow-md" : "border-border bg-muted/20 text-foreground hover:border-gold-deep hover:bg-gold/10")}>{time}</button>;
-                })}
-              </div>
-            ) : <p className="rounded-xl border border-dashed border-border bg-muted/20 p-4 text-sm text-muted-foreground">Aucun créneau disponible pour cette date. Essayez un autre jour.</p>}
-          </div>
-
-          <form onSubmit={onSubmit} className="mt-6 space-y-3.5">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="text-sm">Nom et prénoms *<input name="full_name" required minLength={2} maxLength={120} className={field} autoComplete="name" /></label>
-              <label className="text-sm">Adresse e-mail *<input name="email" required type="email" className={field} autoComplete="email" /></label>
-              <label className="text-sm">Téléphone *<input name="phone" required minLength={6} className={field} autoComplete="tel" /></label>
-              <label className="text-sm">Entreprise (facultatif)<input name="company" maxLength={160} className={field} autoComplete="organization" /></label>
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-semibold text-emerald-800"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Réservation en ligne</span>
+        </header>
+        <div className="grid min-w-0 gap-3 lg:grid-cols-[.82fr_1.18fr]">
+          <section className="min-w-0 overflow-hidden rounded-2xl bg-[#0b1f18] p-4 text-white shadow-elevated sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <div><p className="text-[10px] font-semibold uppercase tracking-[.16em] text-gold">01 · Disponibilités</p><h2 className="mt-1 text-lg font-semibold text-white">Choisir une date et une heure</h2></div>
+              <CalendarDays className="h-5 w-5 shrink-0 text-gold" />
             </div>
-            <label className="block text-sm">Objet du rendez-vous
-              <select name="subject" className={field}><option value="Rendez-vous général">Rendez-vous général</option><option value="Projet foncier">Projet foncier</option><option value="Projet immobilier">Projet immobilier</option><option value="BTP et infrastructures">BTP et infrastructures</option><option value="Partenariat">Partenariat</option><option value="Autre demande">Autre demande</option></select>
+            <label className="mt-4 block text-xs font-medium text-white/75">Date souhaitée
+              <input type="date" value={date} min={today()} max={maxDate} onChange={(e) => { setDate(e.target.value); setSlot(""); }} className="mt-1.5 w-full rounded-lg border border-white/15 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-gold/30" />
             </label>
-            <label className="block text-sm">Informations complémentaires (facultatif)<textarea name="message" rows={3} maxLength={2500} className={field} placeholder="Présentez brièvement votre besoin…" /></label>
-            <div className="rounded-xl bg-muted/50 p-3 text-xs text-muted-foreground"><Clock3 className="mr-1 inline h-4 w-4" />{slot ? "Créneau sélectionné : " + new Intl.DateTimeFormat("fr-FR", { dateStyle: "full", timeStyle: "short", timeZone: "Africa/Abidjan" }).format(new Date(slot)) : "Sélectionnez un horaire avant de confirmer votre demande."}</div>
-            <Button type="submit" variant="gold" size="lg" className="w-full" disabled={loading || !slot}>{loading ? "Enregistrement…" : "Demander ce rendez-vous"}</Button>
-            <p className="text-center text-[11px] leading-5 text-muted-foreground">En envoyant cette demande, vous acceptez d’être recontacté au sujet de ce rendez-vous.</p>
-          </form>
+            <div className="mt-4">
+              <div className="mb-2 flex items-center justify-between gap-2"><label className="text-xs font-semibold text-white/90">Créneaux disponibles</label><span className="text-[11px] text-white/55">{slots.length} disponible(s)</span></div>
+              {slotsLoading ? <p className="rounded-lg bg-white/10 p-3 text-xs text-white/70">Recherche des disponibilités…</p> : slots.length ? (
+                <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
+                  {slots.map((item) => {
+                    const time = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Abidjan" }).format(new Date(item.starts_at));
+                    return <button type="button" key={item.starts_at} onClick={() => setSlot(item.starts_at)} className={"min-h-9 rounded-lg border px-2 py-2 text-xs font-semibold transition " + (slot === item.starts_at ? "border-gold bg-gold text-[#102019] shadow-md" : "border-white/15 bg-white/5 text-white hover:border-gold/70 hover:bg-white/10")}>{time}</button>;
+                  })}
+                </div>
+              ) : <p className="rounded-lg border border-dashed border-white/20 bg-white/5 p-3 text-xs leading-5 text-white/65">Aucun créneau disponible ce jour. Choisissez une autre date.</p>}
+            </div>
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-white/10 pt-3 text-[11px] text-white/60">
+              <span className="inline-flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5 text-gold" /> Abidjan · GMT</span>
+              <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-3.5 w-3.5 text-gold" /> Validation par l’équipe</span>
+            </div>
+          </section>
+          <section className="min-w-0 rounded-2xl border border-border/80 bg-white p-4 shadow-soft sm:p-5">
+            <div className="mb-3 flex items-center justify-between gap-2 border-b border-border/70 pb-3">
+              <div><p className="text-[10px] font-semibold uppercase tracking-[.16em] text-gold-deep">02 · Vos coordonnées</p><h2 className="mt-1 text-lg font-semibold">Informations du rendez-vous</h2></div>
+              <Mail className="h-5 w-5 shrink-0 text-gold-deep" />
+            </div>
+            <form onSubmit={onSubmit} className="space-y-3">
+              <div className="grid min-w-0 gap-x-3 gap-y-2.5 sm:grid-cols-2">
+                <label className="min-w-0 text-xs font-medium">Nom et prénoms *<input name="full_name" required minLength={2} maxLength={120} className={field} autoComplete="name" /></label>
+                <label className="min-w-0 text-xs font-medium">Adresse e-mail *<input name="email" required type="email" className={field} autoComplete="email" /></label>
+                <label className="min-w-0 text-xs font-medium">Téléphone *<input name="phone" required minLength={6} className={field} autoComplete="tel" /></label>
+                <label className="min-w-0 text-xs font-medium">Entreprise <span className="font-normal text-muted-foreground">(facultatif)</span><input name="company" maxLength={160} className={field} autoComplete="organization" /></label>
+              </div>
+              <label className="block text-xs font-medium">Objet du rendez-vous
+                <select name="subject" className={field}><option value="Rendez-vous général">Rendez-vous général</option><option value="Projet foncier">Projet foncier</option><option value="Projet immobilier">Projet immobilier</option><option value="BTP et infrastructures">BTP et infrastructures</option><option value="Partenariat">Partenariat</option><option value="Autre demande">Autre demande</option></select>
+              </label>
+              <label className="block text-xs font-medium">Informations complémentaires <span className="font-normal text-muted-foreground">(facultatif)</span><textarea name="message" rows={2} maxLength={2500} className={field + " resize-y"} placeholder="Précisez brièvement votre besoin…" /></label>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/60 px-3 py-2 text-[11px] text-muted-foreground">
+                <span className="font-semibold text-foreground">Créneau choisi</span>
+                <span className="min-w-0 text-right">{slot ? new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Abidjan" }).format(new Date(slot)) : "Sélectionnez une heure"}</span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <p className="max-w-md text-[10px] leading-4 text-muted-foreground">En envoyant cette demande, vous acceptez d’être recontacté au sujet de ce rendez-vous.</p>
+                <Button type="submit" variant="gold" size="lg" className="w-full sm:w-auto" disabled={loading || !slot}>{loading ? "Enregistrement…" : "Demander le rendez-vous"}</Button>
+              </div>
+            </form>
+          </section>
         </div>
-      </section>
+      </main>
     </SiteLayout>
   );
 }
