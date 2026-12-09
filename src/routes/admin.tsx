@@ -539,6 +539,7 @@ type Message = {
 function DashboardOverview({ onSelect }: { onSelect: (key: string) => void }) {
   const queries = [
     ["Demandes", "messages"],
+    ["Rendez-vous", "appointments"],
     ["Accueil — visuels", "hero_slides"],
     ["Pôles d'activité", "activities"],
     ["Vidéos accueil", "intro_videos"],
@@ -574,7 +575,7 @@ function DashboardOverview({ onSelect }: { onSelect: (key: string) => void }) {
     </div>
   );
 }
-function DashboardCard({ label, table, onClick }: { label: string; table: TableDef["table"] | "messages"; onClick?: () => void }) {
+function DashboardCard({ label, table, onClick }: { label: string; table: TableDef["table"] | "messages" | "appointments"; onClick?: () => void }) {
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ["admin", "count", table],
     queryFn: async () => {
