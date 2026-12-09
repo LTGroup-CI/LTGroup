@@ -6,10 +6,7 @@ const SITE_URL = "https://ltgroup-ci.com";
 const NOTIFY_LIST = [
   "contact@ltgroup-ci.com",
   "raissa.amon@ltgroup-ci.com",
-  "amonraissa93@gmail.com",
-  "francis.bouma2019@gmail.com",
-  "ligthtteragroup@gmail.com",
-  "lightterragroup@gmail.com",
+  "francis.bouma@ltgroup-ci.com",
 ];
 
 type Payload = Record<string, unknown>;
