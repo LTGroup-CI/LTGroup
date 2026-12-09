@@ -4,7 +4,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Menu, X } from "lucide-react";
+import { CalendarDays, Menu, X } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -442,7 +442,7 @@ function AdminPage() {
           </div>
           <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-5">
             <SidebarItem active={tab === "dashboard"} onClick={() => selectTab("dashboard")}>Tableau de bord</SidebarItem>
-            <SidebarItem active={tab === "messages"} onClick={() => selectTab("messages")}>Demandes</SidebarItem>
+            <SidebarItem active={tab === "messages"} onClick={() => selectTab("messages")}>Demandes</SidebarItem>\n            <SidebarItem active={tab === "appointments"} onClick={() => selectTab("appointments")}><CalendarDays className="mr-2 h-4 w-4" />Agenda & rendez-vous</SidebarItem>
             <SidebarItem active={tab === "company_info"} onClick={() => selectTab("company_info")}>Paramètres — identité & logo</SidebarItem>
             {[...TABLES, ...AI_ADMIN_DEFS].filter((t) => t.key !== "company_info").map((t) => <SidebarItem key={t.key} active={tab === t.key} onClick={() => selectTab(t.key)}>{t.label}</SidebarItem>)}
           </nav>
@@ -472,7 +472,7 @@ function AdminPage() {
         </header>
 
         <main className="mx-auto w-full max-w-[1500px] min-w-0 overflow-x-hidden px-3 py-4 sm:px-6 sm:py-6 lg:px-10">
-          {tab === "dashboard" ? <DashboardOverview onSelect={selectTab} /> : tab === "messages" ? <MessagesPanel /> : <CrudPanel def={[...TABLES, ...AI_ADMIN_DEFS].find((t) => t.key === tab)!} />}
+          {tab === "dashboard" ? <DashboardOverview onSelect={selectTab} /> : tab === "messages" ? <MessagesPanel /> : tab === "appointments" ? <AppointmentAdminPanel /> : <CrudPanel def={[...TABLES, ...AI_ADMIN_DEFS].find((t) => t.key === tab)!} />}
         </main>
       </div>
     </div>
@@ -588,6 +588,96 @@ function DashboardCard({ label, table, onClick }: { label: string; table: TableD
       <p className={"mt-2 text-3xl font-semibold tracking-tight " + (isError ? "text-red-600" : "")}>{value}</p>
       <p className="mt-1 truncate text-xs text-slate-400">{detail}</p>
     </button>
+  );
+}
+
+
+function AppointmentAdminPanel() {
+  const qc = useQueryClient();
+  const [weeklyText, setWeeklyText] = useState("");
+  const { data: bookings = [], isLoading } = useQuery({
+    queryKey: ["admin", "appointments"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("appointments").select("*").order("starts_at", { ascending: true }).limit(250);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const { data: settings } = useQuery({
+    queryKey: ["admin", "appointment-settings"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("appointment_settings").select("*").eq("id", true).single();
+      if (error) throw error;
+      return data;
+    },
+  });
+  useEffect(() => { if (settings?.weekly_hours) setWeeklyText(JSON.stringify(settings.weekly_hours, null, 2)); }, [settings?.weekly_hours]);
+  const decide = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: "confirmed" | "declined" | "cancelled" }) => {
+      const { data, error } = await supabase.functions.invoke("ltgroup-mail", { body: { action: "appointment_decision", appointment_id: id, status } });
+      if (error) throw error;
+      if (!data?.ok) throw new Error(data?.message || "Décision impossible.");
+    },
+    onSuccess: () => { toast.success("Décision enregistrée. Les notifications ont été déclenchées."); void qc.invalidateQueries({ queryKey: ["admin", "appointments"] }); },
+    onError: (error: Error) => toast.error(error.message),
+  });
+  const saveSettings = useMutation({
+    mutationFn: async (form: FormData) => {
+      let weekly: unknown;
+      try { weekly = JSON.parse(String(form.get("weekly_hours") || "{}")); } catch { throw new Error("Le planning hebdomadaire doit être un JSON valide."); }
+      if (!weekly || typeof weekly !== "object" || Array.isArray(weekly)) throw new Error("Format de planning invalide.");
+      const payload = {
+        slot_duration_minutes: Number(form.get("slot_duration_minutes")),
+        min_notice_hours: Number(form.get("min_notice_hours")),
+        max_days_ahead: Number(form.get("max_days_ahead")),
+        weekly_hours: weekly,
+        updated_at: new Date().toISOString(),
+      };
+      const { error } = await supabase.from("appointment_settings").update(payload).eq("id", true);
+      if (error) throw error;
+    },
+    onSuccess: () => { toast.success("Paramètres de l’agenda enregistrés."); void qc.invalidateQueries({ queryKey: ["admin", "appointment-settings"] }); void qc.invalidateQueries({ queryKey: ["appointment-slots"] }); },
+    onError: (error: Error) => toast.error(error.message),
+  });
+  const dateLabel = (value: string) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "full", timeStyle: "short", timeZone: "Africa/Abidjan" }).format(new Date(value));
+  const pending = bookings.filter((b) => b.status === "pending").length;
+  const confirmed = bookings.filter((b) => b.status === "confirmed").length;
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div><p className="eyebrow">Planification</p><h2 className="mt-1 text-xl font-semibold sm:text-2xl">Agenda & rendez-vous</h2><p className="mt-1 text-xs text-muted-foreground">Gérez les demandes, les confirmations et les disponibilités.</p></div>
+        <a href="/rendez-vous" target="_blank" rel="noreferrer" className="rounded-lg border px-3 py-2 text-xs font-semibold hover:bg-muted">Voir la page publique ↗</a>
+      </div>
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        <div className="rounded-xl border bg-white p-3 shadow-sm"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">En attente</p><p className="mt-1 text-2xl font-semibold tabular-nums">{pending}</p></div>
+        <div className="rounded-xl border bg-white p-3 shadow-sm"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">Confirmés</p><p className="mt-1 text-2xl font-semibold tabular-nums">{confirmed}</p></div>
+        <div className="rounded-xl border bg-white p-3 shadow-sm"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">Total affiché</p><p className="mt-1 text-2xl font-semibold tabular-nums">{bookings.length}</p></div>
+      </div>
+      <section className="rounded-xl border bg-white p-3 shadow-sm sm:p-4">
+        <h3 className="text-sm font-semibold">Disponibilités et règles de réservation</h3>
+        <p className="mt-1 text-xs text-muted-foreground">Fuseau horaire : Africa/Abidjan. Jours : 0 dimanche, 1 lundi … 6 samedi. Les plages sont au format 24 h.</p>
+        {settings ? <form className="mt-3 grid gap-3 sm:grid-cols-3" onSubmit={(e) => { e.preventDefault(); saveSettings.mutate(new FormData(e.currentTarget)); }}>
+          <label className="text-xs">Durée d’un rendez-vous (minutes)<input name="slot_duration_minutes" type="number" min="15" max="180" defaultValue={settings.slot_duration_minutes} className={field + " mt-1"} /></label>
+          <label className="text-xs">Délai minimum (heures)<input name="min_notice_hours" type="number" min="0" max="720" defaultValue={settings.min_notice_hours} className={field + " mt-1"} /></label>
+          <label className="text-xs">Réservation jusqu’à (jours)<input name="max_days_ahead" type="number" min="1" max="365" defaultValue={settings.max_days_ahead} className={field + " mt-1"} /></label>
+          <label className="text-xs sm:col-span-3">Horaires hebdomadaires — JSON<textarea name="weekly_hours" rows={7} value={weeklyText} onChange={(e) => setWeeklyText(e.target.value)} className={field + " mt-1 font-mono text-xs"} /></label>
+          <div className="sm:col-span-3"><Button type="submit" size="sm" variant="gold" disabled={saveSettings.isPending}>{saveSettings.isPending ? "Enregistrement…" : "Enregistrer les disponibilités"}</Button></div>
+        </form> : <p className="mt-3 text-xs text-muted-foreground">Chargement des paramètres…</p>}
+      </section>
+      <section>
+        <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-semibold">Demandes de rendez-vous</h3><span className="text-xs text-muted-foreground">{bookings.length} dossier(s)</span></div>
+        {isLoading ? <p className="text-sm text-muted-foreground">Chargement…</p> : bookings.length ? <div className="grid gap-2">
+          {bookings.map((booking) => <article key={booking.id} className="rounded-xl border bg-white p-3 shadow-sm sm:p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0"><p className="text-sm font-semibold">{booking.full_name}</p><p className="mt-0.5 break-all text-xs text-muted-foreground">{booking.email} · {booking.phone}</p><p className="mt-2 text-xs font-semibold text-foreground">{dateLabel(booking.starts_at)}</p><p className="mt-1 text-xs text-muted-foreground">{booking.subject}{booking.company ? " · " + booking.company : ""}</p>{booking.message ? <p className="mt-2 whitespace-pre-wrap text-xs text-muted-foreground">{booking.message}</p> : null}</div>
+              <span className={"rounded-full px-2.5 py-1 text-[10px] font-semibold " + (booking.status === "confirmed" ? "bg-emerald-50 text-emerald-800" : booking.status === "pending" ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-600")}>{booking.status === "pending" ? "En attente" : booking.status === "confirmed" ? "Confirmé" : booking.status === "declined" ? "Refusé" : booking.status === "cancelled" ? "Annulé" : "Terminé"}</span>
+            </div>
+            {booking.admin_note ? <p className="mt-2 rounded-lg bg-muted/60 p-2 text-xs">{booking.admin_note}</p> : null}
+            {booking.status === "pending" ? <div className="mt-3 flex flex-wrap gap-2"><Button size="sm" variant="gold" disabled={decide.isPending} onClick={() => decide.mutate({ id: booking.id, status: "confirmed" })}>Accepter & confirmer</Button><Button size="sm" variant="outline" disabled={decide.isPending} onClick={() => decide.mutate({ id: booking.id, status: "declined" })}>Refuser</Button></div> : booking.status === "confirmed" ? <Button size="sm" variant="outline" className="mt-3" disabled={decide.isPending} onClick={() => decide.mutate({ id: booking.id, status: "cancelled" })}>Annuler le rendez-vous</Button> : null}
+          </article>)}
+        </div> : <div className="rounded-xl border border-dashed p-6 text-center text-xs text-muted-foreground">Aucune demande de rendez-vous pour le moment.</div>}
+      </section>
+    </div>
   );
 }
 
