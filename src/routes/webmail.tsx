@@ -1,15 +1,26 @@
+import { useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 
-// Shortcut for the team: ltgroup-ci.com/webmail opens the TPCloud webmail login.
-const TARGET = "https://diablo.hostns.io:2096";
+// Keep mail delivery on TPEcloud; this URL opens its cPanel Webmail service.
+const TARGET = "https://mail.ltgroup-ci.com:2096";
 
 export const Route = createFileRoute("/webmail")({
-  server: {
-    handlers: {
-      GET: () => new Response(null, { status: 302, headers: { Location: TARGET, "Cache-Control": "no-store" } }),
-    },
-  },
-  beforeLoad: () => {
-    if (typeof window !== "undefined") window.location.replace(TARGET);
-  },
+  component: WebmailRedirect,
 });
+
+function WebmailRedirect() {
+  useEffect(() => {
+    window.location.replace(TARGET);
+  }, []);
+
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-background px-4">
+      <div className="text-center">
+        <p className="text-sm text-muted-foreground">Redirection vers la messagerie LT GROUP…</p>
+        <a className="mt-4 inline-block text-primary underline" href={TARGET}>
+          Ouvrir directement le Webmail
+        </a>
+      </div>
+    </main>
+  );
+}
