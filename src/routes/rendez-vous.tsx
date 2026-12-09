@@ -30,13 +30,14 @@ const today = () => {
 };
 
 function AppointmentPage() {
+  const bookingDb = supabase as any;
   const [date, setDate] = useState(today);
   const [slot, setSlot] = useState("");
   const [loading, setLoading] = useState(false);
   const { data: settings } = useQuery({
     queryKey: ["appointment-settings"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("appointment_settings").select("*").eq("id", true).single();
+      const { data, error } = await bookingDb.from("appointment_settings").select("*").eq("id", true).single();
       if (error) throw error;
       return data;
     },
@@ -50,7 +51,7 @@ function AppointmentPage() {
     queryKey: ["appointment-slots", date],
     enabled: Boolean(date),
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("get_available_appointment_slots", { p_date: date });
+      const { data, error } = await bookingDb.rpc("get_available_appointment_slots", { p_date: date });
       if (error) throw error;
       return (data ?? []) as Array<{ starts_at: string; ends_at: string }>;
     },
