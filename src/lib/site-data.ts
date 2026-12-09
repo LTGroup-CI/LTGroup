@@ -5,6 +5,7 @@ import snapshot from "@/content/snapshot.json";
 // Copie locale du contenu (textes + chemins de médias servis par le site).
 // Si la base ne répond pas (quota, panne), le site affiche cette copie.
 type SnapTable = keyof typeof snapshot;
+type SnapshotRow = Record<string, unknown>;
 const STORAGE_PREFIX = /https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\/site-media\//;
 const LOCAL_MEDIA: Array<[RegExp, string]> = [
   [/brand\/logo\.jpg/, "/media/logo.jpg"],
@@ -22,8 +23,8 @@ function localize<T>(value: T): T {
   });
   return JSON.parse(json) as T;
 }
-function snap<T>(table: SnapTable, filter: (row: any) => boolean = () => true): T {
-  return localize((snapshot[table] as any[]).filter(filter)) as T;
+function snap<T>(table: SnapTable, filter: (row: SnapshotRow) => boolean = () => true): T {
+  return localize((snapshot[table] as unknown as SnapshotRow[]).filter(filter)) as T;
 }
 async function withFallback<T>(run: () => Promise<T>, fallback: () => T): Promise<T> {
   try {
@@ -41,7 +42,7 @@ async function withFallback<T>(run: () => Promise<T>, fallback: () => T): Promis
     return fallback();
   }
 }
-const byPos = (a: any, b: any) => (a.position ?? 0) - (b.position ?? 0);
+const byPos = (a: SnapshotRow, b: SnapshotRow) => Number(a.position ?? 0) - Number(b.position ?? 0);
 
 export type CompanyInfo = {
   id: string;
@@ -401,8 +402,8 @@ function guardFactory<A extends unknown[], Q extends { queryFn?: unknown }>(
     return q;
   };
 }
-const active = (r: any) => r.is_active === true;
-const published = (r: any) => r.is_published === true;
+const active = (r: SnapshotRow) => r.is_active === true;
+const published = (r: SnapshotRow) => r.is_published === true;
 
 guard(faqItemsQuery, () => snap<FaqItem[]>("faq_items", active).sort(byPos));
 guard(companyQuery, () => snap<CompanyInfo[]>("company_info")[0] ?? null);
