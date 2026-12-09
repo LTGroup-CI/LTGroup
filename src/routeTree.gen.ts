@@ -16,6 +16,7 @@ import { Route as ActualitesRouteImport } from './routes/actualites'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ConfidentialiteRouteImport } from './routes/confidentialite'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as RendezVousRouteImport } from './routes/rendez-vous'
 import { Route as CpanelRouteImport } from './routes/cpanel'
 import { Route as DesabonnementRouteImport } from './routes/desabonnement'
 import { Route as FaqRouteImport } from './routes/faq'
@@ -64,6 +65,11 @@ const ConfidentialiteRoute = ConfidentialiteRouteImport.update({
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RendezVousRoute = RendezVousRouteImport.update({
+  id: '/rendez-vous',
+  path: '/rendez-vous',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CpanelRoute = CpanelRouteImport.update({
@@ -145,6 +151,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/confidentialite': typeof ConfidentialiteRoute
   '/contact': typeof ContactRoute
+  '/rendez-vous': typeof RendezVousRoute
   '/cpanel': typeof CpanelRoute
   '/desabonnement': typeof DesabonnementRoute
   '/faq': typeof FaqRoute
@@ -463,6 +470,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   ConfidentialiteRoute: ConfidentialiteRoute,
   ContactRoute: ContactRoute,
+  RendezVousRoute: RendezVousRoute,
   CpanelRoute: CpanelRoute,
   DesabonnementRoute: DesabonnementRoute,
   FaqRoute: FaqRoute,
