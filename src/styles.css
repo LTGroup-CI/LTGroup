@@ -525,8 +525,7 @@ main > section.reveal { animation: none; }
   main section .flex {
     min-width: 0;
   }
-  main section article,
-  main section a {
+  main section article {
     overflow-wrap: anywhere;
   }
 }
