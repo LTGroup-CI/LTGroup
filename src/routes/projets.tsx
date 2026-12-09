@@ -51,9 +51,9 @@ function Page() {
   return (
     <SiteLayout>
       <PageHero eyebrow="Réalisations" title="Nos projets" description="Chaque projet est classé selon l'un de nos 10 services. Filtrez pour voir nos réalisations par domaine." image={heroTerrain} />
-      <section className="mx-auto max-w-7xl px-5 py-12 lg:px-8">
+      <section className="mx-auto max-w-7xl px-5 py-7 lg:px-8">
         {categories.length > 0 ? (
-          <div className="mb-10 flex flex-wrap gap-2">
+          <div className="mb-5 flex flex-wrap gap-1.5">
             {["tous", ...categories].map((cat) => (
               <button
                 key={cat}
@@ -61,8 +61,8 @@ function Page() {
                 onClick={() => setFilter(cat)}
                 className={
                   filter === cat
-                    ? "rounded-sm bg-ink px-4 py-2 text-xs uppercase tracking-[0.14em] text-ink-foreground"
-                    : "rounded-sm border border-border px-4 py-2 text-xs uppercase tracking-[0.14em] text-muted-foreground transition hover:border-gold hover:text-foreground"
+                    ? "rounded-sm bg-ink px-3 py-1.5 text-[0.68rem] uppercase tracking-[0.1em] text-ink-foreground"
+                    : "rounded-sm border border-border px-3 py-1.5 text-[0.68rem] uppercase tracking-[0.1em] text-muted-foreground transition hover:border-gold hover:text-foreground"
                 }
               >
                 {cat === "tous" ? "Tous" : `${cat} · ${SERVICES.find((s) => s.n === cat)?.title}`}
@@ -76,13 +76,13 @@ function Page() {
           <p className="text-muted-foreground">Nos projets seront publiés prochainement.</p>
         ) : null}
 
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {list.map((project) => (
             <Link to="/projets/$slug" params={{ slug: project.slug }}
               key={project.id}
               className="group overflow-hidden rounded-xl border border-border/80 bg-card shadow-soft transition duration-500 hover:-translate-y-1.5 hover:border-gold/40 hover:shadow-elevated"
             >
-              <div className="relative aspect-[4/3] overflow-hidden bg-ink-gradient">
+              <div className="relative aspect-[16/10] overflow-hidden bg-ink-gradient">
                 {project.cover_image_url || project.image_url ? (
                   <MediaPreview url={project.cover_image_url || project.image_url || ""} alt={project.title} className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
                 ) : (
@@ -93,20 +93,20 @@ function Page() {
                 <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
                 <span className="absolute bottom-4 left-5 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-white/90">Découvrir le projet ↗</span>
               </div>
-              <div className="p-6">
+              <div className="p-4 sm:p-5">
                 <div className="flex items-center justify-between gap-3">
                   <p className="eyebrow min-w-0 truncate">{project.service ? `${project.service.n} · ${project.service.title}` : project.category ?? "Projet"}</p>
                   <span className="shrink-0 rounded-full bg-accent px-3 py-1 text-[0.65rem] uppercase tracking-[0.12em] text-gold-deep">
                     {STATUS_LABEL[project.status] ?? project.status}
                   </span>
                 </div>
-                <h2 className="mt-2 text-xl transition-colors group-hover:text-gold-deep">{project.title}</h2>
+                <h2 className="mt-1.5 text-lg transition-colors group-hover:text-gold-deep">{project.title}</h2>
                 {project.location ? (
                   <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
                     <MapPin className="h-3.5 w-3.5 text-gold" /> {project.location}
                   </p>
                 ) : null}
-                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                <p className="mt-2 text-sm leading-snug text-muted-foreground line-clamp-3">
                   {project.summary ?? project.content}
                 </p>
               </div>
