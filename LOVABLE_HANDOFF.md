@@ -118,3 +118,6 @@ Changements publiés dans `main` :
 - `src/styles.css` : typographie de base légèrement resserrée et règles de densité responsive de l'administration.
 
 À poursuivre impérativement : audit et ajustements page par page du reste de l'administration (demandes, CRUD, médias, paramètres) et des pages publiques. Contrôler les résolutions desktop/tablette/mobile et les petites hauteurs d'écran. Ne jamais réduire les cibles tactiles au-dessous d'une taille confortable, ni cacher des fonctionnalités pour gagner de la place. Vérifier `bun run lint`, `bun run build` et les parcours réels avant de déclarer le travail terminé.
+
+
+Complément du 9 décembre 2026 : la densification admin couvre aussi les filtres et cartes de demandes reçues, les tableaux/listes CRUD et les formulaires de modification. Les tableaux desktop et listes mobiles ont des espacements plus courts ; les longues tables disposent d'un défilement interne. Les pages publiques utilisent désormais un espacement vertical maximal plus contenu sur les sections standard. Cette étape reste une première passe de densification : une vérification visuelle réelle sur plusieurs tailles d'écran est encore requise.
