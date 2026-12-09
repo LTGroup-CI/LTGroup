@@ -596,20 +596,19 @@ type AppointmentAdminRow = { id: string; full_name: string; email: string; phone
 
 function AppointmentAdminPanel() {
   const qc = useQueryClient();
-  const adminDb = supabase as any;
   const [weeklyText, setWeeklyText] = useState("");
   const { data: bookings = [], isLoading } = useQuery<AppointmentAdminRow[]>({
     queryKey: ["admin", "appointments"],
     queryFn: async () => {
-      const { data, error } = await adminDb.from("appointments").select("*").order("starts_at", { ascending: true }).limit(250);
+      const { data, error } = await supabase.from("appointments").select("*").order("starts_at", { ascending: true }).limit(250);
       if (error) throw error;
       return data ?? [];
     },
   });
-  const { data: settings } = useQuery<any>({
+  const { data: settings } = useQuery({
     queryKey: ["admin", "appointment-settings"],
     queryFn: async () => {
-      const { data, error } = await adminDb.from("appointment_settings").select("*").eq("id", true).single();
+      const { data, error } = await supabase.from("appointment_settings").select("*").eq("id", true).single();
       if (error) throw error;
       return data;
     },
