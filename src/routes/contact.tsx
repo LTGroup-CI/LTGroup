@@ -80,11 +80,11 @@ function Page() {
     <SiteLayout>
       <PageHero eyebrow="Contact" title="Nous contacter" description={description} image={heroEnergie} />
 
-      <section className="mx-auto grid max-w-7xl gap-12 px-5 py-12 lg:grid-cols-2 lg:px-8 lg:py-12">
+      <section className="mx-auto grid max-w-7xl gap-6 px-5 py-7 lg:grid-cols-[0.9fr_1.1fr] lg:px-8 lg:py-8">
         <div>
-          <h2 className="text-2xl">Nos locaux à Abidjan</h2>
+          <h2 className="text-xl">Nous trouver</h2>
           <hr className="gold-rule mt-4 w-16" />
-          <ul className="mt-6 space-y-5 text-sm text-muted-foreground">
+          <ul className="mt-4 space-y-3 text-sm text-muted-foreground">
             <li className="flex flex-wrap items-start gap-x-2 gap-y-2">
               <Phone className="mt-0.5 h-5 w-5 shrink-0 text-gold-deep" />
               <a href="tel:+2250749224722" className="hover:text-foreground">
@@ -122,16 +122,16 @@ function Page() {
             </li>
           </ul>
 
-          <div className="mt-8">
+          <div className="mt-5">
             <OfficeMap />
           </div>
         </div>
 
-        <div className="rounded-2xl border border-border/80 bg-card p-6 shadow-soft lg:p-8">
-          <h2 className="text-2xl">Écrivez-nous</h2>
+        <div className="rounded-xl border border-border/80 bg-card p-4 shadow-soft sm:p-5">
+          <h2 className="text-xl">Écrivez-nous</h2>
           <hr className="gold-rule mt-4 w-16" />
-          <form onSubmit={onSubmit} className="mt-6 space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
+          <form onSubmit={onSubmit} className="mt-4 space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-sm">
                 Nom et prénoms *
                 <input name="full_name" required minLength={2} maxLength={120} className={field} />
@@ -151,7 +151,7 @@ function Page() {
             </div>
             <label className="block text-sm">
               Message *
-              <textarea name="message" required minLength={5} maxLength={5000} rows={6} className={field} />
+              <textarea name="message" required minLength={5} maxLength={5000} rows={4} className={field} />
             </label>
             <Button type="submit" variant="gold" size="lg" disabled={loading} className="w-full">
               {loading ? "Envoi en cours…" : "Envoyer le message"}
