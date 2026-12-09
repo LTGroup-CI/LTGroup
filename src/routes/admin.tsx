@@ -426,12 +426,12 @@ function AdminPage() {
   };
 
   return (
-    <div className="admin-shell min-h-screen bg-slate-50/70">
-      <aside className={"fixed inset-y-0 left-0 z-50 w-[min(300px,88vw)] border-r border-white/10 bg-[#0b1f18] text-ink-foreground transition-transform lg:translate-x-0 " + (mobileOpen ? "translate-x-0" : "-translate-x-full")}>
+    <div className="admin-shell min-h-dvh bg-slate-50/70">
+      <aside className={"fixed inset-y-0 left-0 z-50 w-[min(272px,88vw)] border-r border-white/10 bg-[#0b1f18] text-ink-foreground transition-transform lg:translate-x-0 " + (mobileOpen ? "translate-x-0" : "-translate-x-full")}>
         <div className="flex h-full min-w-0 flex-col shadow-2xl">
-          <div className="flex items-center justify-between border-b border-white/10 px-5 py-5">
-            <div className="flex min-h-16 items-center rounded-lg bg-white px-3 py-2 shadow-sm ring-1 ring-white/10">
-              <img src={LOGO_URL} alt="LIGHT TERRA GROUP" className="h-12 w-auto max-w-[230px] object-contain" />
+          <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+            <div className="flex min-h-12 items-center rounded-lg bg-white px-2.5 py-1.5 shadow-sm ring-1 ring-white/10">
+              <img src={LOGO_URL} alt="LIGHT TERRA GROUP" className="h-9 w-auto max-w-[210px] object-contain" />
             </div>
             <button type="button" className="rounded-md p-2 hover:bg-white/10 lg:hidden" onClick={() => setMobileOpen(false)} aria-label="Fermer le menu">
               <X className="h-5 w-5" />
@@ -441,7 +441,7 @@ function AdminPage() {
             <p className="text-xs uppercase tracking-[0.16em] text-gold">Administration</p>
             <p className="mt-1 truncate text-xs text-ink-foreground/60">{email}</p>
           </div>
-          <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-5">
+          <nav className="flex-1 space-y-0.5 overflow-y-auto px-2.5 pb-3">
             <SidebarItem active={tab === "dashboard"} onClick={() => selectTab("dashboard")}>Tableau de bord</SidebarItem>
             <SidebarItem active={tab === "messages"} onClick={() => selectTab("messages")}>Demandes</SidebarItem>
             <SidebarItem active={tab === "appointments"} onClick={() => selectTab("appointments")}><CalendarDays className="mr-2 h-4 w-4" />Agenda & rendez-vous</SidebarItem>
@@ -458,9 +458,9 @@ function AdminPage() {
 
       {mobileOpen ? <button type="button" className="fixed inset-0 z-40 bg-black/50 lg:hidden" aria-label="Fermer le menu" onClick={() => setMobileOpen(false)} /> : null}
 
-      <div className="lg:pl-72">
+      <div className="lg:pl-[272px]">
         <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl">
-          <div className="flex min-w-0 items-center justify-between gap-3 px-2.5 py-2.5 sm:px-5 sm:py-3 lg:px-8">
+          <div className="flex min-w-0 items-center justify-between gap-3 px-2.5 py-2 sm:px-4 sm:py-2.5 lg:px-6">
             <div className="flex min-w-0 items-center gap-2">
               <button type="button" className="rounded-md border border-border p-2 lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Ouvrir le menu">
                 <Menu className="h-5 w-5" />
@@ -473,7 +473,7 @@ function AdminPage() {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1500px] min-w-0 overflow-x-hidden px-3 py-4 sm:px-6 sm:py-6 lg:px-10">
+        <main className="mx-auto w-full max-w-[1680px] min-w-0 overflow-x-hidden px-2.5 py-3 sm:px-4 sm:py-4 lg:px-6">
           {tab === "dashboard" ? <DashboardOverview onSelect={selectTab} /> : tab === "messages" ? <MessagesPanel /> : tab === "appointments" ? <AppointmentAdminPanel /> : <CrudPanel def={[...TABLES, ...AI_ADMIN_DEFS].find((t) => t.key === tab)!} />}
         </main>
       </div>
@@ -654,19 +654,19 @@ function AppointmentAdminPanel() {
   const pending = bookings.filter((b) => b.status === "pending").length;
   const confirmed = bookings.filter((b) => b.status === "confirmed").length;
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div><p className="eyebrow">Planification</p><h2 className="mt-1 text-xl font-semibold sm:text-2xl">Agenda & rendez-vous</h2><p className="mt-1 text-xs text-muted-foreground">Gérez les demandes, les confirmations et les disponibilités.</p></div>
         <a href="/rendez-vous" target="_blank" rel="noreferrer" className="rounded-lg border px-3 py-2 text-xs font-semibold hover:bg-muted">Voir la page publique ↗</a>
       </div>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3">
-        <div className="rounded-xl border bg-white p-2.5 shadow-sm sm:p-3"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">En attente</p><p className="mt-1 text-2xl font-semibold tabular-nums">{pending}</p></div>
-        <div className="rounded-xl border bg-white p-3 shadow-sm"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">Confirmés</p><p className="mt-1 text-2xl font-semibold tabular-nums">{confirmed}</p></div>
-        <div className="rounded-xl border bg-white p-3 shadow-sm"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">Total affiché</p><p className="mt-1 text-2xl font-semibold tabular-nums">{bookings.length}</p></div>
+      <div className="grid grid-cols-3 gap-2">
+        <div className="flex items-center justify-between gap-2 rounded-lg border bg-white px-3 py-2 shadow-sm"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">En attente</p><p className="text-xl font-semibold tabular-nums">{pending}</p></div>
+        <div className="flex items-center justify-between gap-2 rounded-lg border bg-white px-3 py-2 shadow-sm"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">Confirmés</p><p className="text-xl font-semibold tabular-nums">{confirmed}</p></div>
+        <div className="flex items-center justify-between gap-2 rounded-lg border bg-white px-3 py-2 shadow-sm"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">Total</p><p className="text-xl font-semibold tabular-nums">{bookings.length}</p></div>
       </div>
-      <section className="rounded-xl border bg-white p-3 shadow-sm sm:p-4">
-        <h3 className="text-sm font-semibold">Disponibilités et règles de réservation</h3>
-        <p className="mt-1 text-xs text-muted-foreground">Fuseau horaire : Abidjan (GMT). Choisissez les jours d’ouverture et leurs horaires ci-dessous.</p>
+      <details className="rounded-xl border bg-white p-3 shadow-sm">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold">Disponibilités et règles de réservation <span className="text-[11px] font-normal text-muted-foreground">Abidjan · GMT · modifier</span></summary>
+        <div className="pt-3">
         {settings ? <form className="mt-3 grid gap-3 sm:grid-cols-3" onSubmit={(e) => { e.preventDefault(); saveSettings.mutate(new FormData(e.currentTarget)); }}>
           <label className="text-xs">Durée d’un rendez-vous (minutes)<input name="slot_duration_minutes" type="number" min="15" max="180" defaultValue={settings.slot_duration_minutes} className={field + " mt-1"} /></label>
           <label className="text-xs">Délai minimum (heures)<input name="min_notice_hours" type="number" min="0" max="720" defaultValue={settings.min_notice_hours} className={field + " mt-1"} /></label>
@@ -677,11 +677,11 @@ function AppointmentAdminPanel() {
               <div><h4 className="text-sm font-semibold">Jours et heures d’ouverture</h4><p className="text-xs text-muted-foreground">Activez les jours travaillés et définissez les plages horaires. Aucun code ni format technique à saisir.</p></div>
               <span className="rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-800">{weekDays.filter((day) => (weeklyHours[day.key] ?? []).length > 0).length} jours ouverts</span>
             </div>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
               {weekDays.map((day) => {
                 const ranges = weeklyHours[day.key] ?? [];
                 const opened = ranges.length > 0;
-                return <div key={day.key} className={"rounded-xl border p-3 transition " + (opened ? "border-gold/60 bg-gold/[0.045]" : "border-border bg-muted/20")}>
+                return <div key={day.key} className={"rounded-lg border p-2 transition " + (opened ? "border-gold/60 bg-gold/[0.045]" : "border-border bg-muted/20")}>
                   <div className="flex items-center justify-between gap-3">
                     <label className="flex min-w-0 items-center gap-2.5 text-sm font-semibold">
                       <input type="checkbox" checked={opened} onChange={(event) => updateDayHours(day.key, event.target.checked ? [{ start: "08:00", end: "17:00" }] : [])} className="h-4 w-4 accent-[#cda64f]" />
@@ -691,7 +691,7 @@ function AppointmentAdminPanel() {
                   </div>
                   {opened ? <div className="mt-3 space-y-2">
                     {ranges.map((range, index) => <div key={index} className="flex flex-wrap items-end gap-2">
-                      <label className="min-w-0 flex-1 text-[11px] text-muted-foreground">De<input aria-label={day.label + " heure de début"} type="time" value={range.start} onChange={(event) => updateDayHours(day.key, ranges.map((item, i) => i === index ? { ...item, start: event.target.value } : item))} className={field + " mt-1 py-2"} /></label>
+                      <label className="min-w-0 flex-1 text-[11px] text-muted-foreground">De<input aria-label={day.label + " heure de début"} type="time" value={range.start} onChange={(event) => updateDayHours(day.key, ranges.map((item, i) => i === index ? { ...item, start: event.target.value } : item))} className={field + " mt-1 py-1"} /></label>
                       <label className="min-w-0 flex-1 text-[11px] text-muted-foreground">À<input aria-label={day.label + " heure de fin"} type="time" value={range.end} onChange={(event) => updateDayHours(day.key, ranges.map((item, i) => i === index ? { ...item, end: event.target.value } : item))} className={field + " mt-1 py-2"} /></label>
                       <button type="button" aria-label={"Supprimer la plage " + day.label} onClick={() => updateDayHours(day.key, ranges.filter((_, i) => i !== index))} className="mb-1 rounded-lg border px-2.5 py-2 text-xs text-muted-foreground hover:border-red-300 hover:text-red-600">Retirer</button>
                     </div>)}
@@ -703,11 +703,12 @@ function AppointmentAdminPanel() {
           </div>
           <div className="sm:col-span-3"><Button type="submit" size="sm" variant="gold" disabled={saveSettings.isPending}>{saveSettings.isPending ? "Enregistrement…" : "Enregistrer les disponibilités"}</Button></div>
         </form> : <p className="mt-3 text-xs text-muted-foreground">Chargement des paramètres…</p>}
-      </section>
+        </div>
+      </details>
       <section>
         <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-semibold">Demandes de rendez-vous</h3><span className="text-xs text-muted-foreground">{bookings.length} dossier(s)</span></div>
-        {isLoading ? <p className="text-sm text-muted-foreground">Chargement…</p> : bookings.length ? <div className="grid gap-2">
-          {bookings.map((booking) => <article key={booking.id} className="rounded-xl border bg-white p-3 shadow-sm sm:p-4">
+        {isLoading ? <p className="text-sm text-muted-foreground">Chargement…</p> : bookings.length ? <div className="grid max-h-[52dvh] gap-2 overflow-y-auto pr-1">
+          {bookings.map((booking) => <article key={booking.id} className="rounded-lg border bg-white p-2.5 shadow-sm">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0"><p className="text-sm font-semibold">{booking.full_name}</p><p className="mt-0.5 break-all text-xs text-muted-foreground">{booking.email} · {booking.phone}</p><p className="mt-2 text-xs font-semibold text-foreground">{dateLabel(booking.starts_at)}</p><p className="mt-1 text-xs text-muted-foreground">{booking.subject}{booking.company ? " · " + booking.company : ""}</p>{booking.message ? <p className="mt-2 whitespace-pre-wrap text-xs text-muted-foreground">{booking.message}</p> : null}</div>
               <span className={"rounded-full px-2.5 py-1 text-[10px] font-semibold " + (booking.status === "confirmed" ? "bg-emerald-50 text-emerald-800" : booking.status === "pending" ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-600")}>{booking.status === "pending" ? "En attente" : booking.status === "confirmed" ? "Confirmé" : booking.status === "declined" ? "Refusé" : booking.status === "cancelled" ? "Annulé" : "Terminé"}</span>
