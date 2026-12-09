@@ -345,6 +345,83 @@ export default {
         return Response.json({ ok: true, sent });
       }
 
+      if (action === "appointment_request") {
+        const fullName = String(body.full_name || "").trim();
+        const email = String(body.email || "").trim().toLowerCase();
+        const phone = String(body.phone || "").trim();
+        const company = String(body.company || "").trim();
+        const subject = String(body.subject || "Rendez-vous").trim();
+        const message = String(body.message || "").trim();
+        const startsAt = String(body.starts_at || "");
+        const endsAt = String(body.ends_at || "");
+        if (fullName.length < 2 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || phone.length < 6) {
+          return Response.json({ ok: false, message: "Veuillez vérifier vos coordonnées." }, { status: 400 });
+        }
+        const start = new Date(startsAt);
+        const end = new Date(endsAt);
+        if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || start <= new Date() || end <= start) {
+          return Response.json({ ok: false, message: "Créneau de rendez-vous invalide." }, { status: 400 });
+        }
+        if (!(await enforcePublicRateLimit(ctx.supabaseAdmin, req, action, email))) {
+          return Response.json({ ok: false, message: "Trop de demandes de rendez-vous. Merci de réessayer plus tard." }, { status: 429 });
+        }
+        const { data: booking, error } = await ctx.supabaseAdmin.from("appointments").insert({
+          full_name: fullName, email, phone, company: company || null, subject,
+          message: message || null, starts_at: start.toISOString(), ends_at: end.toISOString(), status: "pending",
+        }).select("id,full_name,email,phone,company,subject,message,starts_at,ends_at,status").single();
+        if (error || !booking) {
+          if (error?.code === "23505") return Response.json({ ok: false, message: "Ce créneau vient d'être réservé. Merci d'en choisir un autre." }, { status: 409 });
+          throw new Error(error?.message || "Impossible d'enregistrer le rendez-vous.");
+        }
+        const when = new Intl.DateTimeFormat("fr-FR", { dateStyle: "full", timeStyle: "short", timeZone: "Africa/Abidjan" }).format(start);
+        const details = `Nom : ${fullName}\\nE-mail : ${email}\\nTéléphone : ${phone}\\nMotif : ${subject}\\nDate : ${when}\\n${message}`;
+        await Promise.allSettled([
+          sendToNotifyList({
+            replyTo: email,
+            subject: `Nouvelle demande de rendez-vous — ${fullName}`,
+            text: details,
+            html: emailLayout(`<div style="padding:30px"><h1>Nouvelle demande de rendez-vous</h1><p style="line-height:1.8">${escapeHtml(details)}</p><p>Statut : en attente de validation.</p></div>`),
+          }),
+          sendResend({
+            to: email, replyTo: "contact@ltgroup-ci.com",
+            subject: "Votre demande de rendez-vous — LT GROUP",
+            text: `Bonjour ${fullName},\\n\\nNous avons bien reçu votre demande de rendez-vous pour le ${when}. Elle est en attente de confirmation par notre équipe. Vous recevrez un nouvel e-mail dès qu'elle sera traitée.\\n\\nLT GROUP — Light Terra Group\\ncontact@ltgroup-ci.com`,
+            html: emailLayout(`<div style="padding:30px"><h1>Bonjour ${escapeHtml(fullName)},</h1><p>Votre demande de rendez-vous a bien été reçue.</p><p><strong>${escapeHtml(when)}</strong></p><p>Notre équipe vous confirmera le créneau par e-mail.</p></div>`),
+          }),
+        ]);
+        return Response.json({ ok: true, appointment_id: booking.id, message: "Votre demande de rendez-vous a été enregistrée." });
+      }
+
+      if (action === "appointment_decision") {
+        if (ctx.authMode !== "user" || !ctx.userClaims?.sub) {
+          return Response.json({ ok: false, message: "Session administrateur requise." }, { status: 401 });
+        }
+        const { data: role } = await ctx.supabaseAdmin.from("user_roles").select("role")
+          .eq("user_id", ctx.userClaims.sub).in("role", ["admin", "super_admin"]).maybeSingle();
+        if (!role) return Response.json({ ok: false, message: "Accès administrateur requis." }, { status: 403 });
+        const id = String(body.appointment_id || "");
+        const status = String(body.status || "");
+        const adminNote = String(body.admin_note || "").trim();
+        if (!id || !["confirmed", "declined", "cancelled"].includes(status)) {
+          return Response.json({ ok: false, message: "Décision de rendez-vous invalide." }, { status: 400 });
+        }
+        const { data: booking, error: readError } = await ctx.supabaseAdmin.from("appointments").select("*").eq("id", id).maybeSingle();
+        if (readError || !booking) return Response.json({ ok: false, message: "Rendez-vous introuvable." }, { status: 404 });
+        const { error: updateError } = await ctx.supabaseAdmin.from("appointments")
+          .update({ status, admin_note: adminNote || null, confirmation_sent_at: status === "confirmed" ? new Date().toISOString() : booking.confirmation_sent_at, updated_at: new Date().toISOString() })
+          .eq("id", id);
+        if (updateError) throw new Error(updateError.message);
+        const when = new Intl.DateTimeFormat("fr-FR", { dateStyle: "full", timeStyle: "short", timeZone: "Africa/Abidjan" }).format(new Date(booking.starts_at));
+        const statusText = status === "confirmed" ? "confirmé" : status === "declined" ? "non disponible" : "annulé";
+        const subject = `Votre rendez-vous LT GROUP est ${statusText}`;
+        const visitorText = `Bonjour ${booking.full_name},\\n\\nVotre rendez-vous du ${when} est ${statusText}.${adminNote ? `\\nMessage : ${adminNote}` : ""}\\n\\nLT GROUP — Light Terra Group`;
+        await Promise.allSettled([
+          sendResend({ to: booking.email, replyTo: "contact@ltgroup-ci.com", subject, text: visitorText, html: emailLayout(`<div style="padding:30px"><h1>Bonjour ${escapeHtml(booking.full_name)},</h1><p>Votre rendez-vous du <strong>${escapeHtml(when)}</strong> est <strong>${statusText}</strong>.</p>${adminNote ? `<p>${escapeHtml(adminNote)}</p>` : ""}</div>`) }),
+          sendToNotifyList({ subject: `Rendez-vous ${statusText} — ${booking.full_name}`, text: `Le rendez-vous de ${booking.full_name} (${booking.email}) du ${when} est ${statusText}.\\n${adminNote}`, html: emailLayout(`<div style="padding:30px"><h1>Rendez-vous ${statusText}</h1><p>${escapeHtml(booking.full_name)} — ${escapeHtml(booking.email)}</p><p>${escapeHtml(when)}</p><p>${escapeHtml(adminNote)}</p></div>`) }),
+        ]);
+        return Response.json({ ok: true, message: "Décision enregistrée et notifications traitées." });
+      }
+
       if (action === "admin_reply") {
         if (ctx.authMode !== "user" || !ctx.userClaims?.sub) {
           return Response.json({ ok: false, message: "Session administrateur requise." }, { status: 401 });
