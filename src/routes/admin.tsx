@@ -624,7 +624,7 @@ function MessagesPanel() {
       setText("");
       void qc.invalidateQueries({ queryKey: ["admin", "messages"] });
     },
-    onError: () => toast.error("La réponse n'a pas pu être envoyée."),
+    onError: (error: Error) => toast.error(error.message || "La réponse n'a pas pu être envoyée."),
   });
 
   if (isLoading) return <p className="text-sm text-muted-foreground">Chargement…</p>;
