@@ -758,18 +758,18 @@ function MessagesPanel() {
   const labels = { all: "Toutes", nouveau: "À traiter", traite: "Répondues", devis: "Devis", contact: "Contact" } as const;
 
   return (
-    <div className="min-w-0 space-y-4">
-      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+    <div className="min-w-0 space-y-2">
+      <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap">
         {(Object.keys(labels) as Array<keyof typeof labels>).map((k) => (
           <TabButton key={k} active={filter === k} onClick={() => setFilter(k)}>{labels[k]} ({counts[k]})</TabButton>
         ))}
       </div>
       {list.length === 0 ? <p className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">Aucune demande dans cette catégorie.</p> : null}
       {list.map((m) => (
-        <article key={m.id} className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+        <article key={m.id} className="min-w-0 rounded-xl border border-border bg-card p-3 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0 break-words">
-              <h3 className="text-lg">
+              <h3 className="text-sm">
                 {m.full_name}{" "}
                 <span className="text-xs uppercase tracking-[0.14em] text-gold-deep">
                   {m.request_type}
@@ -780,7 +780,7 @@ function MessagesPanel() {
             <span className={"shrink-0 rounded-full px-3 py-1 text-xs font-semibold " + (m.status === "traite" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800")}>{m.status === "traite" ? "Répondue" : "À traiter"}</span>
           </div>
 
-          <dl className="mt-4 grid min-w-0 gap-2 break-words text-sm sm:grid-cols-2">
+          <dl className="mt-2 grid min-w-0 gap-x-3 gap-y-1 break-words text-xs sm:grid-cols-2">
             <Info label="E-mail" value={m.email} href={`mailto:${m.email}`} />
             {m.phone ? (
               <Info label="Téléphone" value={m.phone} href={`tel:${m.phone.replace(/\s/g, "")}`} />
@@ -791,12 +791,12 @@ function MessagesPanel() {
             {m.desired_date ? <Info label="Date souhaitée" value={m.desired_date} /> : null}
           </dl>
 
-          <p className="mt-4 whitespace-pre-line break-words rounded-xl bg-slate-50 p-4 text-sm leading-relaxed text-muted-foreground">
+          <p className="mt-2 whitespace-pre-line break-words rounded-lg bg-slate-50 p-2.5 text-xs leading-5 text-muted-foreground">
             {m.message}
           </p>
 
           {m.admin_reply ? (
-            <div className="mt-4 rounded-md border border-gold/40 bg-muted p-4 text-sm">
+            <div className="mt-2 rounded-lg border border-gold/40 bg-muted p-2.5 text-xs">
               <p className="text-xs uppercase tracking-[0.14em] text-gold-deep">
                 Réponse envoyée {m.replied_at ? `le ${formatDateFr(m.replied_at)}` : ""}
               </p>
@@ -807,7 +807,7 @@ function MessagesPanel() {
           {openId === m.id ? (
             <div className="mt-4">
               <textarea
-                rows={5}
+                rows={3}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 placeholder="Votre réponse…"
@@ -972,26 +972,26 @@ function CrudPanel({ def }: { def: TableDef }) {
 
   return (
     <div className="min-w-0">
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div><p className="eyebrow">{def.table === "testimonials" ? "Modération" : "Gestion de contenu"}</p><h2 className="mt-1 text-xl font-semibold sm:text-2xl">{def.label}</h2><p className="mt-1 text-sm text-muted-foreground">{rows.length} élément{rows.length > 1 ? "s" : ""}</p></div>
+      <div className="mb-3 flex flex-row flex-wrap items-center justify-between gap-2">
+        <div><p className="eyebrow">{def.table === "testimonials" ? "Modération" : "Gestion de contenu"}</p><h2 className="mt-1 text-lg font-semibold sm:text-xl">{def.label}</h2><p className="mt-0.5 text-xs text-muted-foreground">{rows.length} élément{rows.length > 1 ? "s" : ""}</p></div>
         {def.create ? <Button variant="gold" size="sm" onClick={() => setEditing(newRowFor(def, rows))}>+ Ajouter</Button> : null}
       </div>
 
-      <div className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:block">
+      <div className="hidden max-h-[calc(100dvh-150px)] overflow-auto rounded-xl border border-slate-200 bg-white shadow-sm xl:block">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[680px] text-left text-sm">
-            <thead className="bg-slate-50"><tr>{def.columns.map((column) => <th key={column} className="whitespace-nowrap px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{column.replaceAll("_", " ")}</th>)}<th className="px-4 py-3" /></tr></thead>
+            <thead className="bg-slate-50"><tr>{def.columns.map((column) => <th key={column} className="whitespace-nowrap px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{column.replaceAll("_", " ")}</th>)}<th className="px-4 py-3" /></tr></thead>
             <tbody>
-              {rows.map((row) => <tr key={String(row["id"])} className="border-t border-slate-100 hover:bg-slate-50/70">{def.columns.map((column) => <td key={column} className="max-w-[280px] truncate px-4 py-3">{typeof row[column] === "boolean" ? (row[column] ? "Oui" : "Non") : String(row[column] ?? "—")}</td>)}<td className="px-4 py-3"><div className="flex justify-end gap-2"><Button size="sm" variant="outline" onClick={() => setEditing(prepareEditingRow(def, row))}>{def.table === "testimonials" ? "Modérer" : "Modifier"}</Button>{def.table !== "testimonials" && def.table !== "company_info" ? <Button size="sm" variant="outline" onClick={() => { if (confirm("Supprimer cet élément ?")) remove.mutate(String(row["id"])); }}>Supprimer</Button> : null}</div></td></tr>)}
+              {rows.map((row) => <tr key={String(row["id"])} className="border-t border-slate-100 hover:bg-slate-50/70">{def.columns.map((column) => <td key={column} className="max-w-[280px] truncate px-3 py-2 text-xs">{typeof row[column] === "boolean" ? (row[column] ? "Oui" : "Non") : String(row[column] ?? "—")}</td>)}<td className="px-3 py-2"><div className="flex justify-end gap-1.5"><Button size="sm" variant="outline" onClick={() => setEditing(prepareEditingRow(def, row))}>{def.table === "testimonials" ? "Modérer" : "Modifier"}</Button>{def.table !== "testimonials" && def.table !== "company_info" ? <Button size="sm" variant="outline" onClick={() => { if (confirm("Supprimer cet élément ?")) remove.mutate(String(row["id"])); }}>Supprimer</Button> : null}</div></td></tr>)}
             </tbody>
           </table>
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:hidden">
-        {rows.map((row) => <div key={String(row["id"])} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="space-y-2">{def.columns.slice(0, 4).map((column) => <div key={column} className="flex min-w-0 justify-between gap-4 text-sm"><span className="shrink-0 text-xs uppercase tracking-wide text-muted-foreground">{column.replaceAll("_", " ")}</span><span className="min-w-0 truncate text-right font-medium">{typeof row[column] === "boolean" ? (row[column] ? "Oui" : "Non") : String(row[column] ?? "—")}</span></div>)}</div>
-          <div className="mt-4 flex flex-wrap gap-2"><Button size="sm" variant="outline" className="min-w-0 flex-1" onClick={() => setEditing(prepareEditingRow(def, row))}>Modifier</Button>{def.table !== "testimonials" && def.table !== "company_info" ? <Button size="sm" variant="outline" className="flex-1" onClick={() => { if (confirm("Supprimer cet élément ?")) remove.mutate(String(row["id"])); }}>Supprimer</Button> : null}</div>
+      <div className="grid gap-2 sm:grid-cols-2 xl:hidden">
+        {rows.map((row) => <div key={String(row["id"])} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+          <div className="space-y-1">{def.columns.slice(0, 4).map((column) => <div key={column} className="flex min-w-0 justify-between gap-4 text-sm"><span className="shrink-0 text-xs uppercase tracking-wide text-muted-foreground">{column.replaceAll("_", " ")}</span><span className="min-w-0 truncate text-right font-medium">{typeof row[column] === "boolean" ? (row[column] ? "Oui" : "Non") : String(row[column] ?? "—")}</span></div>)}</div>
+          <div className="mt-2 flex flex-wrap gap-1.5"><Button size="sm" variant="outline" className="min-w-0 flex-1" onClick={() => setEditing(prepareEditingRow(def, row))}>Modifier</Button>{def.table !== "testimonials" && def.table !== "company_info" ? <Button size="sm" variant="outline" className="flex-1" onClick={() => { if (confirm("Supprimer cet élément ?")) remove.mutate(String(row["id"])); }}>Supprimer</Button> : null}</div>
         </div>)}
         {!rows.length ? <div className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">Aucun élément.</div> : null}
       </div>
@@ -1000,16 +1000,16 @@ function CrudPanel({ def }: { def: TableDef }) {
         <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/60 p-2 sm:p-6" role="dialog" aria-modal="true" aria-label={def.create && !editing["id"] ? "Ajouter" : "Modifier"}>
           <div className="my-1 flex max-h-[98dvh] w-full min-w-0 max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl sm:my-0">
             <div className="flex min-w-0 items-center justify-between gap-3 border-b px-3 py-3 sm:px-6 sm:py-4"><div className="min-w-0"><p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">{def.create && !editing["id"] ? "Nouvel élément" : "Modification"}</p><h3 className="truncate text-base font-semibold sm:text-lg">{def.label}</h3></div><button type="button" onClick={() => setEditing(null)} className="rounded-lg p-2 hover:bg-slate-100" aria-label="Fermer"><X className="h-5 w-5" /></button></div>
-            <form className="grid min-h-0 min-w-0 gap-4 overflow-x-hidden overflow-y-auto p-3 sm:grid-cols-2 sm:p-6" onSubmit={(e) => { e.preventDefault(); save.mutate(editing); }}>
+            <form className="grid min-h-0 min-w-0 gap-2.5 overflow-x-hidden overflow-y-auto p-3 sm:grid-cols-2 sm:p-4" onSubmit={(e) => { e.preventDefault(); save.mutate(editing); }}>
               {def.table === "testimonials" ? <div className="rounded-xl bg-slate-50 p-4 text-sm sm:col-span-2"><p className="font-medium">{String(editing["author_name"] ?? "")}</p><p className="mt-1 text-muted-foreground">{String(editing["message"] ?? "")}</p></div> : null}
               {def.table === "company_info" ? <div className="min-w-0 rounded-xl border border-gold/40 bg-amber-50/60 p-4 text-sm sm:col-span-2"><p className="font-medium">Localisation du bureau</p><p className="mt-1 text-xs text-muted-foreground">Collez un lien Google Maps : la latitude et la longitude se remplissent automatiquement et la carte du site se met à jour.</p><input type="text" placeholder="https://maps.google.com/maps?q=5.3554,-3.9251" className={field} onChange={(e) => { const m = decodeURIComponent(e.target.value).match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/); if (m) { setEditing((current) => current ? { ...current, latitude: Number(m[1]), longitude: Number(m[2]) } : current); toast.success("Coordonnées détectées."); } }} />{editing["latitude"] != null && editing["longitude"] != null ? <a className="mt-2 inline-block text-xs font-semibold text-gold-deep underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${editing["latitude"]},${editing["longitude"]}`}>Vérifier sur Google Maps →</a> : null}</div> : null}
               {def.fields.map((f) => (
                 <div key={f.name} className={"min-w-0 break-words " + (f.kind === "textarea" || f.kind === "file" ? "text-sm sm:col-span-2" : "text-sm")}>
                   <span className="font-medium">{f.label}{f.required ? " *" : ""}</span>
-                  {f.kind === "textarea" ? <textarea rows={f.name === "content" || f.name === "description" ? 7 : 4} wrap="soft" className={field + " resize-y break-words"} value={String(editing[f.name] ?? "")} onChange={(e) => setEditing({ ...editing, [f.name]: e.target.value })} />
+                  {f.kind === "textarea" ? <textarea rows={f.name === "content" || f.name === "description" ? 5 : 3} wrap="soft" className={field + " resize-y break-words"} value={String(editing[f.name] ?? "")} onChange={(e) => setEditing({ ...editing, [f.name]: e.target.value })} />
                   : f.kind === "boolean" ? <div className="mt-2 flex items-center gap-2"><input type="checkbox" checked={Boolean(editing[f.name])} onChange={(e) => setEditing({ ...editing, [f.name]: e.target.checked })} /><span className="text-xs text-muted-foreground">{editing[f.name] ? "Activé" : "Désactivé"}</span></div>
                   : f.kind === "select" ? <select className={field} value={String(editing[f.name] ?? "")} onChange={(e) => setEditing({ ...editing, [f.name]: e.target.value })}><option value="">—</option>{(f.name === "category" ? categoryOptions : f.options ?? []).map((o) => <option key={o} value={o}>{f.name === "placement" ? (o === "hero_intro" ? "Hero — introduction / identité" : "Accueil — carousel projets") : o}</option>)}</select>
-                  : f.kind === "file" ? <div className="mt-2 rounded-xl border border-dashed border-slate-300 p-4">
+                  : f.kind === "file" ? <div className="mt-1.5 rounded-lg border border-dashed border-slate-300 p-2.5">
                     <input
                       type="file"
                       accept={f.accept ?? "image/*,video/*"}
