@@ -663,12 +663,12 @@ function AppointmentAdminPanel() {
         <div className="flex items-center justify-between gap-2 rounded-lg border bg-white px-3 py-2 shadow-sm"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">Confirmés</p><p className="text-xl font-semibold tabular-nums">{confirmed}</p></div>
         <div className="flex items-center justify-between gap-2 rounded-lg border bg-white px-3 py-2 shadow-sm"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">Total</p><p className="text-xl font-semibold tabular-nums">{bookings.length}</p></div>
       </div>
-      <section className="rounded-xl border border-gold/30 bg-white p-3 shadow-sm sm:p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2">
-          <div><h3 className="text-sm font-semibold">Disponibilités et règles de réservation</h3><p className="text-[11px] text-muted-foreground">Horaires visibles et modifiables · Abidjan (GMT)</p></div>
+      <details className="group rounded-xl border border-gold/30 bg-white p-3 shadow-sm sm:p-4">
+        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+          <span className="flex min-w-0 items-center gap-2"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-gold/10 text-gold-deep transition group-open:rotate-90">›</span><span><span className="block text-sm font-semibold">Disponibilités et règles de réservation</span><span className="block text-[11px] text-muted-foreground">Configurer les jours, les heures et les règles · Abidjan (GMT)</span></span></span>
           <span className="rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-800">{weekDays.filter((day) => (weeklyHours[day.key] ?? []).length > 0).length} jours ouverts</span>
-        </div>
-        <div className="pt-2">
+        </summary>
+        <div className="mt-3 border-t border-border/70 pt-3">
         {settings ? <form className="mt-3 grid gap-3 sm:grid-cols-3" onSubmit={(e) => { e.preventDefault(); saveSettings.mutate(new FormData(e.currentTarget)); }}>
           <label className="text-xs">Durée d’un rendez-vous (minutes)<input name="slot_duration_minutes" type="number" min="15" max="180" defaultValue={settings.slot_duration_minutes} className={field + " mt-1"} /></label>
           <label className="text-xs">Délai minimum (heures)<input name="min_notice_hours" type="number" min="0" max="720" defaultValue={settings.min_notice_hours} className={field + " mt-1"} /></label>
@@ -679,7 +679,7 @@ function AppointmentAdminPanel() {
               <div><h4 className="text-sm font-semibold">Jours et heures d’ouverture</h4><p className="text-xs text-muted-foreground">Activez les jours travaillés et définissez les plages horaires. Aucun code ni format technique à saisir.</p></div>
               <span className="rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-800">{weekDays.filter((day) => (weeklyHours[day.key] ?? []).length > 0).length} jours ouverts</span>
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
               {weekDays.map((day) => {
                 const ranges = weeklyHours[day.key] ?? [];
                 const opened = ranges.length > 0;
@@ -692,12 +692,12 @@ function AppointmentAdminPanel() {
                     <span className={"text-[11px] font-medium " + (opened ? "text-emerald-700" : "text-muted-foreground")}>{opened ? "Ouvert" : "Fermé"}</span>
                   </div>
                   {opened ? <div className="mt-3 space-y-2">
-                    {ranges.map((range, index) => <div key={index} className="flex flex-wrap items-end gap-2">
-                      <label className="min-w-0 flex-1 text-[11px] text-muted-foreground">De<input aria-label={day.label + " heure de début"} type="time" value={range.start} onChange={(event) => updateDayHours(day.key, ranges.map((item, i) => i === index ? { ...item, start: event.target.value } : item))} className={field + " mt-1 py-1"} /></label>
-                      <label className="min-w-0 flex-1 text-[11px] text-muted-foreground">À<input aria-label={day.label + " heure de fin"} type="time" value={range.end} onChange={(event) => updateDayHours(day.key, ranges.map((item, i) => i === index ? { ...item, end: event.target.value } : item))} className={field + " mt-1 py-1"} /></label>
-                      <button type="button" aria-label={"Supprimer la plage " + day.label} onClick={() => updateDayHours(day.key, ranges.filter((_, i) => i !== index))} className="mb-1 rounded-lg border px-2.5 py-2 text-xs text-muted-foreground hover:border-red-300 hover:text-red-600">Retirer</button>
+                    {ranges.map((range, index) => <div key={index} className="grid grid-cols-2 gap-2">
+                      <label className="min-w-0 text-[11px] font-medium text-muted-foreground">De<input aria-label={day.label + " heure de début"} type="time" value={range.start} onChange={(event) => updateDayHours(day.key, ranges.map((item, i) => i === index ? { ...item, start: event.target.value } : item))} className={field + " mt-1 min-w-0 px-2 py-2 text-base tabular-nums"} /></label>
+                      <label className="min-w-0 text-[11px] font-medium text-muted-foreground">À<input aria-label={day.label + " heure de fin"} type="time" value={range.end} onChange={(event) => updateDayHours(day.key, ranges.map((item, i) => i === index ? { ...item, end: event.target.value } : item))} className={field + " mt-1 min-w-0 px-2 py-2 text-base tabular-nums"} /></label>
+                      <button type="button" aria-label={"Supprimer la plage " + day.label} onClick={() => updateDayHours(day.key, ranges.filter((_, i) => i !== index))} className="col-span-2 justify-self-end rounded-lg border px-3 py-1.5 text-xs text-muted-foreground hover:border-red-300 hover:text-red-600">Retirer</button>
                     </div>)}
-                    <button type="button" onClick={() => updateDayHours(day.key, [...ranges, { start: "13:00", end: "17:00" }])} className="text-xs font-semibold text-gold-deep hover:underline">+ Ajouter une plage horaire</button>
+                    <button type="button" onClick={() => updateDayHours(day.key, [...ranges, { start: "13:00", end: "17:00" }])} className="w-full rounded-lg border border-dashed border-gold/50 px-2 py-2 text-left text-xs font-semibold text-gold-deep hover:bg-gold/5">+ Ajouter une plage horaire</button>
                   </div> : <p className="mt-2 text-xs text-muted-foreground">Aucune réservation ce jour.</p>}
                 </div>;
               })}
@@ -706,7 +706,7 @@ function AppointmentAdminPanel() {
           <div className="sm:col-span-3"><Button type="submit" size="sm" variant="gold" disabled={saveSettings.isPending}>{saveSettings.isPending ? "Enregistrement…" : "Enregistrer les disponibilités"}</Button></div>
         </form> : settingsIsError ? <div role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800">Impossible de charger les horaires et règles de réservation : {settingsError instanceof Error ? settingsError.message : "Erreur inconnue."}. Vérifiez les droits d’accès à la configuration de l’agenda.</div> : settingsLoading ? <p className="mt-3 text-xs text-muted-foreground">Chargement des paramètres…</p> : <p className="mt-3 text-xs text-red-700">Les paramètres de réservation sont introuvables. Aucun horaire n’a été modifié.</p>}
         </div>
-      </section>
+      </details>
       <section>
         <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-semibold">Demandes de rendez-vous</h3><span className="text-xs text-muted-foreground">{bookings.length} dossier(s)</span></div>
         {isLoading ? <p className="text-sm text-muted-foreground">Chargement…</p> : bookings.length ? <div className="grid max-h-[52dvh] gap-2 overflow-y-auto pr-1">
