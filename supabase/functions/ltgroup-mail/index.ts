@@ -358,7 +358,7 @@ export default {
         const message = String(body.message || "").trim();
         const startsAt = String(body.starts_at || "");
         const endsAt = String(body.ends_at || "");
-        if (fullName.length < 2 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || phone.length < 6) {
+        if (fullName.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || phone.length < 6) {
           return Response.json({ ok: false, message: "Veuillez vérifier vos coordonnées." }, { status: 400 });
         }
         const start = new Date(startsAt);
