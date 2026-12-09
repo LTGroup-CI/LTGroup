@@ -59,3 +59,4 @@ Répartition des contenus :
 - [x] Réduire la densité typographique globale et renforcer les règles responsive de l'espace admin.
 - [ ] Poursuivre l'audit visuel page par page (desktop, tablette, mobile) et réduire les sections/cartes restantes qui ne respectent pas cette densité.
 - [ ] Vérifier les écrans admin CRUD, messages, médias et paramètres sur petits écrans et hauteurs d'écran courtes.
+\n\n### Refonte administration — 9 décembre 2026\n- [x] Réduire la hauteur des champs et des zones de texte dans les formulaires admin.\n- [x] Compacter la fenêtre d’édition, conserver ses actions accessibles et limiter les débordements sur mobile.\n- [x] Uniformiser les aperçus des photos et vidéos en vignettes compactes ; conserver les champs de téléversement plutôt que demander des URL de médias.\n- [ ] Vérifier visuellement chaque rubrique admin sur desktop, tablette et mobile après déploiement.\n
