@@ -45,7 +45,7 @@ export const replyToMessage = createServerFn({ method: "POST" })
       );
     } catch (error) {
       const detail = error instanceof Error ? error.message : "Erreur inconnue.";
-      throw new Error(`Réponse enregistrée, mais e-mail non envoyé : ${detail}`);
+      throw new Error(`E-mail non envoyé : ${detail}`);
     }
 
     const { error } = await supabase
