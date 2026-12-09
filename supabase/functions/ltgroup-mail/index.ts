@@ -392,6 +392,41 @@ export default {
         return Response.json({ ok: true, appointment_id: booking.id, message: "Votre demande de rendez-vous a été enregistrée." });
       }
 
+      if (action === "appointment_reminders") {
+        const expected = Deno.env.get("APPOINTMENT_CRON_SECRET");
+        const supplied = req.headers.get("x-appointment-cron-secret");
+        if (!expected || !supplied || supplied !== expected) {
+          return Response.json({ ok: false, message: "Accès automatisation refusé." }, { status: 401 });
+        }
+        const now = Date.now();
+        const from = new Date(now + 25 * 60 * 1000).toISOString();
+        const to = new Date(now + 35 * 60 * 1000).toISOString();
+        const { data: due, error } = await ctx.supabaseAdmin.from("appointments")
+          .select("id,full_name,email,starts_at,subject")
+          .eq("status", "confirmed").is("reminder_sent_at", null)
+          .gte("starts_at", from).lte("starts_at", to).limit(100);
+        if (error) throw new Error(error.message);
+        let sent = 0;
+        for (const booking of due ?? []) {
+          const { data: claimed } = await ctx.supabaseAdmin.from("appointments")
+            .update({ reminder_sent_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+            .eq("id", booking.id).is("reminder_sent_at", null).select("id").maybeSingle();
+          if (!claimed) continue;
+          const when = new Intl.DateTimeFormat("fr-FR", { dateStyle: "full", timeStyle: "short", timeZone: "Africa/Abidjan" }).format(new Date(booking.starts_at));
+          const reminderText = `Rappel : votre rendez-vous LT GROUP est prévu dans 30 minutes, le ${when}.\\n\\nMotif : ${booking.subject}\\n\\nLIGHT TERRA GROUP SARL\\ncontact@ltgroup-ci.com`;
+          const results = await Promise.allSettled([
+            sendResend({ to: booking.email, replyTo: "contact@ltgroup-ci.com", subject: "Rappel : votre rendez-vous dans 30 minutes — LT GROUP", text: `Bonjour ${booking.full_name},\\n\\n${reminderText}`, html: emailLayout(`<div style="padding:30px"><h1>Votre rendez-vous approche</h1><p>Bonjour ${escapeHtml(booking.full_name)},</p><p>Votre rendez-vous est prévu dans <strong>30 minutes</strong>.</p><p><strong>${escapeHtml(when)}</strong></p><p>${escapeHtml(booking.subject)}</p></div>`) }),
+            sendToNotifyList({ subject: `Rappel rendez-vous dans 30 minutes — ${booking.full_name}`, text: reminderText, html: emailLayout(`<div style="padding:30px"><h1>Rendez-vous dans 30 minutes</h1><p>${escapeHtml(booking.full_name)} — ${escapeHtml(booking.email)}</p><p>${escapeHtml(when)}</p></div>`) }),
+          ]);
+          if (results.some((result) => result.status === "fulfilled")) sent++;
+          else {
+            await ctx.supabaseAdmin.from("appointments").update({ reminder_sent_at: null }).eq("id", booking.id);
+            console.error("Appointment reminder failed", booking.id);
+          }
+        }
+        return Response.json({ ok: true, sent, checked: due?.length ?? 0 });
+      }
+
       if (action === "appointment_decision") {
         if (ctx.authMode !== "user" || !ctx.userClaims?.sub) {
           return Response.json({ ok: false, message: "Session administrateur requise." }, { status: 401 });
