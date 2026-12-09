@@ -143,7 +143,7 @@ export const optimizeNewsForPublication = createServerFn({ method: "POST" })
         body.output?.flatMap((x) => x.content ?? []).map((x) => x.text ?? "").join("") ??
         "";
 
-      const cleaned = raw.trim().replace(/^\`\`\`json\s*/i, "").replace(/\s*\`\`\`$/i, "");
+      const cleaned = raw.trim().replace(/^```json\s*/i, "").replace(/\s*```$/i, "");
       const parsed = outputSchema.parse(JSON.parse(cleaned));
 
       const title = removeUnwantedEmoji(parsed.title).replace(/^#+\s*/, "").trim();
