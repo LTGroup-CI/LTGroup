@@ -13,7 +13,7 @@ export const Route = createFileRoute("/sitemap.xml")({
   server: {
     handlers: {
       GET: async () => {
-        const staticPaths = ["/", "/a-propos", "/projets", "/services", "/actualites", "/temoignages", "/faq", "/contact"];
+        const staticPaths = ["/", "/a-propos", "/projets", "/services", "/actualites", "/temoignages", "/faq", "/contact", "/rendez-vous"];
         const urls = staticPaths.map((path) => `<url><loc>${SITE_URL}${path}</loc></url>`);
 
         if (SUPABASE_URL && SUPABASE_KEY) {
