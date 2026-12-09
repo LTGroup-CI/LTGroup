@@ -82,6 +82,28 @@ async function sendResend(input: {
   return await response.json();
 }
 
+
+async function sendToNotifyList(input: {
+  subject: string;
+  html: string;
+  text?: string;
+  replyTo?: string;
+}) {
+  const results = await Promise.allSettled(
+    NOTIFY_LIST.map((to) => sendResend({ ...input, to })),
+  );
+  const delivered = results.filter((result) => result.status === "fulfilled").length;
+  const failed = results.length - delivered;
+
+  if (delivered === 0) {
+    throw new Error("Aucune notification interne n'a été acceptée par le service e-mail.");
+  }
+  if (failed > 0) {
+    console.error("Internal mail notification partial failure", { delivered, failed });
+  }
+  return { delivered, failed };
+}
+
 export default {
   fetch: withSupabase({ auth: ["user", "publishable"] }, async (req, ctx) => {
     if (req.method !== "POST") {
@@ -141,8 +163,7 @@ export default {
             ? `Nouvelle demande de devis — ${fullName}`
             : `Nouveau message — ${fullName}`;
 
-        await sendResend({
-          to: NOTIFY_LIST,
+        await sendToNotifyList({
           replyTo: email,
           subject: subjectLine,
           text: lines.join("\n"),
@@ -214,8 +235,7 @@ export default {
           ),
         });
 
-        await sendResend({
-          to: NOTIFY_LIST,
+        await sendToNotifyList({
           replyTo: email,
           subject: `Nouvelle inscription newsletter — ${fullName}`,
           text: `Nouvelle inscription à la newsletter\n\nNom : ${fullName}\nE-mail : ${email}\nTéléphone : ${phone}`,
@@ -328,8 +348,7 @@ export default {
             `<div style="padding:34px"><h1 style="font-size:28px;margin:0 0 16px">Bonjour ${escapeHtml(fullName)},</h1><p style="font-size:16px;line-height:1.7;color:#59635e">Raï, l’assistante virtuelle de LT GROUP, a bien enregistré vos informations. Notre équipe pourra reprendre votre demande si nécessaire.</p></div>`
           ),
         });
-        await sendResend({
-          to: NOTIFY_LIST,
+        await sendToNotifyList({
           replyTo: email,
           subject: `Nouveau contact via Raï — ${fullName}`,
           text: `Un visiteur a laissé ses coordonnées à Raï (assistante du site).\n\nNom : ${fullName}\nE-mail : ${email}\nTéléphone : ${String(body.phone || "")}`,
