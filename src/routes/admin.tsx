@@ -425,7 +425,7 @@ function AdminPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50/70">
+    <div className="admin-shell min-h-screen bg-slate-50/70">
       <aside className={"fixed inset-y-0 left-0 z-50 w-[min(300px,88vw)] border-r border-white/10 bg-[#0b1f18] text-ink-foreground transition-transform lg:translate-x-0 " + (mobileOpen ? "translate-x-0" : "-translate-x-full")}>
         <div className="flex h-full min-w-0 flex-col shadow-2xl">
           <div className="flex items-center justify-between border-b border-white/10 px-5 py-5">
