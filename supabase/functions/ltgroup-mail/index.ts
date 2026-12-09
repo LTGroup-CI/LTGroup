@@ -145,6 +145,12 @@ export default {
       if (action === "contact") {
         const fullName = String(body.full_name || "").trim();
         const email = String(body.email || "").trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          return Response.json({ ok: false, message: "Adresse e-mail invalide." }, { status: 400 });
+        }
+        if (!(await enforcePublicRateLimit(ctx.supabaseAdmin, req, action, email))) {
+          return Response.json({ ok: false, message: "Trop de demandes depuis cette adresse. Merci de réessayer plus tard." }, { status: 429 });
+        }
         const phone = String(body.phone || "").trim();
         const company = String(body.company || "").trim();
         const subject = String(body.subject || "").trim();
@@ -221,6 +227,12 @@ export default {
       if (action === "newsletter_subscribe") {
         const fullName = String(body.full_name || "").trim();
         const email = String(body.email || "").trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          return Response.json({ ok: false, message: "Adresse e-mail invalide." }, { status: 400 });
+        }
+        if (!(await enforcePublicRateLimit(ctx.supabaseAdmin, req, action, email))) {
+          return Response.json({ ok: false, message: "Trop de tentatives d'inscription. Merci de réessayer plus tard." }, { status: 429 });
+        }
         const phone = String(body.phone || "").trim();
         if (fullName.length < 2 || !email.includes("@") || phone.length < 6) {
           return Response.json({ ok: false, message: "Informations d'inscription invalides." }, { status: 400 });
@@ -365,7 +377,10 @@ export default {
       if (action === "assistant_confirmation") {
         const email = String(body.email || "").trim().toLowerCase();
         const fullName = String(body.full_name || "Visiteur").trim();
-        if (!email.includes("@")) return Response.json({ ok: false, message: "E-mail invalide." }, { status: 400 });
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return Response.json({ ok: false, message: "E-mail invalide." }, { status: 400 });
+        if (!(await enforcePublicRateLimit(ctx.supabaseAdmin, req, action, email))) {
+          return Response.json({ ok: false, message: "Trop de confirmations demandées. Merci de réessayer plus tard." }, { status: 429 });
+        }
 
         await sendResend({
           to: email,
