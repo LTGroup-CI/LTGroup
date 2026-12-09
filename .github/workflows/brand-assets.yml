@@ -31,7 +31,7 @@ jobs:
           import numpy as np
           from PIL import Image, ImageFilter
 
-          src = Path("public/media/logo-light-terra.png")
+          src = Path("public/media/logo.png")
           if not src.exists():
               raise SystemExit(f"Missing source logo: {src}")
 
