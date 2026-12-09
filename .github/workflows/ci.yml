@@ -27,8 +27,8 @@ jobs:
       - name: Typecheck
         run: bunx tsc --noEmit
 
-      - name: Format
-        run: bun run format
+      - name: Format check
+        run: bunx prettier --check .
 
       - name: Lint
         run: bun run lint
