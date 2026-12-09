@@ -23,6 +23,7 @@ const FOOTER_NAV = [
   { to: "/actualites", label: "Actualités" },
   { to: "/temoignages", label: "Témoignages" },
   { to: "/faq", label: "FAQ" },
+  { to: "/rendez-vous", label: "Prendre rendez-vous" },
 ];
 
 /** Hauteur réservée sous le menu fixe. */
@@ -65,6 +66,7 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex shrink-0 items-center gap-2">
+          <Link to="/rendez-vous" className="hidden whitespace-nowrap rounded-md border border-gold/60 px-3 py-2 text-xs font-semibold text-gold-deep transition hover:bg-gold/10 sm:inline-flex">Prendre rendez-vous</Link>
           <Button asChild variant="gold" size="sm" className="hidden sm:inline-flex">
             <Link to="/services">Demander un devis</Link>
           </Button>
@@ -94,7 +96,10 @@ export function SiteHeader() {
                 {item.label}
               </Link>
             ))}
-            <Button asChild variant="gold" className="my-4">
+            <Button asChild variant="gold" className="mt-4">
+              <Link to="/rendez-vous">Prendre rendez-vous</Link>
+            </Button>
+            <Button asChild variant="outline" className="mb-3">
               <Link to="/services">Demander un devis</Link>
             </Button>
           </nav>
