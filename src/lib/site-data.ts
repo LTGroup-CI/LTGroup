@@ -42,7 +42,7 @@ async function withFallback<T>(run: () => Promise<T>, fallback: () => T): Promis
     return fallback();
   }
 }
-const byPos = (a: SnapshotRow, b: SnapshotRow) => Number(a.position ?? 0) - Number(b.position ?? 0);
+const byPos = (a: SnapshotRow, b: SnapshotRow) => Number(a["position"] ?? 0) - Number(b["position"] ?? 0);
 
 export type CompanyInfo = {
   id: string;
@@ -230,7 +230,7 @@ export const introVideosQuery = queryOptions({
         .eq("placement", "hero_intro")
         .order("position", { ascending: true }),
     );
-    return rows.map((row) => ({ ...row, placement: row.placement as IntroVideo["placement"] }));
+    return rows.map((row) => ({ ...row, placement: row["placement"] as IntroVideo["placement"] }));
   },
 });
 
@@ -245,7 +245,7 @@ export const showcaseVideosQuery = queryOptions({
         .eq("placement", "home_showcase")
         .order("position", { ascending: true }),
     );
-    return rows.map((row) => ({ ...row, placement: row.placement as IntroVideo["placement"] }));
+    return rows.map((row) => ({ ...row, placement: row["placement"] as IntroVideo["placement"] }));
   },
 });
 
@@ -402,30 +402,30 @@ function guardFactory<A extends unknown[], Q extends { queryFn?: unknown }>(
     return q;
   };
 }
-const active = (r: SnapshotRow) => r.is_active === true;
-const published = (r: SnapshotRow) => r.is_published === true;
+const active = (r: SnapshotRow) => r["is_active"] === true;
+const published = (r: SnapshotRow) => r["is_published"] === true;
 
 guard(faqItemsQuery, () => snap<FaqItem[]>("faq_items", active).sort(byPos));
 guard(companyQuery, () => snap<CompanyInfo[]>("company_info")[0] ?? null);
 guard(heroSlidesQuery, () => snap<HeroSlide[]>("hero_slides", active).sort(byPos));
-guard(introVideosQuery, () => snap<IntroVideo[]>("intro_videos", (r) => active(r) && r.placement === "hero_intro").sort(byPos));
-guard(showcaseVideosQuery, () => snap<IntroVideo[]>("intro_videos", (r) => active(r) && r.placement === "home_showcase").sort(byPos));
+guard(introVideosQuery, () => snap<IntroVideo[]>("intro_videos", (r) => active(r) && r["placement"] === "hero_intro").sort(byPos));
+guard(showcaseVideosQuery, () => snap<IntroVideo[]>("intro_videos", (r) => active(r) && r["placement"] === "home_showcase").sort(byPos));
 guard(activitiesQuery, () => snap<Activity[]>("activities", active).sort(byPos));
 guard(projectsQuery, () => snap<Project[]>("projects", published).sort(byPos));
 guard(newsListQuery, () =>
   snap<NewsItem[]>("news", published).sort((a, b) => String(b.published_at ?? "").localeCompare(String(a.published_at ?? ""))),
 );
 guard(partnersQuery, () => snap<Partner[]>("partners", active).sort(byPos));
-guard(testimonialsQuery, () => snap<Testimonial[]>("testimonials", (r) => published(r) && r.status === "valide"));
+guard(testimonialsQuery, () => snap<Testimonial[]>("testimonials", (r) => published(r) && r["status"] === "valide"));
 guard(mediaItemsQuery, () => snap<MediaItem[]>("media_items", active).sort(byPos));
 
 export const safeActivityItemQuery = guardFactory(activityItemQuery, (slug: string) =>
-  snap<Activity[]>("activities", (r) => active(r) && r.slug === slug)[0] ?? null,
+  snap<Activity[]>("activities", (r) => active(r) && r["slug"] === slug)[0] ?? null,
 );
 export const safeNewsItemQuery = guardFactory(newsItemQuery, (slug: string) =>
-  snap<NewsItem[]>("news", (r) => published(r) && r.slug === slug)[0] ?? null,
+  snap<NewsItem[]>("news", (r) => published(r) && r["slug"] === slug)[0] ?? null,
 );
 export const safeProjectItemQuery = guardFactory(projectItemQuery, (slug: string) =>
-  snap<Project[]>("projects", (r) => published(r) && r.slug === slug)[0] ?? null,
+  snap<Project[]>("projects", (r) => published(r) && r["slug"] === slug)[0] ?? null,
 );
 export { safeActivityItemQuery as activityItemQuery, safeNewsItemQuery as newsItemQuery, safeProjectItemQuery as projectItemQuery };
