@@ -535,3 +535,38 @@ main > section.reveal { animation: none; }
     padding-bottom: 1.5rem;
   }
 }
+
+
+/* Admin workspace — formulaires média et panneaux compacts, sans champs débordants. */
+.admin-shell main [role="dialog"] { backdrop-filter: blur(7px); }
+.admin-shell main [role="dialog"] form { scrollbar-gutter: stable; }
+.admin-shell main [role="dialog"] form > div { min-width: 0; }
+.admin-shell main [role="dialog"] form > div > span:first-child { display: inline-block; margin-bottom: .1rem; font-size: .78rem; color: #26352e; }
+.admin-shell main [role="dialog"] textarea { min-height: 58px; line-height: 1.45; }
+.admin-shell main [role="dialog"] input[type="file"] { min-width: 0; max-width: 100%; }
+.admin-shell main [role="dialog"] input[type="file"]::file-selector-button { cursor: pointer; }
+.admin-shell main [role="dialog"] video,
+.admin-shell main [role="dialog"] img { display: block; }
+.admin-shell main [role="dialog"] button { min-height: 30px; }
+.admin-shell main [role="dialog"] .sticky { z-index: 2; }
+.admin-shell main .rounded-xl { min-width: 0; }
+.admin-shell main .overflow-x-auto { max-width: 100%; }
+.admin-shell main table { border-collapse: separate; border-spacing: 0; }
+.admin-shell main table tbody tr { transition: background-color 150ms ease; }
+.admin-shell main table tbody tr:hover { background: rgb(212 175 55 / 5%); }
+@media (min-width: 1024px) {
+  .admin-shell main [role="dialog"] form { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 640px) {
+  .admin-shell main [role="dialog"] { padding: .35rem; }
+  .admin-shell main [role="dialog"] > div { max-height: 96dvh; border-radius: 14px; }
+  .admin-shell main [role="dialog"] form { gap: .55rem; padding: .65rem; }
+  .admin-shell main [role="dialog"] form > div { grid-column: 1 / -1; }
+  .admin-shell main [role="dialog"] input:not([type="checkbox"]):not([type="radio"]),
+  .admin-shell main [role="dialog"] select { min-height: 34px; }
+  .admin-shell main [role="dialog"] textarea { min-height: 54px; }
+  .admin-shell main [role="dialog"] .grid.grid-cols-3 { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-shell main button, .admin-shell main table tbody tr { transition: none; }
+}
