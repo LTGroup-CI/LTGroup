@@ -108,3 +108,13 @@ SEO : métadonnées uniques, canonical, sitemap, robots, Open Graph/Twitter, don
 - Ne jamais déclarer une fonctionnalité terminée sur la seule base d'un build réussi.
 - Préserver les fonctionnalités existantes et tester les parcours après chaque changement important.
 - Garder ce dossier à jour afin qu'une autre IA puisse poursuivre sans perdre les décisions du client.
+
+## 11. Mise à jour — densité compacte et expérience rendez-vous (9 décembre 2026)
+Le client demande une densité compacte et professionnelle sur tout le site, en priorité sur `/rendez-vous` et les écrans d'administration. Les éléments doivent rester sur une seule ligne quand l'espace le permet, puis revenir à la ligne proprement sur mobile. Éviter les grandes zones décoratives, cartes surdimensionnées, indicateurs isolés et espaces verticaux inutiles. Les écrans de travail admin doivent utiliser la hauteur disponible ; si des listes sont longues, privilégier un défilement interne plutôt que de faire défiler toute la page.
+
+Changements publiés dans `main` :
+- `src/routes/rendez-vous.tsx` : formulaire public compact en deux colonnes sur desktop (date/créneaux + coordonnées), empilé sur mobile, suppression du grand PageHero sur cette route.
+- `src/routes/admin.tsx` : cartes de l'agenda compactes, statistiques alignées, réglages hebdomadaires repliables, liste de rendez-vous à défilement interne ; cartes du tableau de bord sur une ligne.
+- `src/styles.css` : typographie de base légèrement resserrée et règles de densité responsive de l'administration.
+
+À poursuivre impérativement : audit et ajustements page par page du reste de l'administration (demandes, CRUD, médias, paramètres) et des pages publiques. Contrôler les résolutions desktop/tablette/mobile et les petites hauteurs d'écran. Ne jamais réduire les cibles tactiles au-dessous d'une taille confortable, ni cacher des fonctionnalités pour gagner de la place. Vérifier `bun run lint`, `bun run build` et les parcours réels avant de déclarer le travail terminé.
