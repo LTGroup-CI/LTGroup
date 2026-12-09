@@ -83,6 +83,34 @@ async function sendResend(input: {
 }
 
 
+async function enforcePublicRateLimit(
+  db: { rpc: (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }> },
+  req: Request,
+  action: string,
+  email: string,
+) {
+  const ip = req.headers.get("cf-connecting-ip") ||
+    req.headers.get("x-real-ip") ||
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "unknown";
+  const keys = [
+    `${action}:email:${email.toLowerCase()}`,
+    `${action}:ip:${ip}`,
+  ];
+  for (const rawKey of keys) {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(rawKey));
+    const key = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    const { data, error } = await db.rpc("consume_mail_rate_limit", {
+      p_key: key,
+      p_limit: rawKey.includes(":email:") ? 3 : 12,
+      p_window_seconds: 3600,
+    });
+    if (error) throw new Error("Vérification anti-abus momentanément indisponible.");
+    if (data !== true) return false;
+  }
+  return true;
+}
+
 async function sendToNotifyList(input: {
   subject: string;
   html: string;
