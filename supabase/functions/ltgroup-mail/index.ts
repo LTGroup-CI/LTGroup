@@ -432,11 +432,15 @@ export default {
       }
 
       if (action === "appointment_decision") {
-        if (!ctx.userClaims?.sub) {
-          return Response.json({ ok: false, message: "Session administrateur requise." }, { status: 401 });
+        const { data: authData, error: authError } = await ctx.supabase.auth.getUser();
+        const authenticatedUserId = authData?.user?.id ?? ctx.userClaims?.sub ?? null;
+        if (authError || !authenticatedUserId) {
+          console.error("Admin appointment action rejected: no verified user", { authError: authError?.message });
+          return Response.json({ ok: false, message: "Session administrateur requise. Reconnectez-vous puis réessayez." }, { status: 401 });
         }
-        const { data: role } = await ctx.supabaseAdmin.from("user_roles").select("role")
-          .eq("user_id", ctx.userClaims.sub).in("role", ["admin", "super_admin"]).maybeSingle();
+        const { data: role, error: roleError } = await ctx.supabaseAdmin.from("user_roles").select("role")
+          .eq("user_id", authenticatedUserId).in("role", ["admin", "super_admin"]).limit(1).maybeSingle();
+        if (roleError) throw new Error("Vérification du rôle administrateur impossible.");
         if (!role) return Response.json({ ok: false, message: "Accès administrateur requis." }, { status: 403 });
         const id = String(body.appointment_id || "");
         const status = String(body.status || "");
@@ -454,18 +458,32 @@ export default {
         const statusText = status === "confirmed" ? "confirmé" : status === "declined" ? "non disponible" : "annulé";
         const subject = `Votre rendez-vous LT GROUP est ${statusText}`;
         const visitorText = `Bonjour ${booking.full_name},\\n\\nVotre rendez-vous du ${when} est ${statusText}.${adminNote ? `\\nMessage : ${adminNote}` : ""}\\n\\nLT GROUP — Light Terra Group`;
-        await Promise.allSettled([
+        const notificationResults = await Promise.allSettled([
           sendResend({ to: booking.email, replyTo: "contact@ltgroup-ci.com", subject, text: visitorText, html: emailLayout(`<div style="padding:30px"><h1>Bonjour ${escapeHtml(booking.full_name)},</h1><p>Votre rendez-vous du <strong>${escapeHtml(when)}</strong> est <strong>${statusText}</strong>.</p>${adminNote ? `<p>${escapeHtml(adminNote)}</p>` : ""}</div>`) }),
           sendToNotifyList({ subject: `Rendez-vous ${statusText} — ${booking.full_name}`, text: `Le rendez-vous de ${booking.full_name} (${booking.email}) du ${when} est ${statusText}.\\n${adminNote}`, html: emailLayout(`<div style="padding:30px"><h1>Rendez-vous ${statusText}</h1><p>${escapeHtml(booking.full_name)} — ${escapeHtml(booking.email)}</p><p>${escapeHtml(when)}</p><p>${escapeHtml(adminNote)}</p></div>`) }),
         ]);
-        return Response.json({ ok: true, message: "Décision enregistrée et notifications traitées." });
+        const visitorDelivery = notificationResults[0];
+        if (visitorDelivery.status === "rejected") {
+          console.error("Appointment visitor email failed", visitorDelivery.reason);
+          return Response.json({ ok: false, message: "Le rendez-vous a été mis à jour, mais l'e-mail au visiteur n'a pas pu être envoyé. Réessayez l'envoi depuis l'agenda." }, { status: 502 });
+        }
+        const internalDelivery = notificationResults[1];
+        if (internalDelivery.status === "rejected") {
+          console.error("Appointment internal notification failed", internalDelivery.reason);
+        }
+        return Response.json({ ok: true, visitorNotified: true, teamNotified: internalDelivery.status === "fulfilled", message: internalDelivery.status === "fulfilled" ? "Décision enregistrée et notifications envoyées." : "Décision enregistrée et e-mail visiteur envoyé. La notification interne a échoué." });
       }
 
       if (action === "admin_reply") {
-        if (!ctx.userClaims?.sub) {
-          return Response.json({ ok: false, message: "Session administrateur requise." }, { status: 401 });
+        const { data: replyAuthData, error: replyAuthError } = await ctx.supabase.auth.getUser();
+        const replyUserId = replyAuthData?.user?.id ?? ctx.userClaims?.sub ?? null;
+        if (replyAuthError || !replyUserId) {
+          console.error("Admin reply rejected: no verified user", { authError: replyAuthError?.message });
+          return Response.json({ ok: false, message: "Session administrateur requise. Reconnectez-vous puis réessayez." }, { status: 401 });
         }
-        const { data: replyRole } = await ctx.supabaseAdmin.from("user_roles").select("role").eq("user_id", ctx.userClaims.sub).in("role", ["admin", "super_admin"]).maybeSingle();
+        const { data: replyRole, error: replyRoleError } = await ctx.supabaseAdmin.from("user_roles").select("role")
+          .eq("user_id", replyUserId).in("role", ["admin", "super_admin"]).limit(1).maybeSingle();
+        if (replyRoleError) throw new Error("Vérification du rôle administrateur impossible.");
         if (!replyRole) return Response.json({ ok: false, message: "Accès administrateur requis." }, { status: 403 });
         const email = String(body.email || "").trim().toLowerCase();
         const fullName = String(body.full_name || "Visiteur").trim();
