@@ -224,6 +224,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/confidentialite'
     | '/contact'
+    | '/rendez-vous'
     | '/cpanel'
     | '/desabonnement'
     | '/faq'
