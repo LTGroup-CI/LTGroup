@@ -175,6 +175,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/confidentialite': typeof ConfidentialiteRoute
   '/contact': typeof ContactRoute
+  '/rendez-vous': typeof RendezVousRoute
   '/cpanel': typeof CpanelRoute
   '/desabonnement': typeof DesabonnementRoute
   '/faq': typeof FaqRoute
@@ -199,6 +200,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/confidentialite': typeof ConfidentialiteRoute
   '/contact': typeof ContactRoute
+  '/rendez-vous': typeof RendezVousRoute
   '/cpanel': typeof CpanelRoute
   '/desabonnement': typeof DesabonnementRoute
   '/faq': typeof FaqRoute
@@ -225,6 +227,7 @@ export interface FileRouteTypes {
     | '/confidentialite'
     | '/contact'
     | '/rendez-vous'
+    | '/rendez-vous'
     | '/cpanel'
     | '/desabonnement'
     | '/faq'
@@ -248,6 +251,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/confidentialite'
     | '/contact'
+    | '/rendez-vous'
     | '/cpanel'
     | '/desabonnement'
     | '/faq'
@@ -271,6 +275,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/confidentialite'
     | '/contact'
+    | '/rendez-vous'
     | '/cpanel'
     | '/desabonnement'
     | '/faq'
@@ -295,6 +300,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   ConfidentialiteRoute: typeof ConfidentialiteRoute
   ContactRoute: typeof ContactRoute
+  RendezVousRoute: typeof RendezVousRoute
   CpanelRoute: typeof CpanelRoute
   DesabonnementRoute: typeof DesabonnementRoute
   FaqRoute: typeof FaqRoute
@@ -360,6 +366,13 @@ declare module '@tanstack/react-router' {
       path: '/contact'
       fullPath: '/contact'
       preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rendez-vous': {
+      id: '/rendez-vous'
+      path: '/rendez-vous'
+      fullPath: '/rendez-vous'
+      preLoaderRoute: typeof RendezVousRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/cpanel': {
