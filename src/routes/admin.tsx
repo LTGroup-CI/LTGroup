@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { CalendarDays, Menu, X } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
+import type { Json } from "@/integrations/supabase/types";
 import { Button } from "@/components/ui/button";
 import { LOGO_URL, FAVICON_URL, OG_IMAGE_URL, SITE_URL } from "@/lib/media";
 import { activitiesQuery, companyQuery, formatDateFr } from "@/lib/site-data";
@@ -625,7 +626,7 @@ function AppointmentAdminPanel() {
   });
   const saveSettings = useMutation({
     mutationFn: async (form: FormData) => {
-      let weekly: unknown;
+      let weekly: Json;
       try { weekly = JSON.parse(String(form.get("weekly_hours") || "{}")); } catch { throw new Error("Le planning hebdomadaire doit être un JSON valide."); }
       if (!weekly || typeof weekly !== "object" || Array.isArray(weekly)) throw new Error("Format de planning invalide.");
       const payload = {
