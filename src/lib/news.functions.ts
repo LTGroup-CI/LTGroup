@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const schema = z.object({
   title: z.string().trim().min(3).max(220),
@@ -76,8 +77,15 @@ const outputSchema = z.object({
 });
 
 export const optimizeNewsForPublication = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .validator((data: unknown) => schema.parse(data))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const { data: roles } = await context.supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .in("role", ["admin", "super_admin"]);
+    if (!roles?.length) throw new Error("Accès réservé aux administrateurs.");
     const basic = fallback(data);
     const key = process.env["LOVABLE_API_KEY"];
 
