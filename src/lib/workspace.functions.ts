@@ -76,11 +76,12 @@ export const workspaceList = createServerFn({ method: "POST" })
     const session = openWorkspaceSession(data.token);
     const db = workspaceDb(data.token);
     const email = session.email.toLowerCase();
+    let ownedQuery = db.from("workspace_items")
+      .select("id,name,item_type,parent_id,content,storage_path,mime_type,size_bytes,created_at,updated_at")
+      .eq("owner_email", email);
+    ownedQuery = data.parent_id ? ownedQuery.eq("parent_id", data.parent_id) : ownedQuery.is("parent_id", null);
     const [ownedResult, sharedResult] = await Promise.all([
-      db.from("workspace_items")
-        .select("id,name,item_type,parent_id,content,storage_path,mime_type,size_bytes,created_at,updated_at")
-        .eq("owner_email", email)
-        .order("updated_at", { ascending: false }).limit(500),
+      ownedQuery.order("updated_at", { ascending: false }).limit(500),
       db.from("workspace_members").select("item_id,permission")
         .eq("member_email", email).limit(500),
     ]);
@@ -96,8 +97,7 @@ export const workspaceList = createServerFn({ method: "POST" })
       if (result.error) throw new Error("Impossible de charger les documents partagés : " + result.error.message);
       sharedItems = result.data ?? [];
     }
-    let ownedItems = ownedResult.data ?? [];
-    ownedItems = data.parent_id ? ownedItems.filter((item) => item.parent_id === data.parent_id) : ownedItems.filter((item) => item.parent_id === null);
+    const ownedItems = ownedResult.data ?? [];
     return [...ownedItems.map((item) => ({ ...item, access: "owner" as const })), ...(sharedItems ?? []).map((item) => ({ ...item, access: sharedMemberships.get(item.id) ?? "viewer" as const }))]
       .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
       .slice(0, 500);
