@@ -47,7 +47,7 @@ function DrivePage(){
   catch(e){setError(e instanceof Error?e.message:"Création du dossier impossible.");}
  };
  const openFile=async(item:DriveItem)=>{
-  if(item.item_type!=="file" || /\\.(docx|xlsx|xlsm)$/i.test(item.name)){window.location.href="/workspace?item="+item.id;return;}
+  if(item.item_type!=="file" || /\.(docx|xlsx|xlsm)$/i.test(item.name)){window.location.href="/workspace?item="+item.id;return;}
   try{const result=await driveDownload({data:{token,id:item.id}}) as {url:string;name:string;mime_type:string};setPreview({item,url:result.url});}
   catch(e){setError(e instanceof Error?e.message:"Ouverture impossible.");}
  };
