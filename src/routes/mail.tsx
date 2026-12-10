@@ -19,8 +19,19 @@ export const Route = createFileRoute("/mail")({
 });
 
 type MailFolder = "Boîte de réception" | "Messages envoyés" | "Brouillons" | "Favoris" | "Archives" | "Corbeille";
+type InboxCategory = "Principal" | "Promotions" | "Réseaux sociaux" | "Notifications" | "Forums";
 type MailItem = { id: number; from: string; email: string; subject: string; preview: string; text: string; date: string; unread?: boolean; starred?: boolean; folder: MailFolder; initials: string; color: string; to?: { name: string; email: string }[]; cc?: { name: string; email: string }[]; messageId?: string; references?: string; attachments: { filename: string; contentType: string; size: number; content: string }[] };
 
+const classifyInboxMessage = (mail: MailItem): InboxCategory => {
+  const from = (mail.email + " " + mail.from).toLowerCase();
+  const content = (mail.subject + " " + mail.preview + " " + mail.text).toLowerCase();
+  if (/unsubscribe|désabonn|se désinscrire|newsletter|liste de diffusion|forum|discussion group/.test(content) || /listserv|groups\\.|forum|discourse/.test(from)) return "Forums";
+  if (/linkedin|facebook|instagram|tiktok|x\\.com|twitter|whatsapp|youtube|pinterest/.test(from) || /vous a suivi|a commenté|nouveau commentaire|invitation à rejoindre|nouvelle connexion|a aimé votre/.test(content)) return "Réseaux sociaux";
+  if (/promotion|promotions|offre spéciale|code promo|coupon|réduction|remise|soldes|vente privée|black friday|marketing/.test(content) || /promo|deals|offers|marketing|shop|store|newsletter/.test(from)) return "Promotions";
+  if (/facture|reçu|confirmation|sécurité|mot de passe|alerte|notification|livraison|paiement|rendez-vous|réservation|vérification|code de connexion/.test(content) || /no.?reply|noreply|notifications?@|billing@|support@/.test(from)) return "Notifications";
+  return "Principal";
+};
+const inboxCategories: InboxCategory[] = ["Principal", "Promotions", "Réseaux sociaux", "Notifications", "Forums"];
 const initialMessages: MailItem[] = [];
 
 const folders: { label: MailFolder; icon: typeof Inbox; count?: number }[] = [
@@ -38,6 +49,7 @@ function MailWorkspace() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [folder, setFolder] = useState<MailFolder>("Boîte de réception");
+  const [inboxCategory, setInboxCategory] = useState<InboxCategory>("Principal");
   const [messages, setMessages] = useState<MailItem[]>(initialMessages);
   const [sessionToken, setSessionToken] = useState("");
   const [mailLoading, setMailLoading] = useState(false);
@@ -91,7 +103,8 @@ function MailWorkspace() {
   }, [sidebarOpen]);
 
   const activeMail = useMemo(() => messages.find((m) => m.id === selected) ?? null, [messages, selected]);
-  const visibleMessages = useMemo(() => messages.filter((m) => m.folder === folder || (folder === "Favoris" && m.starred)).filter((m) => [m.from, m.email, m.subject, m.preview].join(" ").toLowerCase().includes(query.toLowerCase())), [messages, folder, query]);
+  const visibleMessages = useMemo(() => messages.filter((m) => m.folder === folder || (folder === "Favoris" && m.starred)).filter((m) => folder !== "Boîte de réception" || classifyInboxMessage(m) === inboxCategory).filter((m) => [m.from, m.email, m.subject, m.preview].join(" ").toLowerCase().includes(query.toLowerCase())), [messages, folder, inboxCategory, query]);
+  const inboxCategoryCounts = useMemo(() => Object.fromEntries(inboxCategories.map((category) => [category, messages.filter((message) => message.folder === "Boîte de réception" && classifyInboxMessage(message) === category).length])) as Record<InboxCategory, number>, [messages]);
 
   const playNotificationSound = () => {
     if (!soundEnabled || typeof window === "undefined") return;
@@ -371,12 +384,17 @@ function MailWorkspace() {
             <div className={(selected ? "hidden xl:flex " : "flex ") + "min-h-0 min-w-0 flex-col border-r border-[#dfe6e0]"}>
               <div className="flex items-center justify-between border-b border-[#edf0ed] px-4 py-3"><div className="flex items-center gap-2"><input type="checkbox" aria-label="Sélectionner tous les messages" className="accent-[#285b3d]" /><span className="text-[10px] font-medium text-slate-500">Sélectionner</span></div><button onClick={() => setNotice("")} className="flex items-center gap-1 text-[10px] text-slate-500">Plus récents <ChevronDown className="h-3 w-3" /></button></div>
               <div className="border-b border-[#edf0ed] px-3 py-2 md:hidden"><div className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Rechercher…" className="h-9 w-full rounded-lg bg-slate-50 pl-9 pr-3 text-xs outline-none" /></div></div>
+              {folder === "Boîte de réception" ? <div className="grid grid-cols-5 border-b border-[#aeb8b1] bg-[#f2f4f2]">
+                {inboxCategories.map((category) => <button key={category} type="button" onClick={() => { setInboxCategory(category); setSelected(null); }} className={"min-w-0 border-r border-[#c1c9c3] px-1 py-2.5 text-center text-[9px] font-semibold transition sm:text-[10px] " + (inboxCategory === category ? "border-b-[3px] border-b-[#173b2b] bg-white text-[#173b2b]" : "text-[#46534b] hover:bg-[#e7ebe8]")}>
+                  <span className="block truncate">{category}</span><span className="mt-0.5 block text-[9px] font-normal text-[#69746d]">{inboxCategoryCounts[category]}</span>
+                </button>)}
+              </div> : null}
               <div className="flex-1 overflow-y-auto">
                 {visibleMessages.map((mail) => <button key={mail.id} onClick={() => { setSelected(mail.id); markRead(mail.id); }} className={"group flex w-full gap-3 border-b border-[#f0f2f0] px-4 py-4 text-left transition hover:bg-[#f8faf8] " + (selected === mail.id ? "bg-[#f0f5f0] xl:bg-[#f8faf8]" : "")}>
                   <span className={"grid h-9 w-9 shrink-0 place-items-center rounded-full text-[10px] font-bold " + mail.color}>{mail.initials}</span>
                   <span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2"><span className={"truncate text-xs " + (mail.unread ? "font-bold text-slate-900" : "font-medium text-slate-700")}>{mail.from}</span><span className="shrink-0 text-[9px] text-slate-400">{mail.date}</span></span><span className="mt-1 flex items-center justify-between gap-2"><span className={"truncate text-[11px] " + (mail.unread ? "font-semibold text-slate-800" : "text-slate-600")}>{mail.subject}</span><span className="flex shrink-0 items-center gap-1">{mail.starred && <Star className="h-3 w-3 fill-[#c5a34f] text-[#c5a34f]" />}{mail.unread && <span className="h-1.5 w-1.5 rounded-full bg-[#3d8055]" />}</span></span><span className="mt-1 block truncate text-[10px] text-slate-400">{mail.preview}</span></span>
                 </button>)}
-                {!visibleMessages.length && <div className="p-10 text-center text-xs text-slate-400">Aucun message dans ce dossier.</div>}
+                {!visibleMessages.length && <div className="p-8 text-center text-xs text-slate-500">{folder === "Boîte de réception" ? `Aucun message dans « ${inboxCategory} ».` : "Aucun message dans ce dossier."}</div>}
               </div>
               
             </div>
