@@ -34,6 +34,7 @@ function MeetingPage() {
   const channel = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const peers = useRef(new Map<string, RTCPeerConnection>());
   const remoteStreams = useRef(new Map<string, MediaStream>());
+  const pendingIce = useRef(new Map<string, RTCIceCandidateInit[]>());
   const myId = useRef(crypto.randomUUID());
   const currentName = useRef(name);
   currentName.current = name;
@@ -51,7 +52,13 @@ function MeetingPage() {
   const makePeer = (peerId: string, peerName: string) => {
     let pc = peers.current.get(peerId);
     if (pc) return pc;
-    pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun.cloudflare.com:3478" }] });
+    const env = import.meta.env as Record<string, string | undefined>;
+    const iceServers: RTCIceServer[] = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun.cloudflare.com:3478" }];
+    const turnUrls = (env.VITE_TURN_URLS || "").split(",").map(v => v.trim()).filter(Boolean);
+    if (turnUrls.length && env.VITE_TURN_USERNAME && env.VITE_TURN_CREDENTIAL) {
+      iceServers.push({ urls: turnUrls, username: env.VITE_TURN_USERNAME, credential: env.VITE_TURN_CREDENTIAL });
+    }
+    pc = new RTCPeerConnection({ iceServers });
     peers.current.set(peerId, pc);
     localStream.current?.getTracks().forEach(track => pc!.addTrack(track, localStream.current!));
     pc.onicecandidate = event => { if (event.candidate) void sendSignal({ type: "ice", from: myId.current, to: peerId, candidate: event.candidate.toJSON() }); };
@@ -92,13 +99,24 @@ function MeetingPage() {
         } else if (msg.type === "offer" && msg.description) {
           const pc = makePeer(msg.from, msg.name || "Participant");
           await pc.setRemoteDescription(msg.description);
+          const queued = pendingIce.current.get(msg.from) || [];
+          for (const candidate of queued) await pc.addIceCandidate(candidate).catch(() => undefined);
+          pendingIce.current.delete(msg.from);
           const answer = await pc.createAnswer();
           await pc.setLocalDescription(answer);
           await sendSignal({ type: "answer", from: myId.current, to: msg.from, description: answer });
         } else if (msg.type === "answer" && msg.description) {
-          await peers.current.get(msg.from)?.setRemoteDescription(msg.description);
+          const pc = peers.current.get(msg.from);
+          if (pc) {
+            await pc.setRemoteDescription(msg.description);
+            const queued = pendingIce.current.get(msg.from) || [];
+            for (const candidate of queued) await pc.addIceCandidate(candidate).catch(() => undefined);
+            pendingIce.current.delete(msg.from);
+          }
         } else if (msg.type === "ice" && msg.candidate) {
-          await peers.current.get(msg.from)?.addIceCandidate(msg.candidate).catch(() => undefined);
+          const pc = peers.current.get(msg.from);
+          if (pc?.remoteDescription) await pc.addIceCandidate(msg.candidate).catch(() => undefined);
+          else pendingIce.current.set(msg.from, [...(pendingIce.current.get(msg.from) || []), msg.candidate]);
         } else if (msg.type === "chat" && msg.name) {
           setChat(list => [...list, { name: msg.name!, text: msg.email || "" }]);
         } else if (msg.type === "leave") {
@@ -123,6 +141,7 @@ function MeetingPage() {
     await sendSignal({ type: "leave", from: myId.current });
     peers.current.forEach(pc => pc.close());
     peers.current.clear();
+    pendingIce.current.clear();
     localStream.current?.getTracks().forEach(t => t.stop());
     localStream.current = null;
     if (channel.current) await supabase.removeChannel(channel.current);
