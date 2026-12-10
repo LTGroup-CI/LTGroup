@@ -415,7 +415,7 @@ function MailWorkspace() {
           <div className="relative z-10 text-center text-[10px] leading-5 tracking-wide text-white/35"><p>© {new Date().getFullYear()} LIGHT TERRA GROUP SARL · Abidjan, Côte d’Ivoire</p><p>Conçu par <a href="https://ikoffi.agricapital.ci" target="_blank" rel="noopener noreferrer" className="font-semibold text-white/55 transition hover:text-white hover:underline">IKOFFI_Digital</a> · <a href="https://wa.me/2250759566087" target="_blank" rel="noopener noreferrer" className="transition hover:underline">+225 07 59 56 60 87</a></p></div>
         </section>
         <section className="flex h-full min-h-0 items-center justify-center overflow-hidden px-4 py-3 sm:px-8">
-          <div className="w-full max-w-md">
+          <div className="w-full max-w-md rounded-3xl border border-[#dce7dd] bg-white/95 p-5 shadow-2xl shadow-[#173b2b]/10 sm:p-7">
             <a href="/" className="mb-4 flex items-center gap-2 text-xs font-semibold text-slate-500 lg:hidden"><img src="/favicon.png" className="h-8 w-8 rounded-lg object-contain" alt="LT GROUP" /> LT GROUP <span className="font-normal">/ LT Mail</span></a>
             <div className="relative mb-4 isolate">
               <div aria-hidden="true" className="pointer-events-none absolute -right-2 -top-7 z-0 grid h-28 w-28 place-items-center rounded-full bg-[#e6eee8]/75 text-[#1d5b3c]/35">
@@ -433,7 +433,7 @@ function MailWorkspace() {
               <button type="submit" disabled={mailLoading} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#173b2b] text-sm font-semibold text-white shadow-lg shadow-[#173b2b]/15 transition hover:-translate-y-0.5 hover:bg-[#24543b] disabled:opacity-60">{mailLoading ? "Vérification de la boîte…" : "Se connecter"} <ArrowRight className="h-4 w-4" /></button>
             </form>
             {notice && <div role="alert" className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] leading-5 text-rose-800">{notice}</div>}
-            <div className="hidden"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#39744e]" /><span>Vos identifiants servent uniquement à l’authentification de votre boîte. Ils ne sont pas conservés dans le navigateur.</span></div>
+            <div className="mt-4 flex items-start gap-2 rounded-xl border border-[#e6eee7] bg-[#f7faf7] px-3 py-2.5"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#39744e]" /><span className="text-[10px] leading-4 text-slate-500">Connexion sécurisée à votre boîte professionnelle. Vos identifiants ne sont pas enregistrés en clair.</span></div>
             
           </div>
         </section>
@@ -471,7 +471,7 @@ function MailWorkspace() {
           <button onClick={() => { setCompose(true); setSidebarOpen(false); }} className="mb-6 flex h-11 items-center justify-center gap-2 rounded-xl bg-[#173b2b] text-xs font-semibold text-white shadow-md shadow-[#173b2b]/15 transition hover:bg-[#24543b]"><MailPlus className="h-4 w-4" /> Nouveau message</button>
           <p className="mb-2 px-2 text-[9px] font-bold uppercase tracking-[.16em] text-slate-400">MESSAGERIE</p>
           <nav className="space-y-1">
-            {folders.map(({ label, icon: Icon, count }) => <button key={label} onClick={() => { setFolder(label); setSelected(null); setSidebarOpen(false); }} className={"flex h-10 w-full items-center justify-between rounded-lg px-3 text-xs transition " + (folder === label ? "bg-[#eaf1eb] font-semibold text-[#24543b]" : "text-slate-600 hover:bg-slate-100")}><span className="flex items-center gap-3"><Icon className="h-4 w-4" />{label}</span>{count ? <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-[#39744e]">{count}</span> : null}</button>)}
+            {folders.map(({ label, icon: Icon, count }) => <button key={label} onClick={() => { setFolder(label); setSelected(null); setSidebarOpen(false); }} className={"flex h-10 w-full items-center justify-between rounded-lg px-3 text-xs transition " + (folder === label ? "bg-[#eaf1eb] font-semibold text-[#24543b]" : "text-slate-600 hover:bg-slate-100")}><span className="flex items-center gap-3"><span className={"grid h-7 w-7 place-items-center rounded-lg " + (folder === label ? "bg-white text-[#24543b] shadow-sm" : "bg-[#f0f3f0] text-slate-500")}><Icon className="h-4 w-4" /></span>{label}</span>{count ? <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-[#39744e]">{count}</span> : null}</button>)}
           </nav>
           <div className="my-5 border-t border-slate-200" />
           <div className="flex items-center justify-between px-2"><p className="text-[9px] font-bold uppercase tracking-[.16em] text-slate-400">VOTRE ESPACE</p><button onClick={() => setSignatureOpen(true)} className="rounded p-1 text-slate-400 hover:bg-slate-100"><Settings2 className="h-3.5 w-3.5" /></button></div>
