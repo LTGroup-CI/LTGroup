@@ -25,8 +25,8 @@ type MailItem = { id: number; from: string; email: string; subject: string; prev
 const classifyInboxMessage = (mail: MailItem): InboxCategory => {
   const from = (mail.email + " " + mail.from).toLowerCase();
   const content = (mail.subject + " " + mail.preview + " " + mail.text).toLowerCase();
-  if (/unsubscribe|désabonn|se désinscrire|newsletter|liste de diffusion|forum|discussion group/.test(content) || /listserv|groups\\.|forum|discourse/.test(from)) return "Forums";
-  if (/linkedin|facebook|instagram|tiktok|x\\.com|twitter|whatsapp|youtube|pinterest/.test(from) || /vous a suivi|a commenté|nouveau commentaire|invitation à rejoindre|nouvelle connexion|a aimé votre/.test(content)) return "Réseaux sociaux";
+  if (/unsubscribe|désabonn|se désinscrire|newsletter|liste de diffusion|forum|discussion group/.test(content) || /listserv|groups[.]|forum|discourse/.test(from)) return "Forums";
+  if (/linkedin|facebook|instagram|tiktok|x[.]com|twitter|whatsapp|youtube|pinterest/.test(from) || /vous a suivi|a commenté|nouveau commentaire|invitation à rejoindre|nouvelle connexion|a aimé votre/.test(content)) return "Réseaux sociaux";
   if (/promotion|promotions|offre spéciale|code promo|coupon|réduction|remise|soldes|vente privée|black friday|marketing/.test(content) || /promo|deals|offers|marketing|shop|store|newsletter/.test(from)) return "Promotions";
   if (/facture|reçu|confirmation|sécurité|mot de passe|alerte|notification|livraison|paiement|rendez-vous|réservation|vérification|code de connexion/.test(content) || /no.?reply|noreply|notifications?@|billing@|support@/.test(from)) return "Notifications";
   return "Principal";
