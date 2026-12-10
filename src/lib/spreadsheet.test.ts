@@ -28,6 +28,20 @@ describe("evaluateFormula", () => {
     expect(evaluateFormula("=UPPER(C1)", grid)).toBe("ALPHA");
     expect(evaluateFormula("=COUNTA(A1:C3)", grid)).toBe("7");
   });
+  it("prend en charge les statistiques et les calculs conditionnels", () => {
+    expect(evaluateFormula("=MEDIAN(A1:B2)", grid)).toBe("12.5");
+    expect(evaluateFormula('=COUNTIF(A1:A3,">5")', grid)).toBe("1");
+    expect(evaluateFormula('=SUMIF(C1:C3,"Alpha",A1:A3)', grid)).toBe("10");
+    expect(evaluateFormula('=AVERAGEIF(C1:C3,"Beta",B1:B3)', grid)).toBe("15");
+    expect(evaluateFormula("=IFERROR(A1/0,42)", grid)).toBe("42");
+  });
+  it("prend en charge les fonctions de texte et de validation", () => {
+    expect(evaluateFormula('=TRIM("  LT   GROUP  ")', grid)).toBe("LT GROUP");
+    expect(evaluateFormula('=MID("LT GROUP",4,5)', grid)).toBe("GROUP");
+    expect(evaluateFormula('=SUBSTITUTE("LT GROUP","GROUP","TEAM")', grid)).toBe("LT TEAM");
+    expect(evaluateFormula("=ISNUMBER(A1)", grid)).toBe("VRAI");
+    expect(evaluateFormula('=ISBLANK(C3)', grid)).toBe("VRAI");
+  });
   it("signale les divisions par zéro et les fonctions inconnues", () => {
     expect(evaluateFormula("=A1/0", grid)).toBe("#DIV/0!");
     expect(evaluateFormula("=UNKNOWN(A1)", grid)).toBe("#NOM?");
