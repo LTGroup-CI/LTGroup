@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
-import { mailSend } from "@/lib/mail.functions";
+import { mailSend, turnIceServers } from "@/lib/mail.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { Video, Copy, Plus, Users, Mic, MicOff, Video as Camera, VideoOff, PhoneOff, MonitorUp, Send, X, CalendarDays, Mail, Link2, Check } from "lucide-react";
 
@@ -15,6 +15,8 @@ export const Route = createFileRoute("/reunion")({
 
 function MeetingPage() {
   const inviteMail = useServerFn(mailSend);
+  const loadTurnIceServers = useServerFn(turnIceServers);
+  const iceServersRef = useRef<RTCIceServer[]>([{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun.cloudflare.com:3478" }]);
   const [room, setRoom] = useState(() => new URLSearchParams(typeof window === "undefined" ? "" : location.search).get("room") || "");
   const [name, setName] = useState("");
   const [joined, setJoined] = useState(false);
@@ -52,13 +54,7 @@ function MeetingPage() {
   const makePeer = (peerId: string, peerName: string) => {
     let pc = peers.current.get(peerId);
     if (pc) return pc;
-    const env = import.meta.env as Record<string, string | undefined>;
-    const iceServers: RTCIceServer[] = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun.cloudflare.com:3478" }];
-    const turnUrls = (env["VITE_TURN_URLS"] || "").split(",").map(v => v.trim()).filter(Boolean);
-    if (turnUrls.length && env["VITE_TURN_USERNAME"] && env["VITE_TURN_CREDENTIAL"]) {
-      iceServers.push({ urls: turnUrls, username: env["VITE_TURN_USERNAME"], credential: env["VITE_TURN_CREDENTIAL"] });
-    }
-    pc = new RTCPeerConnection({ iceServers });
+    pc = new RTCPeerConnection({ iceServers: iceServersRef.current });
     peers.current.set(peerId, pc);
     localStream.current?.getTracks().forEach(track => pc!.addTrack(track, localStream.current!));
     pc.onicecandidate = event => { if (event.candidate) void sendSignal({ type: "ice", from: myId.current, to: peerId, candidate: event.candidate.toJSON() }); };
@@ -80,6 +76,13 @@ function MeetingPage() {
   const join = async () => {
     if (!room.trim() || !name.trim()) return;
     try {
+      try {
+        const relay = await loadTurnIceServers({ data: {} });
+        iceServersRef.current = relay.iceServers;
+        if (!relay.turnConfigured) setNotice("Relais TURN non configuré : connexion directe/STUN disponible.");
+      } catch {
+        setNotice("Relais vidéo indisponible : tentative de connexion directe.");
+      }
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
       localStream.current = stream;
       if (localVideo.current) localVideo.current.srcObject = stream;
