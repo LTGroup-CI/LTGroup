@@ -176,7 +176,7 @@ function evaluateExpression(source: string, grid: CellGrid): unknown {
       }
       case "COUNTIF": case "SUMIF": case "AVERAGEIF": {
         const criteriaRange = Array.isArray(args[0]) ? args[0] : [args[0]];
-        const criterion = values[1] ?? "";
+        const criterion = args[1] ?? "";
         const targetRange = Array.isArray(args[2]) ? args[2] : criteriaRange;
         const selected = criteriaRange.map((value, index) => ({ value, target: targetRange[index] }))
           .filter((entry) => matchesCriterion(entry.value, criterion));
