@@ -35,6 +35,26 @@ function workspaceDb(token: string) {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
+type WorkspaceAccess = {
+  item: { id: string; owner_email: string; item_type: string; name: string; content?: Record<string, unknown>; [key: string]: unknown };
+  ownerEmail: string;
+  permission: "owner" | "viewer" | "editor";
+};
+
+async function getWorkspaceAccess(db: ReturnType<typeof workspaceDb>, itemId: string, userEmail: string): Promise<WorkspaceAccess> {
+  const email = userEmail.toLowerCase();
+  const { data: item, error } = await db.from("workspace_items")
+    .select("id,owner_email,item_type,name,content,parent_id,storage_path,mime_type,size_bytes,created_at,updated_at")
+    .eq("id", itemId).single();
+  if (error || !item) throw new Error("Document introuvable ou accès refusé.");
+  const ownerEmail = String(item.owner_email).toLowerCase();
+  if (ownerEmail === email) return { item, ownerEmail, permission: "owner" };
+  const { data: membership, error: memberError } = await db.from("workspace_members")
+    .select("permission").eq("item_id", itemId).eq("owner_email", ownerEmail).eq("member_email", email).maybeSingle();
+  if (memberError || !membership) throw new Error("Document introuvable ou accès refusé.");
+  return { item, ownerEmail, permission: membership.permission === "viewer" ? "viewer" : "editor" };
+}
+
 const tokenSchema = z.object({ token: z.string().min(20).max(10000) });
 const itemTypes = ["folder", "document", "spreadsheet", "presentation", "file"] as const;
 const itemSchema = z.object({
@@ -50,14 +70,33 @@ export const workspaceList = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const session = openWorkspaceSession(data.token);
     const db = workspaceDb(data.token);
-    let query = db.from("workspace_items")
-      .select("id,name,item_type,parent_id,content,storage_path,mime_type,size_bytes,created_at,updated_at")
-      .eq("owner_email", session.email.toLowerCase())
-      .order("updated_at", { ascending: false });
-    query = data.parent_id ? query.eq("parent_id", data.parent_id) : query.is("parent_id", null);
-    const { data: items, error } = await query.limit(500);
-    if (error) throw new Error("Impossible de charger l'espace de travail : " + error.message);
-    return items ?? [];
+    const email = session.email.toLowerCase();
+    const [ownedResult, sharedResult] = await Promise.all([
+      db.from("workspace_items")
+        .select("id,name,item_type,parent_id,content,storage_path,mime_type,size_bytes,created_at,updated_at")
+        .eq("owner_email", email)
+        .order("updated_at", { ascending: false }).limit(500),
+      db.from("workspace_members").select("item_id")
+        .eq("member_email", email).limit(500),
+    ]);
+    if (ownedResult.error) throw new Error("Impossible de charger l'espace de travail : " + ownedResult.error.message);
+    if (sharedResult.error) throw new Error("Impossible de charger les documents partagés : " + sharedResult.error.message);
+    const sharedIds = [...new Set((sharedResult.data ?? []).map((row) => row.item_id))];
+    let sharedItems: typeof ownedResult.data = [];
+    if (sharedIds.length) {
+      let sharedQuery = db.from("workspace_items")
+        .select("id,name,item_type,parent_id,content,storage_path,mime_type,size_bytes,created_at,updated_at")
+        .in("id", sharedIds).order("updated_at", { ascending: false }).limit(500);
+      sharedQuery = data.parent_id ? sharedQuery.eq("parent_id", data.parent_id) : sharedQuery.is("parent_id", null);
+      const result = await sharedQuery;
+      if (result.error) throw new Error("Impossible de charger les documents partagés : " + result.error.message);
+      sharedItems = result.data ?? [];
+    }
+    let ownedItems = ownedResult.data ?? [];
+    ownedItems = data.parent_id ? ownedItems.filter((item) => item.parent_id === data.parent_id) : ownedItems.filter((item) => item.parent_id === null);
+    return [...ownedItems, ...(sharedItems ?? [])]
+      .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
+      .slice(0, 500);
   });
 
 export const workspaceGet = createServerFn({ method: "POST" })
@@ -65,11 +104,8 @@ export const workspaceGet = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const session = openWorkspaceSession(data.token);
     const db = workspaceDb(data.token);
-    const { data: item, error } = await db.from("workspace_items")
-      .select("id,name,item_type,parent_id,content,storage_path,mime_type,size_bytes,created_at,updated_at")
-      .eq("id", data.id).eq("owner_email", session.email.toLowerCase()).single();
-    if (error || !item) throw new Error("Document introuvable dans LT Workspace.");
-    return item;
+    const access = await getWorkspaceAccess(db, data.id, session.email);
+    return { ...access.item, access: access.permission };
   });
 
 export const workspaceCreate = createServerFn({ method: "POST" })
@@ -101,15 +137,15 @@ export const workspaceSave = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const session = openWorkspaceSession(data.token);
     const db = workspaceDb(data.token);
-    const ownerEmail = session.email.toLowerCase();
-    const { data: previous, error: readError } = await db.from("workspace_items")
-      .select("id,name,content").eq("id", data.id).eq("owner_email", ownerEmail).single();
-    if (readError || !previous) throw new Error("Document introuvable ou accès refusé.");
-    const nextName = data.name || previous.name;
+    const access = await getWorkspaceAccess(db, data.id, session.email);
+    if (access.permission === "viewer") throw new Error("Vous disposez d'un accès en lecture seule.");
+    const ownerEmail = access.ownerEmail;
+    const previous = access.item;
+    const nextName = data.name || String(previous.name);
     if (JSON.stringify(previous.content ?? {}) !== JSON.stringify(data.content) || previous.name !== nextName) {
       const { error: versionError } = await db.from("workspace_versions").insert({
-        item_id: data.id, owner_email: ownerEmail, editor_email: ownerEmail,
-        name: previous.name, content: previous.content ?? {},
+        item_id: data.id, owner_email: ownerEmail, editor_email: session.email.toLowerCase(),
+        name: String(previous.name), content: previous.content ?? {},
       });
       if (versionError) throw new Error("Impossible de créer le point de restauration : " + versionError.message);
     }
@@ -190,12 +226,11 @@ export const driveDownload = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const session = openWorkspaceSession(data.token);
     const db = workspaceDb(data.token);
-    const { data: item, error: readError } = await db.from("workspace_items")
-      .select("name,storage_path,mime_type").eq("id", data.id).eq("owner_email", session.email.toLowerCase()).eq("item_type", "file").single();
-    if (readError || !item?.storage_path) throw new Error("Fichier introuvable ou accès refusé.");
-    const { data: signed, error } = await db.storage.from("lt-drive").createSignedUrl(item.storage_path, 90);
+    const access = await getWorkspaceAccess(db, data.id, session.email);
+    if (access.item.item_type !== "file" || !access.item.storage_path) throw new Error("Fichier introuvable ou accès refusé.");
+    const { data: signed, error } = await db.storage.from("lt-drive").createSignedUrl(String(access.item.storage_path), 90);
     if (error || !signed?.signedUrl) throw new Error("Impossible de préparer le téléchargement : " + (error?.message || "erreur inconnue"));
-    return { url: signed.signedUrl, name: item.name, mime_type: item.mime_type };
+    return { url: signed.signedUrl, name: String(access.item.name), mime_type: access.item.mime_type };
   });
 
 
@@ -204,9 +239,10 @@ export const workspaceVersionList = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const session = openWorkspaceSession(data.token);
     const db = workspaceDb(data.token);
+    const access = await getWorkspaceAccess(db, data.item_id, session.email);
     const { data: versions, error } = await db.from("workspace_versions")
       .select("id,item_id,editor_email,name,created_at")
-      .eq("item_id", data.item_id).eq("owner_email", session.email.toLowerCase())
+      .eq("item_id", data.item_id).eq("owner_email", access.ownerEmail)
       .order("created_at", { ascending: false }).limit(30);
     if (error) throw new Error("Impossible de charger l'historique : " + error.message);
     return versions ?? [];
@@ -217,21 +253,22 @@ export const workspaceVersionRestore = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const session = openWorkspaceSession(data.token);
     const db = workspaceDb(data.token);
-    const ownerEmail = session.email.toLowerCase();
     const { data: version, error: versionError } = await db.from("workspace_versions")
-      .select("id,item_id,name,content").eq("id", data.version_id).eq("owner_email", ownerEmail).single();
+      .select("id,item_id,owner_email,name,content").eq("id", data.version_id).single();
     if (versionError || !version) throw new Error("Version introuvable ou accès refusé.");
-    const { data: current, error: currentError } = await db.from("workspace_items")
-      .select("id,name,content").eq("id", version.item_id).eq("owner_email", ownerEmail).single();
-    if (currentError || !current) throw new Error("Document introuvable ou accès refusé.");
+    const access = await getWorkspaceAccess(db, version.item_id, session.email);
+    if (access.permission === "viewer" || access.ownerEmail !== String(version.owner_email).toLowerCase()) {
+      throw new Error("Vous ne disposez pas des droits nécessaires pour restaurer cette version.");
+    }
+    const current = access.item;
     const { error: snapshotError } = await db.from("workspace_versions").insert({
-      item_id: current.id, owner_email: ownerEmail, editor_email: ownerEmail,
-      name: current.name, content: current.content ?? {},
+      item_id: current.id, owner_email: access.ownerEmail, editor_email: session.email.toLowerCase(),
+      name: String(current.name), content: current.content ?? {},
     });
     if (snapshotError) throw new Error("Impossible de sauvegarder l'état actuel avant restauration.");
     const { data: restored, error } = await db.from("workspace_items").update({
       name: version.name, content: version.content, updated_at: new Date().toISOString(),
-    }).eq("id", current.id).eq("owner_email", ownerEmail)
+    }).eq("id", current.id).eq("owner_email", access.ownerEmail)
       .select("id,name,item_type,parent_id,content,updated_at").single();
     if (error || !restored) throw new Error("Restauration impossible : " + (error?.message || "erreur inconnue"));
     return restored;
@@ -242,9 +279,10 @@ export const workspaceCommentList = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const session = openWorkspaceSession(data.token);
     const db = workspaceDb(data.token);
+    const access = await getWorkspaceAccess(db, data.item_id, session.email);
     const { data: comments, error } = await db.from("workspace_comments")
       .select("id,item_id,author_email,body,created_at,resolved_at")
-      .eq("item_id", data.item_id).eq("owner_email", session.email.toLowerCase())
+      .eq("item_id", data.item_id).eq("owner_email", access.ownerEmail)
       .order("created_at", { ascending: false }).limit(100);
     if (error) throw new Error("Impossible de charger les commentaires : " + error.message);
     return comments ?? [];
@@ -257,13 +295,63 @@ export const workspaceCommentCreate = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const session = openWorkspaceSession(data.token);
     const db = workspaceDb(data.token);
-    const ownerEmail = session.email.toLowerCase();
-    const { data: item, error: itemError } = await db.from("workspace_items")
-      .select("id").eq("id", data.item_id).eq("owner_email", ownerEmail).single();
-    if (itemError || !item) throw new Error("Document introuvable ou accès refusé.");
+    const access = await getWorkspaceAccess(db, data.item_id, session.email);
     const { data: comment, error } = await db.from("workspace_comments").insert({
-      item_id: data.item_id, owner_email: ownerEmail, author_email: ownerEmail, body: data.body,
+      item_id: data.item_id, owner_email: access.ownerEmail,
+      author_email: session.email.toLowerCase(), body: data.body,
     }).select("id,item_id,author_email,body,created_at,resolved_at").single();
     if (error || !comment) throw new Error("Impossible d'ajouter le commentaire : " + (error?.message || "erreur inconnue"));
     return comment;
+  });
+
+
+export const workspaceMemberList = createServerFn({ method: "POST" })
+  .validator((data: unknown) => tokenSchema.extend({ item_id: z.string().uuid() }).parse(data))
+  .handler(async ({ data }) => {
+    const session = openWorkspaceSession(data.token);
+    const db = workspaceDb(data.token);
+    const access = await getWorkspaceAccess(db, data.item_id, session.email);
+    if (access.permission !== "owner") throw new Error("Seul le propriétaire peut gérer les accès.");
+    const { data: members, error } = await db.from("workspace_members")
+      .select("id,item_id,member_email,permission,invited_by,created_at")
+      .eq("item_id", data.item_id).eq("owner_email", access.ownerEmail)
+      .order("created_at", { ascending: true });
+    if (error) throw new Error("Impossible de charger les accès : " + error.message);
+    return members ?? [];
+  });
+
+export const workspaceMemberInvite = createServerFn({ method: "POST" })
+  .validator((data: unknown) => tokenSchema.extend({
+    item_id: z.string().uuid(),
+    member_email: z.string().trim().email().max(254),
+    permission: z.enum(["viewer", "editor"]).default("editor"),
+  }).parse(data))
+  .handler(async ({ data }) => {
+    const session = openWorkspaceSession(data.token);
+    const db = workspaceDb(data.token);
+    const access = await getWorkspaceAccess(db, data.item_id, session.email);
+    if (access.permission !== "owner") throw new Error("Seul le propriétaire peut inviter des collaborateurs.");
+    const memberEmail = data.member_email.toLowerCase();
+    if (!memberEmail.endsWith("@ltgroup-ci.com")) throw new Error("Seules les adresses professionnelles @ltgroup-ci.com peuvent être invitées.");
+    if (memberEmail === access.ownerEmail) throw new Error("Le propriétaire possède déjà l'accès complet.");
+    const { data: member, error } = await db.from("workspace_members").upsert({
+      item_id: data.item_id, owner_email: access.ownerEmail, member_email: memberEmail,
+      permission: data.permission, invited_by: session.email.toLowerCase(),
+    }, { onConflict: "item_id,member_email" })
+      .select("id,item_id,member_email,permission,invited_by,created_at").single();
+    if (error || !member) throw new Error("Impossible d'enregistrer le partage : " + (error?.message || "erreur inconnue"));
+    return member;
+  });
+
+export const workspaceMemberRevoke = createServerFn({ method: "POST" })
+  .validator((data: unknown) => tokenSchema.extend({ item_id: z.string().uuid(), member_id: z.string().uuid() }).parse(data))
+  .handler(async ({ data }) => {
+    const session = openWorkspaceSession(data.token);
+    const db = workspaceDb(data.token);
+    const access = await getWorkspaceAccess(db, data.item_id, session.email);
+    if (access.permission !== "owner") throw new Error("Seul le propriétaire peut retirer un accès.");
+    const { error } = await db.from("workspace_members").delete()
+      .eq("id", data.member_id).eq("item_id", data.item_id).eq("owner_email", access.ownerEmail);
+    if (error) throw new Error("Impossible de retirer cet accès : " + error.message);
+    return { ok: true as const };
   });
