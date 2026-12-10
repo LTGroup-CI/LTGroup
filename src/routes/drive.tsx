@@ -3,8 +3,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { driveDownload, driveUpload, workspaceCreate, workspaceDelete, workspaceList } from "@/lib/workspace.functions";
 import { ArrowLeft, Download, File, FileImage, FileSpreadsheet, FileText, Folder, FolderPlus, HardDrive, LoaderCircle, RefreshCw, Trash2, Upload, X } from "lucide-react";
 
+import { Mail, CalendarDays, Video, BriefcaseBusiness } from "lucide-react";
 
-import { Mail, CalendarDays, Video, BriefcaseBusiness } from "lucide-react";export const Route = createFileRoute("/drive")({ component: DrivePage });
+export const Route = createFileRoute("/drive")({ component: DrivePage });
 
 type DriveItem = { id:string; name:string; item_type:"folder"|"file"|"document"|"spreadsheet"|"presentation"; parent_id:string|null; mime_type?:string|null; size_bytes?:number; updated_at?:string; storage_path?:string|null; access?:"owner"|"viewer"|"editor" };
 function sizeLabel(bytes=0){return bytes<1024?bytes+" o":bytes<1024*1024?(bytes/1024).toFixed(1)+" Ko":(bytes/1024/1024).toFixed(1)+" Mo";}
