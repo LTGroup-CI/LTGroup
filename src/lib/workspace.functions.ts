@@ -59,6 +59,17 @@ export const workspaceList = createServerFn({ method: "POST" })
     return items ?? [];
   });
 
+export const workspaceGet = createServerFn({ method: "POST" })
+  .validator((data: unknown) => tokenSchema.extend({ id: z.string().uuid() }).parse(data))
+  .handler(async ({ data }) => {
+    const db = workspaceDb(data.token);
+    const { data: item, error } = await db.from("workspace_items")
+      .select("id,name,item_type,parent_id,content,storage_path,mime_type,size_bytes,created_at,updated_at")
+      .eq("id", data.id).single();
+    if (error || !item) throw new Error("Document introuvable dans LT Workspace.");
+    return item;
+  });
+
 export const workspaceCreate = createServerFn({ method: "POST" })
   .validator((data: unknown) => itemSchema.parse(data))
   .handler(async ({ data }) => {
