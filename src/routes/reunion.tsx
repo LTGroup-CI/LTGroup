@@ -5,8 +5,9 @@ import { mailSend, meetingRoomCreate, meetingRoomList, meetingParticipantAdd, me
 import { useServerFn } from "@tanstack/react-start";
 import { Video, Copy, Plus, Users, Mic, MicOff, Video as Camera, VideoOff, PhoneOff, MonitorUp, Send, X, CalendarDays, Mail, Link2, Check } from "lucide-react";
 
+import { BriefcaseBusiness, HardDrive } from "lucide-react";
 
-import { BriefcaseBusiness, HardDrive } from "lucide-react";type Peer = { id: string; name: string; email?: string; stream?: MediaStream };
+type Peer = { id: string; name: string; email?: string; stream?: MediaStream };
 type MeetingRoom = { id: string; room_code: string; title: string; meeting_participants: { id: string; email: string; invitation_status: string }[] };
 type Signal = { type: string; from: string; to?: string; name?: string; email?: string; description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit };
 
