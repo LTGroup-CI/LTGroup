@@ -3,7 +3,7 @@ import { z } from "zod";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { ImapFlow } from "imapflow";
 import nodemailer from "nodemailer";
-import MailComposer from "mailcomposer";
+import MailComposer from "nodemailer/lib/mail-composer";
 import { simpleParser } from "mailparser";
 
 const IMAP_HOST = process.env["LTMAIL_IMAP_HOST"] || "mail.ltgroup-ci.com";
@@ -292,10 +292,10 @@ export const mailSend = createServerFn({ method: "POST" })
         html: bodyHtml + signatureHtml,
         attachments,
       };
-      const raw = await new Promise<Buffer>((resolve, reject) => {
-        new MailComposer(options).compile().build((error, message) => error ? reject(error) : resolve(message));
-      });
-      const info = await transport.sendMail({ raw, envelope: { from: session.email, to: recipients } });
+      const composer = new MailComposer(options).compile();
+      const raw = await composer.build();
+      const envelopeRecipients = [...new Set([...recipients, ...cc, ...bcc])];
+      const info = await transport.sendMail({ raw, envelope: { from: session.email, to: envelopeRecipients } });
       let saved = false;
       const client = await connectImap(session);
       try {
