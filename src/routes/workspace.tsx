@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { workspaceCreate, workspaceDelete, workspaceGet, workspaceList, workspaceSave } from "@/lib/workspace.functions";
-import { ArrowLeft, Bold, Check, ChevronRight, FilePlus2, FileSpreadsheet, FileText, Folder, FolderPlus, HardDrive, Italic, List, LoaderCircle, Plus, Presentation, Save, Strikethrough, Underline, X } from "lucide-react";
+import { ArrowLeft, Bold, FilePlus2, FileSpreadsheet, FileText, Folder, FolderPlus, HardDrive, Italic, List, LoaderCircle, Plus, Presentation, Save, Strikethrough, Underline, X } from "lucide-react";
 
 export const Route = createFileRoute("/workspace")({ validateSearch: (search: Record<string, unknown>) => ({ item: typeof search.item === "string" ? search.item : undefined }), component: WorkspacePage });
 
