@@ -442,7 +442,7 @@ function MailWorkspace() {
   return (
     <main className="ltmail h-dvh overflow-hidden bg-[#f5f7f5] text-[#1c2e25]">
       <style>{`.ltmail input:not([type=checkbox]):not([type=file]),.ltmail textarea,.ltmail select{border:1px solid #cbd5cf!important;background-color:#fff!important;color:#172c23!important;box-shadow:0 1px 2px rgba(16,43,32,.04)}.ltmail input::placeholder,.ltmail textarea::placeholder{color:#84928a!important}.ltmail input:focus,.ltmail textarea:focus,.ltmail select:focus{border-color:#39744e!important;outline:0;box-shadow:0 0 0 3px rgba(57,116,78,.13)!important}.ltmail label{color:#34483d}`}</style>
-      <header className="sticky top-0 z-30 flex min-h-16 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-[#e7ebe7] bg-white/95 px-3 py-2 backdrop-blur-xl sm:px-6">
+      <header className="sticky top-0 z-30 flex min-h-16 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-[#e7ebe7] bg-white/95 px-3 py-2 backdrop-blur-xl sm:px-6 sm:py-0">
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <button ref={menuButtonRef} onClick={() => setSidebarOpen(!sidebarOpen)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 lg:hidden"><Menu className="h-5 w-5" /></button>
           <a href="/" className="flex shrink-0 items-center gap-2.5"><img src="/favicon.png" alt="LT GROUP" className="h-9 w-9 rounded-lg object-contain" /><span className="hidden sm:block"><strong className="block text-xs tracking-[.14em]">LT MAIL</strong><small className="text-[9px] text-slate-400">LIGHT TERRA GROUP</small></span></a>
@@ -462,8 +462,8 @@ function MailWorkspace() {
         </div>
       </header>
 
-      <div className="mx-auto flex h-[calc(100dvh-4rem)] min-h-0 max-w-[1700px] overflow-hidden">
-        <aside ref={sidebarRef} className={(sidebarOpen ? "fixed inset-y-16 left-0 z-30 flex shadow-2xl " : "hidden ") + "w-[250px] shrink-0 flex-col border-r border-[#e7ebe7] bg-[#fbfcfb] p-4 lg:static lg:flex lg:shadow-none"}>
+      <div className="mx-auto flex h-[calc(100dvh-6.5rem)] min-h-0 max-w-[1700px] overflow-hidden sm:h-[calc(100dvh-4rem)]">
+        <aside ref={sidebarRef} className={(sidebarOpen ? "fixed inset-x-0 top-[6.5rem] bottom-0 left-0 z-30 flex shadow-2xl " : "hidden ") + "w-[250px] shrink-0 flex-col border-r border-[#e7ebe7] bg-[#fbfcfb] p-4 lg:static lg:flex lg:shadow-none"}>
           <button onClick={() => { setCompose(true); setSidebarOpen(false); }} className="mb-6 flex h-11 items-center justify-center gap-2 rounded-xl bg-[#173b2b] text-xs font-semibold text-white shadow-md shadow-[#173b2b]/15 transition hover:bg-[#24543b]"><MailPlus className="h-4 w-4" /> Nouveau message</button>
           <p className="mb-2 px-2 text-[9px] font-bold uppercase tracking-[.16em] text-slate-400">MESSAGERIE</p>
           <nav className="space-y-1">
