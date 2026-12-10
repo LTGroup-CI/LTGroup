@@ -197,7 +197,7 @@ function MeetingPage() {
     const url = location.origin + "/reunion?room=" + encodeURIComponent(room);
     try {
       for (const email of invitees) await saveParticipant({ data: { token: session.token, room_code: room, email } });
-      const result = await inviteMail({ data: { token: session.token, to: invitees.join(", "), subject: "Invitation à une visioconférence — " + meetingTitle, body: "Bonjour,\\n\\nVous êtes invité(e) à rejoindre : " + meetingTitle + " — LIGHT TERRA GROUP SARL.\\n\\nSalle : " + room + "\\nAccès direct : " + url + "\\n\\nOuvrez le lien, indiquez votre nom et autorisez l'accès au micro et à la caméra.\\n\\nCordialement,\\nLIGHT TERRA GROUP SARL" } });
+      const result = await inviteMail({ data: { token: session.token, to: invitees.join(", "), subject: "Invitation à une visioconférence — " + meetingTitle, body: "Bonjour,\n\nVous êtes invité(e) à rejoindre : " + meetingTitle + " — LIGHT TERRA GROUP SARL.\n\nSalle : " + room + "\nAccès direct : " + url + "\n\nOuvrez le lien, indiquez votre nom et autorisez l'accès au micro et à la caméra.\n\nCordialement,\nLIGHT TERRA GROUP SARL" } });
       if (result.ok) {
         for (const email of invitees) await updateParticipantStatus({ data: { token: session.token, room_code: room, email, status: "sent" } });
         setNotice("Invitations envoyées à " + invitees.length + " participant(s).");
