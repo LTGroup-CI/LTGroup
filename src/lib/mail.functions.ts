@@ -358,6 +358,8 @@ export const mailSend = createServerFn({ method: "POST" })
 
 const draftSchema = tokenSchema.extend({
   to: z.string().max(2000).optional(),
+  cc: z.string().max(2000).optional(),
+  bcc: z.string().max(2000).optional(),
   subject: z.string().max(998).optional(),
   body: z.string().max(100000),
   signature: z.string().max(10000).optional(),
@@ -375,18 +377,25 @@ export const mailSaveDraft = createServerFn({ method: "POST" })
         draftPath = "Drafts";
         await client.mailboxCreate(draftPath).catch(() => undefined);
       }
-      const raw = [
-        "From: " + session.email,
-        "To: " + (data.to || ""),
-        "Subject: " + (data.subject || "(Sans objet)"),
-        "Date: " + new Date().toUTCString(),
-        "MIME-Version: 1.0",
-        "Content-Type: text/plain; charset=UTF-8",
-        "",
-        data.body + (data.signature ? "\n\n" + data.signature : ""),
-      ].join("\r\n");
-      await client.append(draftPath, Buffer.from(raw, "utf8"), ["\\Draft"]);
-      return { ok: true as const, message: "Brouillon enregistré sur le serveur." };
+      const splitRecipients = (value?: string) => (value || "").split(/[;,]+/).map((item) => item.trim()).filter(Boolean);
+      const richHtml = /<\/?[a-z][\s\S]*>/i.test(data.body);
+      const safeBody = richHtml
+        ? data.body.replace(/<(?!\/?(?:b|strong|i|em|u|s|strike|p|div|br|ul|ol|li|span|h[1-6]|blockquote|a|hr|table|thead|tbody|tfoot|tr|th|td)\b)[^>]*>/gi, "").replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "").replace(/javascript:/gi, "")
+        : escapeHtml(data.body).replace(/\n/g, "<br>");
+      const html = "<div style='font-family:Arial,sans-serif;font-size:14px;line-height:1.45;color:#24352b'>" + safeBody + "</div>" +
+        (data.signature?.trim() ? "<div style='margin-top:22px;padding-top:14px;border-top:1px solid #e4e9e4;font-family:Arial,sans-serif;font-size:12px;line-height:1.7;color:#42564a;white-space:pre-wrap'>" + escapeHtml(data.signature) + "</div>" : "");
+      const composer = new MailComposer({
+        from: { name: "LIGHT TERRA GROUP SARL", address: session.email },
+        to: splitRecipients(data.to),
+        cc: splitRecipients(data.cc),
+        bcc: splitRecipients(data.bcc),
+        subject: data.subject || "(Sans objet)",
+        text: htmlToPlainText(data.body) + (data.signature ? "\n\n" + data.signature : ""),
+        html,
+      }).compile();
+      const raw = await composer.build();
+      await client.append(draftPath, raw, ["\\Draft", "\\Seen"]);
+      return { ok: true as const, message: "Brouillon enregistré sur le serveur avec sa mise en forme." };
     } finally { await client.logout().catch(() => undefined); }
   });
 
