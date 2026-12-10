@@ -525,9 +525,31 @@ export const meetingRoomList = createServerFn({ method: "POST" })
     const session = openSession(data.token);
     if (!session.email.toLowerCase().endsWith("@ltgroup-ci.com")) throw new Error("Accès réservé aux comptes LT GROUP.");
     const db = getAgendaClient(data.token);
-    const { data: rooms, error } = await db.from("meeting_rooms").select("*,meeting_participants(id,email,display_name,invitation_status,invited_at,joined_at)").order("created_at", { ascending: false }).limit(100);
-    if (error) throw new Error("Impossible de charger les réunions enregistrées.");
-    return rooms ?? [];
+    // Deux requêtes explicites évitent de dépendre du cache de relations PostgREST
+    // pour l'embed meeting_participants, qui peut être obsolète après une migration.
+    const { data: rooms, error: roomsError } = await db.from("meeting_rooms")
+      .select("id,room_code,title,description,created_by_email,starts_at,ends_at,meeting_url,status,created_at,updated_at")
+      .order("created_at", { ascending: false }).limit(100);
+    if (roomsError) {
+      console.error("LT Visio meeting_rooms list:", roomsError.code, roomsError.message, roomsError.details, roomsError.hint);
+      throw new Error("Chargement des salles impossible (" + (roomsError.code || "DB") + ") : " + roomsError.message);
+    }
+    if (!rooms?.length) return [];
+    const roomIds = rooms.map((room) => room.id);
+    const { data: participants, error: participantsError } = await db.from("meeting_participants")
+      .select("id,room_id,email,display_name,invitation_status,invited_at,joined_at")
+      .in("room_id", roomIds);
+    if (participantsError) {
+      console.error("LT Visio meeting_participants list:", participantsError.code, participantsError.message, participantsError.details, participantsError.hint);
+      throw new Error("Chargement des participants impossible (" + (participantsError.code || "DB") + ") : " + participantsError.message);
+    }
+    const byRoom = new Map<string, typeof participants>();
+    for (const participant of participants || []) {
+      const current = byRoom.get(participant.room_id) || [];
+      current.push(participant);
+      byRoom.set(participant.room_id, current);
+    }
+    return rooms.map((room) => ({ ...room, meeting_participants: byRoom.get(room.id) || [] }));
   });
 export const meetingParticipantAdd = createServerFn({ method: "POST" })
   .validator((data: unknown) => tokenSchema.extend({ room_code: z.string().min(6).max(40), email: z.string().email().max(255), display_name: z.string().max(180).optional() }).parse(data))
