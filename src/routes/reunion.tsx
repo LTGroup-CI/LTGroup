@@ -15,10 +15,18 @@ export const Route = createFileRoute("/reunion")({
 
 function MeetingPage() {
   const inviteMail = useServerFn(mailSend);
-  const loadTurnIceServers = useServerFn(turnIceServers);\n  const saveMeetingRoom = useServerFn(meetingRoomCreate);\n  const fetchMeetingRooms = useServerFn(meetingRoomList);\n  const saveParticipant = useServerFn(meetingParticipantAdd);\n  const updateParticipantStatus = useServerFn(meetingParticipantStatus);
+  const loadTurnIceServers = useServerFn(turnIceServers);
+  const saveMeetingRoom = useServerFn(meetingRoomCreate);
+  const fetchMeetingRooms = useServerFn(meetingRoomList);
+  const saveParticipant = useServerFn(meetingParticipantAdd);
+  const updateParticipantStatus = useServerFn(meetingParticipantStatus);
   const iceServersRef = useRef<RTCIceServer[]>([{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun.cloudflare.com:3478" }]);
   const [room, setRoom] = useState(() => new URLSearchParams(typeof window === "undefined" ? "" : location.search).get("room") || "");
-  const [name, setName] = useState("");\n  const [meetingTitle, setMeetingTitle] = useState("Réunion LT GROUP");\n  const [savedRooms, setSavedRooms] = useState<any[]>([]);\n  const [roomsLoading, setRoomsLoading] = useState(false);\n  const [scheduledAt, setScheduledAt] = useState("");
+  const [name, setName] = useState("");
+  const [meetingTitle, setMeetingTitle] = useState("Réunion LT GROUP");
+  const [savedRooms, setSavedRooms] = useState<any[]>([]);
+  const [roomsLoading, setRoomsLoading] = useState(false);
+  const [scheduledAt, setScheduledAt] = useState("");
   const [joined, setJoined] = useState(false);
   const [participants, setParticipants] = useState<Peer[]>([]);
   const [invitees, setInvitees] = useState<string[]>([]);
