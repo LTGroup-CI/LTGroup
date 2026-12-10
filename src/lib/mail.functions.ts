@@ -143,7 +143,7 @@ async function readMessages(session: Session, folderLabel: string) {
     if (!path) return { messages: [], folders };
     await client.mailboxOpen(path);
     const uids = await client.search({ all: true }, { uid: true });
-    const recent = uids.slice(-50).reverse();
+    const recent = (uids || []).slice(-50).reverse();
     const fetched = recent.length
       ? await client.fetchAll(recent, { envelope: true, flags: true, internalDate: true, source: true }, { uid: true })
       : [];
@@ -172,7 +172,7 @@ async function readMessages(session: Session, folderLabel: string) {
         preview: (parsed?.text || "").replace(/\s+/g, " ").slice(0, 220),
         text: parsed?.text || "",
         html: typeof parsed?.html === "string" ? parsed.html : "",
-        date: (parsed?.date || item.internalDate || new Date()).toISOString(),
+        date: new Date(parsed?.date || item.internalDate || Date.now()).toISOString(),
         unread: !item.flags?.has("\\Seen"),
         starred: item.flags?.has("\\Flagged") || false,
         messageId: parsed?.messageId || "",
@@ -289,7 +289,7 @@ export const mailSend = createServerFn({ method: "POST" })
         content: Buffer.from(file.content, "base64"),
         contentType: file.contentType,
       }));
-      if (photoMatch) attachments.push({ filename: "signature-photo." + (photoMatch[1] === "jpeg" ? "jpg" : photoMatch[1]), content: Buffer.from(photoMatch[2], "base64"), contentType: "image/" + photoMatch[1], cid: "ltmail-signature-photo" } as any);
+      if (photoMatch) attachments.push({ filename: "signature-photo." + (photoMatch[1] === "jpeg" ? "jpg" : photoMatch[1]), content: Buffer.from(photoMatch[2] || "", "base64"), contentType: "image/" + photoMatch[1], cid: "ltmail-signature-photo" } as any);
       const options = {
         from: { name: "LIGHT TERRA GROUP SARL", address: session.email },
         to: recipients,
@@ -341,7 +341,7 @@ export const mailSaveDraft = createServerFn({ method: "POST" })
       let draftPath = folderFor("Brouillons", folders);
       if (!draftPath) {
         draftPath = "Drafts";
-        await client.mailboxCreate(draftPath, { specialUse: "\\Drafts" }).catch(() => undefined);
+        await client.mailboxCreate(draftPath).catch(() => undefined);
       }
       const raw = [
         "From: " + session.email,
@@ -374,7 +374,7 @@ export const mailContacts = createServerFn({ method: "POST" })
         try {
           await client.mailboxOpen(folder.path);
           const uids = await client.search({ all: true }, { uid: true });
-          if (!uids.length) continue;
+          if (!uids || !uids.length) continue;
           // Scan all historical envelope headers; no message body or attachment is copied.
           const fetched = await client.fetchAll(uids, { envelope: true, internalDate: true }, { uid: true });
           for (const item of fetched) {
@@ -384,7 +384,7 @@ export const mailContacts = createServerFn({ method: "POST" })
               ...(item.envelope?.cc || []),
               ...(item.envelope?.bcc || []),
             ];
-            const lastSeen = item.internalDate?.getTime?.() || 0;
+            const lastSeen = (item.internalDate ? new Date(item.internalDate).getTime() : 0);
             for (const address of addresses) {
               const email = (address.address || "").trim().toLowerCase();
               if (!email || !email.includes("@") || email === session.email) continue;

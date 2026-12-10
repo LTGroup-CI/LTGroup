@@ -54,9 +54,9 @@ function MeetingPage() {
     if (pc) return pc;
     const env = import.meta.env as Record<string, string | undefined>;
     const iceServers: RTCIceServer[] = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun.cloudflare.com:3478" }];
-    const turnUrls = (env.VITE_TURN_URLS || "").split(",").map(v => v.trim()).filter(Boolean);
-    if (turnUrls.length && env.VITE_TURN_USERNAME && env.VITE_TURN_CREDENTIAL) {
-      iceServers.push({ urls: turnUrls, username: env.VITE_TURN_USERNAME, credential: env.VITE_TURN_CREDENTIAL });
+    const turnUrls = (env["VITE_TURN_URLS"] || "").split(",").map(v => v.trim()).filter(Boolean);
+    if (turnUrls.length && env["VITE_TURN_USERNAME"] && env["VITE_TURN_CREDENTIAL"]) {
+      iceServers.push({ urls: turnUrls, username: env["VITE_TURN_USERNAME"], credential: env["VITE_TURN_CREDENTIAL"] });
     }
     pc = new RTCPeerConnection({ iceServers });
     peers.current.set(peerId, pc);
@@ -64,6 +64,7 @@ function MeetingPage() {
     pc.onicecandidate = event => { if (event.candidate) void sendSignal({ type: "ice", from: myId.current, to: peerId, candidate: event.candidate.toJSON() }); };
     pc.ontrack = event => {
       const stream = event.streams[0];
+      if (!stream) return;
       remoteStreams.current.set(peerId, stream);
       setParticipants(list => [...list.filter(p => p.id !== peerId), { id: peerId, name: peerName, stream }]);
     };
@@ -125,7 +126,7 @@ function MeetingPage() {
           setParticipants(list => list.filter(p => p.id !== msg.from));
         }
       });
-      const status = await roomChannel.subscribe();
+      const status = await new Promise<string>(resolve => { roomChannel.subscribe(s => resolve(String(s))); });
       if (status !== "SUBSCRIBED") throw new Error("Connexion à la salle impossible.");
       channel.current = roomChannel;
       setJoined(true);
@@ -188,6 +189,7 @@ function MeetingPage() {
       if (!sharing) {
         const screen = await navigator.mediaDevices.getDisplayMedia({ video: true });
         const track = screen.getVideoTracks()[0];
+        if (!track) return;
         peers.current.forEach(pc => {
           const sender = pc.getSenders().find(s => s.track?.kind === "video");
           if (sender) void sender.replaceTrack(track);
