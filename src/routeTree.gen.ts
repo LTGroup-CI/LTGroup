@@ -86,14 +86,14 @@ const DesabonnementRoute = DesabonnementRouteImport.update({
   path: '/desabonnement',
   getParentRoute: () => rootRouteImport,
 } as any)
-const FaqRoute = FaqRouteImport.update({
-  id: '/faq',
-  path: '/faq',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const DriveRoute = DriveRouteImport.update({
   id: '/drive',
   path: '/drive',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FaqRoute = FaqRouteImport.update({
+  id: '/faq',
+  path: '/faq',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MailRoute = MailRouteImport.update({
@@ -178,10 +178,8 @@ export interface FileRoutesByFullPath {
   '/contact': typeof ContactRoute
   '/cpanel': typeof CpanelRoute
   '/desabonnement': typeof DesabonnementRoute
+  '/drive': typeof DriveRoute
   '/faq': typeof FaqRoute
-  '/drive': typeof DriveRoute
-  '/drive': typeof DriveRoute
-  '/drive': typeof DriveRoute
   '/mail': typeof MailRoute
   '/me': typeof MeRoute
   '/mentions-legales': typeof MentionsLegalesRoute
@@ -192,8 +190,6 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/temoignages': typeof TemoignagesRoute
   '/webmail': typeof WebmailRoute
-  '/workspace': typeof WorkspaceRoute
-  '/workspace': typeof WorkspaceRoute
   '/workspace': typeof WorkspaceRoute
   '/activites/$slug': typeof ActivitesSlugRoute
   '/actualites/$slug': typeof ActualitesSlugRoute
@@ -210,6 +206,7 @@ export interface FileRoutesByTo {
   '/contact': typeof ContactRoute
   '/cpanel': typeof CpanelRoute
   '/desabonnement': typeof DesabonnementRoute
+  '/drive': typeof DriveRoute
   '/faq': typeof FaqRoute
   '/mail': typeof MailRoute
   '/me': typeof MeRoute
@@ -221,6 +218,7 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/temoignages': typeof TemoignagesRoute
   '/webmail': typeof WebmailRoute
+  '/workspace': typeof WorkspaceRoute
   '/activites/$slug': typeof ActivitesSlugRoute
   '/actualites/$slug': typeof ActualitesSlugRoute
   '/projets/$slug': typeof ProjetsSlugRoute
@@ -237,6 +235,7 @@ export interface FileRoutesById {
   '/contact': typeof ContactRoute
   '/cpanel': typeof CpanelRoute
   '/desabonnement': typeof DesabonnementRoute
+  '/drive': typeof DriveRoute
   '/faq': typeof FaqRoute
   '/mail': typeof MailRoute
   '/me': typeof MeRoute
@@ -248,6 +247,7 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/temoignages': typeof TemoignagesRoute
   '/webmail': typeof WebmailRoute
+  '/workspace': typeof WorkspaceRoute
   '/activites_/$slug': typeof ActivitesSlugRoute
   '/actualites_/$slug': typeof ActualitesSlugRoute
   '/projets_/$slug': typeof ProjetsSlugRoute
@@ -265,10 +265,8 @@ export interface FileRouteTypes {
     | '/contact'
     | '/cpanel'
     | '/desabonnement'
+    | '/drive'
     | '/faq'
-    | '/drive'
-    | '/drive'
-    | '/drive'
     | '/mail'
     | '/me'
     | '/mentions-legales'
@@ -279,8 +277,6 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/temoignages'
     | '/webmail'
-    | '/workspace'
-    | '/workspace'
     | '/workspace'
     | '/activites/$slug'
     | '/actualites/$slug'
@@ -297,6 +293,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/cpanel'
     | '/desabonnement'
+    | '/drive'
     | '/faq'
     | '/mail'
     | '/me'
@@ -308,6 +305,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/temoignages'
     | '/webmail'
+    | '/workspace'
     | '/activites/$slug'
     | '/actualites/$slug'
     | '/projets/$slug'
@@ -323,6 +321,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/cpanel'
     | '/desabonnement'
+    | '/drive'
     | '/faq'
     | '/mail'
     | '/me'
@@ -334,6 +333,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/temoignages'
     | '/webmail'
+    | '/workspace'
     | '/activites_/$slug'
     | '/actualites_/$slug'
     | '/projets_/$slug'
@@ -350,8 +350,8 @@ export interface RootRouteChildren {
   ContactRoute: typeof ContactRoute
   CpanelRoute: typeof CpanelRoute
   DesabonnementRoute: typeof DesabonnementRoute
-  FaqRoute: typeof FaqRoute
   DriveRoute: typeof DriveRoute
+  FaqRoute: typeof FaqRoute
   MailRoute: typeof MailRoute
   MeRoute: typeof MeRoute
   MentionsLegalesRoute: typeof MentionsLegalesRoute
@@ -440,18 +440,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DesabonnementRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/faq': {
-      id: '/faq'
-      path: '/faq'
-      fullPath: '/faq'
-      preLoaderRoute: typeof FaqRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/drive': {
       id: '/drive'
       path: '/drive'
       fullPath: '/drive'
       preLoaderRoute: typeof DriveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/faq': {
+      id: '/faq'
+      path: '/faq'
+      fullPath: '/faq'
+      preLoaderRoute: typeof FaqRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mail': {
@@ -566,8 +566,8 @@ const rootRouteChildren: RootRouteChildren = {
   ContactRoute: ContactRoute,
   CpanelRoute: CpanelRoute,
   DesabonnementRoute: DesabonnementRoute,
-  FaqRoute: FaqRoute,
   DriveRoute: DriveRoute,
+  FaqRoute: FaqRoute,
   MailRoute: MailRoute,
   MeRoute: MeRoute,
   MentionsLegalesRoute: MentionsLegalesRoute,
