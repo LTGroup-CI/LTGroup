@@ -152,3 +152,42 @@ Dépôt officiel : LTGroup-CI/LTGroup, branche unique main.
 3. Ne pas supprimer les données Supabase ni les objets du bucket lt-drive.
 4. Avant toute évolution de collaboration, définir l'identité des collaborateurs et le contrôle d'accès ; ne pas exposer le service role ni le mot de passe de messagerie au navigateur.
 5. Vérifier bun run test, bunx tsc --noEmit, bun run lint, bun run build, puis déployer et tester sur preview avant production.
+
+
+## 13. Complément — partage, présence et compatibilité Excel (10 décembre 2026)
+
+### Évolutions enregistrées sur main
+
+- Partage nominatif par adresse professionnelle `@ltgroup-ci.com`, limité aux documents choisis par leur propriétaire.
+- Deux rôles : `viewer` (lecture seule) et `editor` (modification). Le propriétaire peut consulter la liste et révoquer chaque accès.
+- Le collaborateur doit s'authentifier à LT Mail avec l'adresse invitée ; aucun lien public de partage n'est créé.
+- Les opérations serveur récupèrent systématiquement le propriétaire réel du document et vérifient la relation `workspace_members`. Les commentaires, versions et téléchargements des éléments partagés utilisent le propriétaire du document, pas l'adresse du collaborateur.
+- Présence de document via `workspace_presence` : heartbeat périodique, état « en modification » et affichage des comptes actifs. La présence est actualisée toutes les cinq secondes ; un compte est considéré actif pendant 45 secondes.
+- Les changements enregistrés sont détectés périodiquement (environ quatre secondes). Les sauvegardes passent par la fonction SQL atomique `workspace_save_if_current`, qui verrouille la ligne, crée le snapshot et compare `updated_at` avant d'écrire. Un conflit est signalé au lieu d'écraser silencieusement le travail d'un autre collaborateur.
+- Excel : import de toutes les feuilles, préservation des expressions de formules simples, onglets de feuilles dans l'éditeur et export multi-feuilles `.xlsx`. Parser isolé dans `src/lib/office-import.ts` et tests générant un classeur multi-feuilles en mémoire dans `src/lib/office-import.test.ts`.
+- Formules : ajouts SUMIF, COUNTIF, AVERAGEIF, MEDIAN, STDEV/STDEV.P, VAR, IFERROR, ISNUMBER, ISBLANK, TRIM, PROPER, MID, SUBSTITUTE, FIND et SEARCH ; tests dans `src/lib/spreadsheet.test.ts`.
+- Migrations additives appliquées au projet Supabase `ghkijyimotuivykvwlge` : `workspace_members`, `workspace_presence` et fonction SQL `workspace_save_if_current`. Vérification effectuée : les tables `workspace_items`, `workspace_versions`, `workspace_comments`, `workspace_members` et `workspace_presence` existent.
+- RLS est activé sur les tables de travail et aucune policy client n'est ajoutée : l'accès est exclusivement réalisé par les fonctions serveur avec le secret service-role, qui ne doit jamais être envoyé au navigateur.
+
+### Limites techniques à ne pas masquer
+
+- Ce mécanisme fournit le partage, la présence et une synchronisation périodique avec prévention des conflits. Il ne constitue pas encore une coédition CRDT/OT caractère par caractère : pas de curseurs/sélections synchronisés, pas de fusion en direct des frappes, et un conflit demande de recharger la version distante avant de réessayer.
+- Le moteur Excel interne ne calcule pas toutes les fonctions Excel, les références inter-feuilles, les tableaux croisés, macros VBA, graphiques et styles complexes. Les macros XLSM ne sont jamais exécutées ; l'export est XLSX sans garantie de fidélité visuelle.
+- Mammoth importe le contenu DOCX vers HTML ; les mises en page avancées, champs, macros et fidélité Word ne sont pas garanties. Les anciens formats .doc/.xls et l'édition native PPTX ne sont pas pris en charge.
+- Une vraie parité bureautique nécessite un moteur dédié (OnlyOffice Docs/Collabora) hébergé hors des fonctions Vercel serverless, avec domaine, TLS, configuration de stockage, authentification et permissions. Ne pas intégrer un endpoint public ou un secret d'éditeur directement dans le client.
+- Les tests automatiques ne remplacent pas la recette avec de vrais documents de LT GROUP, deux comptes de messagerie distincts et plusieurs navigateurs/appareils.
+
+### Recette à effectuer avant publication
+
+1. Créer un document test non sensible depuis un compte LT GROUP propriétaire.
+2. Inviter un deuxième compte LT GROUP en lecteur ; vérifier qu'il peut ouvrir, mais pas modifier ni restaurer.
+3. Passer ce compte en éditeur ; vérifier qu'il peut modifier, commenter et restaurer selon la règle retenue.
+4. Ouvrir le même document sur deux navigateurs, enregistrer depuis l'un et vérifier l'apparition du changement, la présence active et le blocage d'un enregistrement obsolète depuis l'autre.
+5. Révoquer l'accès ; vérifier que le deuxième compte perd immédiatement l'accès.
+6. Importer un DOCX réel et un XLSX contenant plusieurs feuilles, formules, cellules vides, dates et mises en forme ; noter les écarts de conversion.
+7. Exporter le classeur en XLSX, le rouvrir dans Excel et comparer feuilles/formules/valeurs.
+8. Tester commentaires, historique et restauration avec un document de test.
+9. Exécuter `bun run test`, `bunx tsc --noEmit`, `bun run lint` et `bun run build`.
+10. Déployer en preview, faire la recette responsive desktop/tablette/mobile, puis publier en production uniquement après validation du client.
+
+Ne jamais utiliser de document confidentiel réel pour les premiers essais de partage. Ne supprimer aucune donnée, aucun fichier Drive et aucune table existante.
