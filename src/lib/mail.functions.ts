@@ -455,7 +455,22 @@ export const agendaCreate = createServerFn({ method: "POST" })
     }
     const { data: created, error } = await db.from("team_agenda_items").insert({ ...item, meeting_url: meetingUrl }).select("*").single();
     if (error || !created) throw new Error("Impossible d'enregistrer cet élément dans l'agenda.");
-    return created;
+    let invitationsSent = 0;
+    const attendees = (item.attendees || []).map((email) => email.toLowerCase());
+    if (attendees.length) {
+      const transport = await connectSmtp(session);
+      try {
+        const link = meetingUrl ? "\\nLien de visioconférence : " + meetingUrl : "";
+        const info = await transport.sendMail({
+          from: { name: "LIGHT TERRA GROUP SARL", address: session.email },
+          to: attendees,
+          subject: (item.item_type === "meeting" ? "Invitation à une réunion — " : "Invitation — ") + item.title,
+          text: "Bonjour,\\n\\nVous êtes invité(e) à : " + item.title + "\\nDate : " + new Date(item.starts_at).toLocaleString("fr-FR") + link + "\\n\\nCordialement,\\nLIGHT TERRA GROUP SARL",
+        });
+        invitationsSent = info.accepted?.length ?? attendees.length;
+      } finally { transport.close(); }
+    }
+    return { ...created, invitations_sent: invitationsSent };
   });
 export const agendaDelete = createServerFn({ method: "POST" })
   .validator((data: unknown) => tokenSchema.extend({ id: z.string().uuid() }).parse(data))
