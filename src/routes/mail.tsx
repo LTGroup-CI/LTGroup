@@ -110,7 +110,8 @@ function MailWorkspace() {
   const [composeMode, setComposeMode] = useState<"new" | "reply" | "forward" | "share">("new");
   const [showCcBcc, setShowCcBcc] = useState(false);
   const [composeSubject, setComposeSubject] = useState("");
-  const [composeBody, setComposeBody] = useState("");\n  const editorRef = useRef<HTMLDivElement>(null);
+  const [composeBody, setComposeBody] = useState("");
+  const editorRef = useRef<HTMLDivElement>(null);
   const [notice, setNotice] = useState("");
   const [notificationSettingsOpen, setNotificationSettingsOpen] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
