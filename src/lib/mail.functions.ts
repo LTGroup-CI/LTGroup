@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { ImapFlow } from "imapflow";
 import nodemailer from "nodemailer";
+import MailComposer from "mailcomposer";
 import { simpleParser } from "mailparser";
 
 const IMAP_HOST = process.env["LTMAIL_IMAP_HOST"] || "mail.ltgroup-ci.com";
@@ -189,6 +190,8 @@ export const mailLogin = createServerFn({ method: "POST" })
     try {
       await client.mailboxOpen("INBOX");
       const folders = await listFolders(client);
+      const smtp = await connectSmtp(session);
+      smtp.close();
       return { ok: true as const, token: sealSession(session), email: session.email, folders };
     } finally {
       await client.logout().catch(() => undefined);
@@ -251,6 +254,7 @@ export const mailSend = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const session = openSession(data.token);
     const transport = await connectSmtp(session);
+    const recipients = data.to.split(/[;,]+/).map((x) => x.trim()).filter(Boolean);
     try {
       const bodyHtml = "<div style=\"font-family:Arial,sans-serif;font-size:14px;line-height:1.7;color:#24352b;white-space:pre-wrap\">" + escapeHtml(data.body) + "</div>";
       const signatureHtml = data.signature?.trim()
@@ -261,16 +265,68 @@ export const mailSend = createServerFn({ method: "POST" })
         content: Buffer.from(file.content, "base64"),
         contentType: file.contentType,
       }));
-      const info = await transport.sendMail({
+      const options = {
         from: { name: "LIGHT TERRA GROUP SARL", address: session.email },
-        to: data.to.split(/[;,]+/).map((x) => x.trim()).filter(Boolean),
+        to: recipients,
         subject: data.subject || "(Sans objet)",
         text: data.body + (data.signature ? "\n\n" + data.signature : ""),
         html: bodyHtml + signatureHtml,
         attachments,
+      };
+      const raw = await new Promise<Buffer>((resolve, reject) => {
+        new MailComposer(options).compile().build((error, message) => error ? reject(error) : resolve(message));
       });
-      return { ok: true as const, messageId: info.messageId, message: "E-mail envoyé avec succès." };
+      const info = await transport.sendMail({ raw, envelope: { from: session.email, to: recipients } });
+      let saved = false;
+      const client = await connectImap(session);
+      try {
+        const folders = await listFolders(client);
+        let sentPath = folderFor("Messages envoyés", folders);
+        if (!sentPath) {
+          sentPath = "Sent";
+          await client.mailboxCreate(sentPath).catch(() => undefined);
+        }
+        await client.append(sentPath, raw, ["\\Seen"]);
+        saved = true;
+      } catch (error) {
+        console.error("LT Mail: SMTP sent but IMAP sent-copy failed", error);
+      } finally { await client.logout().catch(() => undefined); }
+      return { ok: true as const, messageId: info.messageId, saved, message: saved ? "E-mail envoyé et enregistré dans Messages envoyés." : "E-mail envoyé. L'enregistrement dans Messages envoyés n'a pas abouti." };
     } finally { transport.close(); }
+  });
+
+const draftSchema = tokenSchema.extend({
+  to: z.string().max(2000).optional(),
+  subject: z.string().max(998).optional(),
+  body: z.string().max(100000),
+  signature: z.string().max(10000).optional(),
+});
+
+export const mailSaveDraft = createServerFn({ method: "POST" })
+  .validator((data: unknown) => draftSchema.parse(data))
+  .handler(async ({ data }) => {
+    const session = openSession(data.token);
+    const client = await connectImap(session);
+    try {
+      const folders = await listFolders(client);
+      let draftPath = folderFor("Brouillons", folders);
+      if (!draftPath) {
+        draftPath = "Drafts";
+        await client.mailboxCreate(draftPath, { specialUse: "\\Drafts" }).catch(() => undefined);
+      }
+      const raw = [
+        "From: " + session.email,
+        "To: " + (data.to || ""),
+        "Subject: " + (data.subject || "(Sans objet)"),
+        "Date: " + new Date().toUTCString(),
+        "MIME-Version: 1.0",
+        "Content-Type: text/plain; charset=UTF-8",
+        "",
+        data.body + (data.signature ? "\n\n" + data.signature : ""),
+      ].join("\r\n");
+      await client.append(draftPath, Buffer.from(raw, "utf8"), ["\\Draft"]);
+      return { ok: true as const, message: "Brouillon enregistré sur le serveur." };
+    } finally { await client.logout().catch(() => undefined); }
   });
 
 export const mailLogout = createServerFn({ method: "POST" })
