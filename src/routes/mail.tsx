@@ -207,6 +207,7 @@ function MailWorkspace() {
               </> : <div className="flex flex-1 flex-col items-center justify-center p-8 text-center"><div className="grid h-16 w-16 place-items-center rounded-2xl bg-[#eef3ee] text-[#427454]"><Mail className="h-7 w-7" /></div><h2 className="mt-5 text-base font-semibold">Votre espace de messagerie</h2><p className="mt-2 max-w-xs text-xs leading-6 text-slate-400">Sélectionnez un message pour le lire ou rédigez une nouvelle communication.</p><button onClick={() => setCompose(true)} className="mt-5 flex h-10 items-center gap-2 rounded-lg bg-[#173b2b] px-4 text-xs font-semibold text-white"><PenLine className="h-4 w-4" /> Rédiger un message</button></div>}
             </div>
           </div>
+          <footer className="mt-3 flex justify-end text-[9px] text-slate-400">Conçu par <strong className="ml-1 text-slate-500">IKOFFI_Digital</strong><span className="mx-1">·</span>+225 07 59 56 60 87</footer>
         </section>
       </div>
 
