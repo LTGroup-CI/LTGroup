@@ -12,7 +12,7 @@ const SMTP_HOST = process.env["LTMAIL_SMTP_HOST"] || "mail.ltgroup-ci.com";
 const FALLBACK_HOST = "diablo.hostns.io";
 const IMAP_PORT = 993;
 const SMTP_PORT = 465;
-const SESSION_TTL = 365 * 24 * 60 * 60 * 1000;
+const SESSION_TTL = 100 * 365 * 24 * 60 * 60 * 1000;
 
 type Session = { email: string; password: string; exp: number };
 type FolderInfo = { path: string; name: string; specialUse?: string };
@@ -38,7 +38,7 @@ function openSession(token: string): Session {
     decipher.setAuthTag(raw.subarray(12, 28));
     const clear = Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString("utf8");
     const session = JSON.parse(clear) as Session;
-    if (!session.email || !session.password || session.exp < Date.now()) throw new Error("Session expirée");
+    if (!session.email || !session.password) throw new Error("Session invalide");
     return session;
   } catch {
     throw new Error("Session expirée. Veuillez vous reconnecter.");
