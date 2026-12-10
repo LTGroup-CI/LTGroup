@@ -120,7 +120,7 @@ function MailWorkspace() {
             <p className="mt-4 max-w-md text-sm leading-6 text-white/65">Une messagerie professionnelle pensée pour les équipes LT GROUP : claire, confidentielle et accessible sur tous vos appareils.</p>
             <div className="mt-6 flex items-center gap-6 text-[11px] text-white/55"><span className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[#d9bf78]" /> Accès personnel</span><span className="flex items-center gap-2"><Smartphone className="h-4 w-4 text-[#d9bf78]" /> Multi-appareils</span></div>
           </div>
-          <div className="relative z-10 text-[10px] leading-5 tracking-wide text-white/35"><p>© {new Date().getFullYear()} LIGHT TERRA GROUP SARL · Abidjan, Côte d’Ivoire</p><p>Conçu par <strong className="text-white/55">IKOFFI_Digital</strong> · +225 07 59 56 60 87</p></div>
+          <div className="relative z-10 text-[10px] leading-5 tracking-wide text-white/35"><p>© {new Date().getFullYear()} LIGHT TERRA GROUP SARL · Abidjan, Côte d’Ivoire</p><p>Conçu par <a href="https://ikoffi.agricapital.ci" target="_blank" rel="noopener noreferrer" className="font-semibold text-white/55 transition hover:text-white hover:underline">IKOFFI_Digital</a> · <a href="https://wa.me/2250759566087" target="_blank" rel="noopener noreferrer" className="transition hover:underline">+225 07 59 56 60 87</a></p></div>
         </section>
         <section className="flex h-full min-h-0 items-center justify-center overflow-hidden px-4 py-3 sm:px-8">
           <div className="w-full max-w-md">
@@ -137,7 +137,7 @@ function MailWorkspace() {
               <button type="submit" className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#173b2b] text-sm font-semibold text-white shadow-lg shadow-[#173b2b]/15 transition hover:-translate-y-0.5 hover:bg-[#24543b]">Se connecter <ArrowRight className="h-4 w-4" /></button>
             </form>
             <div className="hidden"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#39744e]" /><span>Vos identifiants servent uniquement à l’authentification de votre boîte. Ils ne sont pas conservés dans le navigateur.</span></div>
-            <div className="mt-4 border-t border-slate-200 pt-3 text-center text-[10px] leading-5 text-slate-400"><p>© {new Date().getFullYear()} LIGHT TERRA GROUP SARL · Abidjan, Côte d’Ivoire</p><p>Conçu par <strong className="text-slate-500">IKOFFI_Digital</strong> · +225 07 59 56 60 87</p></div>
+            <div className="mt-4 border-t border-slate-200 pt-3 text-center text-[10px] leading-5 text-slate-400"><p>© {new Date().getFullYear()} LIGHT TERRA GROUP SARL · Abidjan, Côte d’Ivoire</p><p>Conçu par <a href="https://ikoffi.agricapital.ci" target="_blank" rel="noopener noreferrer" className="font-semibold text-slate-500 transition hover:text-slate-800 hover:underline">IKOFFI_Digital</a> · <a href="https://wa.me/2250759566087" target="_blank" rel="noopener noreferrer" className="transition hover:underline">+225 07 59 56 60 87</a></p></div>
           </div>
         </section>
       </div>
@@ -207,7 +207,7 @@ function MailWorkspace() {
               </> : <div className="flex flex-1 flex-col items-center justify-center p-8 text-center"><div className="grid h-16 w-16 place-items-center rounded-2xl bg-[#eef3ee] text-[#427454]"><Mail className="h-7 w-7" /></div><h2 className="mt-5 text-base font-semibold">Votre espace de messagerie</h2><p className="mt-2 max-w-xs text-xs leading-6 text-slate-400">Sélectionnez un message pour le lire ou rédigez une nouvelle communication.</p><button onClick={() => setCompose(true)} className="mt-5 flex h-10 items-center gap-2 rounded-lg bg-[#173b2b] px-4 text-xs font-semibold text-white"><PenLine className="h-4 w-4" /> Rédiger un message</button></div>}
             </div>
           </div>
-          <footer className="mt-3 text-center text-[9px] leading-4 text-slate-400"><p>© {new Date().getFullYear()} LIGHT TERRA GROUP SARL · Abidjan, Côte d’Ivoire</p><p>Conçu par <strong className="text-slate-500">IKOFFI_Digital</strong><span className="mx-1">·</span>+225 07 59 56 60 87</p></footer>
+          <footer className="mt-3 text-center text-[9px] leading-4 text-slate-400"><p>© {new Date().getFullYear()} LIGHT TERRA GROUP SARL · Abidjan, Côte d’Ivoire</p><p>Conçu par <a href="https://ikoffi.agricapital.ci" target="_blank" rel="noopener noreferrer" className="font-semibold text-slate-500 transition hover:text-slate-800 hover:underline">IKOFFI_Digital</a><span className="mx-1">·</span><a href="https://wa.me/2250759566087" target="_blank" rel="noopener noreferrer" className="transition hover:underline">+225 07 59 56 60 87</a></p></footer>
         </section>
       </div>
 
