@@ -76,3 +76,4 @@ Répartition des contenus :
 - Toute modification doit être intégrée directement à `main` après vérification ; ne pas créer de nouvelle branche ni remplacer le contenu de `main` par une copie ancienne.
 - Avant toute synchronisation depuis Lovable, récupérer la dernière version de `main` et préserver les modifications enregistrées qui ne sont pas encore intégrées.
 - Dans les paramètres Git de Lovable, sélectionner `main` comme branche synchronisée. Les anciennes branches `lovable-sync*` et `refonte-immersive-2026` sont en retard sur `main` et ne doivent pas être fusionnées en bloc.
+- `LTMAIL_SESSION_SECRET` doit rester strictement identique entre les déploiements ; sa rotation invalide les sessions LT Mail déjà enregistrées localement. Si cette clé a été changée, chaque utilisateur concerné doit se reconnecter une fois, puis la session persistera.
