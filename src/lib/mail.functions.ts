@@ -433,9 +433,27 @@ export const agendaList = createServerFn({ method: "POST" })
 export const agendaCreate = createServerFn({ method: "POST" })
   .validator((data: unknown) => agendaItemSchema.parse(data))
   .handler(async ({ data }) => {
+    const session = openSession(data.token);
     const db = getAgendaClient(data.token);
     const { token: _token, ...item } = data;
-    const { data: created, error } = await db.from("team_agenda_items").insert(item).select("*").single();
+    let meetingCode: string | null = null;
+    let meetingUrl = item.meeting_url || null;
+    if (item.item_type === "meeting" && !meetingUrl) {
+      meetingCode = "LTG-" + crypto.randomUUID().replaceAll("-", "").slice(0, 16).toUpperCase();
+      meetingUrl = "https://ltgroup-ci.com/reunion?room=" + meetingCode;
+      const { error: roomError } = await db.from("meeting_rooms").insert({
+        room_code: meetingCode,
+        title: item.title,
+        description: item.description || null,
+        created_by_email: session.email,
+        starts_at: item.starts_at,
+        ends_at: item.ends_at || null,
+        meeting_url: meetingUrl,
+        status: "scheduled",
+      });
+      if (roomError) throw new Error("Impossible de préparer la salle de visioconférence.");
+    }
+    const { data: created, error } = await db.from("team_agenda_items").insert({ ...item, meeting_url: meetingUrl }).select("*").single();
     if (error || !created) throw new Error("Impossible d'enregistrer cet élément dans l'agenda.");
     return created;
   });
