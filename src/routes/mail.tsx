@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { mailLogin, mailList, mailSend, mailSetFlags, mailMove } from "@/lib/mail.functions";
 import {
   Archive, ArrowLeft, ArrowRight, AtSign, Check, ChevronDown, ChevronLeft, ChevronRight,
   CircleHelp, Forward, Inbox, LogOut, Mail, MailPlus, Menu, MoreHorizontal, Paperclip, PenLine,
@@ -17,7 +19,7 @@ export const Route = createFileRoute("/mail")({
 });
 
 type MailFolder = "Boîte de réception" | "Messages envoyés" | "Brouillons" | "Favoris" | "Archives" | "Corbeille";
-type MailItem = { id: number; from: string; email: string; subject: string; preview: string; date: string; unread?: boolean; starred?: boolean; folder: MailFolder; initials: string; color: string };
+type MailItem = { id: number; from: string; email: string; subject: string; preview: string; text: string; date: string; unread?: boolean; starred?: boolean; folder: MailFolder; initials: string; color: string; attachments: { filename: string; contentType: string; size: number; content: string }[] };
 
 const initialMessages: MailItem[] = [];
 
@@ -36,7 +38,16 @@ function MailWorkspace() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [folder, setFolder] = useState<MailFolder>("Boîte de réception");
-  const [messages, setMessages] = useState(initialMessages);
+  const [messages, setMessages] = useState<MailItem[]>(initialMessages);
+  const [sessionToken, setSessionToken] = useState("");
+  const [mailLoading, setMailLoading] = useState(false);
+  const [attachments, setAttachments] = useState<File[]>([]);
+  const loginMail = useServerFn(mailLogin);
+  const listMail = useServerFn(mailList);
+  const sendMail = useServerFn(mailSend);
+  const setMailFlags = useServerFn(mailSetFlags);
+  const moveMail = useServerFn(mailMove);
+  const previousUids = useRef<number[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   const [query, setQuery] = useState("");
   const [compose, setCompose] = useState(false);
@@ -123,15 +134,50 @@ function MailWorkspace() {
     else { setDesktopNotifications(false); pushNotification("Autorisation refusée. Modifiez-la dans les réglages du navigateur."); }
   };
 
-  const openWorkspace = (address?: string) => {
-    if (address) {
-      setEmail(address);
-      setProfile((p) => ({ ...p, email: address }));
-    }
-    setPassword("");
-    setScreen("workspace");
-    setNotice("");
+  const openWorkspace = async () => {
+    setMailLoading(true);
+    try {
+      const result = await loginMail({ data: { email, password } });
+      setSessionToken(result.token);
+      setEmail(result.email);
+      setProfile((p) => ({ ...p, email: result.email }));
+      setPassword("");
+      setScreen("workspace");
+      pushNotification("Connexion à votre boîte professionnelle réussie.");
+    } catch (error) {
+      pushNotification(error instanceof Error ? error.message : "Connexion impossible. Vérifiez vos identifiants.");
+    } finally { setMailLoading(false); }
   };
+
+  useEffect(() => {
+    if (screen !== "workspace" || !sessionToken) return;
+    let active = true;
+    const sync = async (notify = false) => {
+      try {
+        const requestedFolder = folder === "Favoris" ? "Boîte de réception" : folder;
+        const result = await listMail({ data: { token: sessionToken, folder: requestedFolder } });
+        if (!active) return;
+        const next = result.messages.map((m) => ({
+          ...m,
+          date: new Date(m.date).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }),
+          initials: (m.from || "?").split(/\s+/).slice(0, 2).map((v) => v[0] || "").join("").toUpperCase(),
+          color: "bg-[#e8efe9] text-[#315b40]",
+        })) as MailItem[];
+        const old = previousUids.current;
+        if (notify && old.length) {
+          const fresh = next.filter((m) => !old.includes(m.id));
+          if (fresh.length) pushNotification(fresh.length === 1 ? "Nouveau message reçu." : `${fresh.length} nouveaux messages reçus.`);
+        }
+        previousUids.current = next.map((m) => m.id);
+        setMessages(next);
+      } catch (error) {
+        if (active && !notify) pushNotification(error instanceof Error ? error.message : "Synchronisation impossible.");
+      }
+    };
+    void sync(false);
+    const timer = window.setInterval(() => { void sync(true); }, 45_000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [screen, sessionToken, folder]);
 
   const updateProfile = (key: keyof typeof profile, value: string) => setProfile((p) => ({ ...p, [key]: value }));
   const generateSignature = () => {
@@ -142,15 +188,48 @@ function MailWorkspace() {
   };
   const saveSignature = () => {
     setSignatureSaved(true);
-    setNotice("");
+    try { localStorage.setItem(`ltmail-signature:${email}`, signatureText); } catch {}
+    pushNotification("Signature enregistrée sur cet appareil.");
   };
-  const toggleStar = (id: number) => setMessages((list) => list.map((m) => m.id === id ? { ...m, starred: !m.starred } : m));
-  const markRead = (id: number) => setMessages((list) => list.map((m) => m.id === id ? { ...m, unread: false } : m));
-  const moveTo = (id: number, destination: MailFolder) => {
-    setMessages((list) => list.map((m) => m.id === id ? { ...m, folder: destination } : m));
-    setSelected(null);
-    pushNotification(destination === "Archives" ? "Message archivé." : "Message déplacé dans la corbeille.");
+  useEffect(() => { try { setSignatureText(localStorage.getItem(`ltmail-signature:${email}`) || ""); } catch {} }, [email]);
+  const toggleStar = async (id: number) => {
+    const item = messages.find((m) => m.id === id); if (!item) return;
+    try {
+      await setMailFlags({ data: { token: sessionToken, folder: item.folder, uid: id, action: item.starred ? "unstar" : "star" } });
+      setMessages((list) => list.map((m) => m.id === id ? { ...m, starred: !m.starred } : m));
+    } catch (error) { pushNotification(error instanceof Error ? error.message : "Action impossible."); }
   };
+  const markRead = async (id: number) => {
+    const item = messages.find((m) => m.id === id); if (!item || !item.unread) return;
+    try {
+      await setMailFlags({ data: { token: sessionToken, folder: item.folder, uid: id, action: "read" } });
+      setMessages((list) => list.map((m) => m.id === id ? { ...m, unread: false } : m));
+    } catch (error) { pushNotification(error instanceof Error ? error.message : "Impossible de marquer le message comme lu."); }
+  };
+  const moveTo = async (id: number, destination: MailFolder) => {
+    const item = messages.find((m) => m.id === id); if (!item) return;
+    try {
+      await moveMail({ data: { token: sessionToken, folder: item.folder, uid: id, destination } });
+      setMessages((list) => list.filter((m) => m.id !== id)); setSelected(null);
+      pushNotification(destination === "Archives" ? "Message archivé." : "Message déplacé dans la corbeille.");
+    } catch (error) { pushNotification(error instanceof Error ? error.message : "Déplacement impossible."); }
+  };
+  const submitMessage = async () => {
+    if (!composeTo.trim()) { pushNotification("Indiquez au moins un destinataire."); return; }
+    setMailLoading(true);
+    try {
+      const files = await Promise.all(attachments.map(async (file) => {
+        const buffer = new Uint8Array(await file.arrayBuffer()); let binary = "";
+        for (let i = 0; i < buffer.length; i += 0x8000) binary += String.fromCharCode(...buffer.subarray(i, i + 0x8000));
+        return { filename: file.name, contentType: file.type || "application/octet-stream", content: btoa(binary) };
+      }));
+      const result = await sendMail({ data: { token: sessionToken, to: composeTo, subject: composeSubject, body: composeBody, signature: signatureText, attachments: files } });
+      pushNotification(result.message); setCompose(false); setComposeTo(""); setComposeSubject(""); setComposeBody(""); setAttachments([]);
+      setFolder("Messages envoyés");
+    } catch (error) { pushNotification(error instanceof Error ? error.message : "L’envoi du message a échoué."); }
+    finally { setMailLoading(false); }
+  };
+
   const startReply = (forward = false) => {
     if (!activeMail) return;
     setComposeTo(forward ? "" : activeMail.email);
@@ -187,10 +266,10 @@ function MailWorkspace() {
               <h2 className="text-2xl font-semibold tracking-tight">Bon retour parmi nous.</h2>
               <p className="mt-1 text-xs leading-5 text-slate-500">Connectez-vous avec votre adresse professionnelle LT GROUP.</p>
             </div>
-            <form onSubmit={(e) => { e.preventDefault(); openWorkspace(email); }} className="space-y-3">
+            <form onSubmit={(e) => { e.preventDefault(); void openWorkspace(); }} className="space-y-3">
               <label className="block"><span className="mb-1.5 block text-xs font-semibold text-slate-700">Adresse e-mail</span><span className="relative block"><AtSign className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="prenom.nom@ltgroup-ci.com" className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm outline-none transition focus:border-[#427b58] focus:ring-4 focus:ring-[#427b58]/10" /></span></label>
               <label className="block"><span className="mb-1.5 block text-xs font-semibold text-slate-700">Mot de passe</span><span className="relative block"><input type={showPassword ? "text" : "password"} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Votre mot de passe" className="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 pr-12 text-sm outline-none transition focus:border-[#427b58] focus:ring-4 focus:ring-[#427b58]/10" /><button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100" aria-label="Afficher ou masquer le mot de passe">{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></span></label>
-              <button type="submit" className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#173b2b] text-sm font-semibold text-white shadow-lg shadow-[#173b2b]/15 transition hover:-translate-y-0.5 hover:bg-[#24543b]">Se connecter <ArrowRight className="h-4 w-4" /></button>
+              <button type="submit" disabled={mailLoading} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#173b2b] text-sm font-semibold text-white shadow-lg shadow-[#173b2b]/15 transition hover:-translate-y-0.5 hover:bg-[#24543b] disabled:opacity-60">{mailLoading ? "Vérification de la boîte…" : "Se connecter"} <ArrowRight className="h-4 w-4" /></button>
             </form>
             <div className="hidden"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#39744e]" /><span>Vos identifiants servent uniquement à l’authentification de votre boîte. Ils ne sont pas conservés dans le navigateur.</span></div>
             <div className="mt-4 border-t border-slate-200 pt-3 text-center text-[10px] leading-5 text-slate-400"><p>© {new Date().getFullYear()} LIGHT TERRA GROUP SARL · Abidjan, Côte d’Ivoire</p><p>Conçu par <a href="https://ikoffi.agricapital.ci" target="_blank" rel="noopener noreferrer" className="font-semibold text-slate-500 transition hover:text-slate-800 hover:underline">IKOFFI_Digital</a> · <a href="https://wa.me/2250759566087" target="_blank" rel="noopener noreferrer" className="transition hover:underline">+225 07 59 56 60 87</a></p></div>
@@ -213,7 +292,7 @@ function MailWorkspace() {
           <button onClick={() => setNotificationSettingsOpen(true)} className="flex items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:bg-slate-50" title="Réglages des notifications"><Bell className="h-4 w-4" /><span className="hidden lg:inline">Notifications</span></button>
           <button onClick={() => setSignatureOpen(true)} className="hidden items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 md:flex"><Signature className="h-4 w-4" /> Ma signature</button>
           <button onClick={() => setShowProfile(!showProfile)} className="flex items-center gap-2 rounded-full p-1 hover:bg-slate-100"><span className="grid h-8 w-8 place-items-center overflow-hidden rounded-full bg-[#dce9df] text-[11px] font-bold text-[#24543b]">{profile.photo ? <img src={profile.photo} className="h-full w-full object-cover" /> : (profile.firstName[0] || email[0] || "L").toUpperCase()}</span><ChevronDown className="hidden h-3.5 w-3.5 text-slate-400 sm:block" /></button>
-          {showProfile && <div className="absolute right-4 top-14 z-40 w-64 rounded-xl border border-slate-200 bg-white p-3 shadow-xl"><p className="text-xs font-semibold">{[profile.firstName, profile.lastName].filter(Boolean).join(" ") || "Votre espace LT GROUP"}</p><p className="mt-1 truncate text-[11px] text-slate-500">{email || "Adresse non renseignée"}</p><button onClick={() => { setShowProfile(false); setSignatureOpen(true); }} className="mt-3 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs hover:bg-slate-50"><UserRound className="h-4 w-4" /> Signature</button><button onClick={() => { setScreen("login"); setShowProfile(false); setEmail(""); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs text-rose-600 hover:bg-rose-50"><LogOut className="h-4 w-4" /> Déconnexion</button></div>}
+          {showProfile && <div className="absolute right-4 top-14 z-40 w-64 rounded-xl border border-slate-200 bg-white p-3 shadow-xl"><p className="text-xs font-semibold">{[profile.firstName, profile.lastName].filter(Boolean).join(" ") || "Votre espace LT GROUP"}</p><p className="mt-1 truncate text-[11px] text-slate-500">{email || "Adresse non renseignée"}</p><button onClick={() => { setShowProfile(false); setSignatureOpen(true); }} className="mt-3 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs hover:bg-slate-50"><UserRound className="h-4 w-4" /> Signature</button><button onClick={() => { setScreen("login"); setSessionToken(""); setMessages([]); previousUids.current = []; setShowProfile(false); setEmail(""); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs text-rose-600 hover:bg-rose-50"><LogOut className="h-4 w-4" /> Déconnexion</button></div>}
         </div>
       </header>
 
@@ -257,7 +336,7 @@ function MailWorkspace() {
                   <div className="mx-auto max-w-3xl">
                     <div className="mb-7"><span className="mb-3 inline-flex rounded-full bg-[#edf4ee] px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wide text-[#386849]">Message professionnel</span><h2 className="text-xl font-semibold leading-snug tracking-tight text-slate-900 sm:text-2xl">{activeMail.subject}</h2></div>
                     <div className="flex items-start gap-3 border-y border-[#edf0ed] py-5"><span className={"grid h-10 w-10 shrink-0 place-items-center rounded-full text-xs font-bold " + activeMail.color}>{activeMail.initials}</span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold text-slate-800">{activeMail.from}</p><span className="text-[10px] text-slate-400">{activeMail.date}</span></div><p className="mt-1 truncate text-[10px] text-slate-400">{activeMail.email}</p><p className="mt-1 text-[10px] text-slate-400">À : {email || "contact@ltgroup-ci.com"}</p></div></div>
-                    <div className="min-h-[230px] py-7 text-sm leading-8 text-slate-600"><p>Bonjour,</p><p className="mt-4">{activeMail.preview}</p><p className="mt-4">Nous vous remercions pour votre collaboration. Nous restons disponibles pour toute précision complémentaire.</p><p className="mt-5">Bien cordialement,</p><div className="mt-6 inline-flex items-center gap-3 rounded-xl border border-[#e6ebe6] bg-[#fafcfa] p-3"><img src="/favicon.png" alt="LT GROUP" className="h-10 w-10 rounded-lg bg-white object-contain p-1" /><span><strong className="block text-[11px] tracking-wide text-[#214632]">LIGHT TERRA GROUP SARL</strong><small className="text-[10px] text-slate-400">Bâtir la terre, éclairer l’avenir</small></span></div></div>
+                    <div className="min-h-[230px] whitespace-pre-wrap py-7 text-sm leading-7 text-slate-600">{activeMail.text || activeMail.preview || "Ce message ne contient pas de texte lisible."}{activeMail.attachments?.length > 0 && <div className="mt-6 border-t border-slate-100 pt-4"><p className="mb-2 text-[10px] font-semibold text-slate-600">Pièces jointes</p><div className="flex flex-wrap gap-2">{activeMail.attachments.map((file, index) => file.content ? <a key={index} download={file.filename} href={`data:${file.contentType};base64,${file.content}`} className="rounded-lg border border-slate-200 px-3 py-2 text-[10px] text-[#315b40] hover:bg-slate-50">{file.filename} · {Math.ceil(file.size / 1024)} Ko</a> : <span key={index} className="text-[10px] text-slate-400">{file.filename} (trop volumineux pour aperçu)</span>)}</div></div>}</div>
                     <div className="flex flex-wrap gap-2 border-t border-[#edf0ed] pt-5"><button onClick={() => startReply(false)} className="flex h-10 items-center gap-2 rounded-lg bg-[#173b2b] px-4 text-[11px] font-semibold text-white hover:bg-[#24543b]"><Reply className="h-3.5 w-3.5" /> Répondre</button><button onClick={() => startReply(true)} className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 px-4 text-[11px] font-semibold text-slate-600 hover:bg-slate-50"><Forward className="h-3.5 w-3.5" /> Transférer</button></div>
                   </div>
                 </article>
@@ -268,7 +347,7 @@ function MailWorkspace() {
         </section>
       </div>
 
-      {compose && <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#0b1c13]/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-5"><section className="flex max-h-[94dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-2xl sm:rounded-2xl"><header className="flex items-center justify-between bg-[#173b2b] px-5 py-3 text-white"><div className="flex items-center gap-2"><PenLine className="h-4 w-4" /><strong className="text-xs">Nouveau message</strong></div><button onClick={() => setCompose(false)} className="rounded-lg p-1.5 text-white/70 hover:bg-white/10"><X className="h-4 w-4" /></button></header><div className="space-y-3 p-4 sm:p-5"><label className="flex items-center gap-3 border-b border-slate-100 pb-3"><span className="w-14 text-[11px] text-slate-400">À</span><input value={composeTo} onChange={(e) => setComposeTo(e.target.value)} placeholder="destinataire@exemple.com" className="min-w-0 flex-1 text-xs outline-none" /></label><label className="flex items-center gap-3 border-b border-slate-100 pb-3"><span className="w-14 text-[11px] text-slate-400">Objet</span><input value={composeSubject} onChange={(e) => setComposeSubject(e.target.value)} placeholder="Objet du message" className="min-w-0 flex-1 text-xs outline-none" /></label><textarea value={composeBody} onChange={(e) => setComposeBody(e.target.value)} placeholder="Écrivez votre message ici…" className="min-h-[220px] w-full resize-y rounded-lg bg-[#fafbfa] p-3 text-xs leading-6 outline-none focus:ring-1 focus:ring-[#9eb8a4]" /><div className="rounded-xl border border-dashed border-[#d9e3da] bg-[#f7faf7] p-3"><div className="flex items-center justify-between gap-2"><span className="flex items-center gap-2 text-[10px] font-semibold text-[#315b40]"><Signature className="h-4 w-4" /> Signature professionnelle</span><button onClick={() => { setCompose(false); setSignatureOpen(true); }} className="text-[10px] font-semibold text-[#39744e] underline">Modifier</button></div><p className="mt-2 whitespace-pre-line text-[10px] leading-5 text-slate-500">{signatureText || ""}</p></div></div><footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 sm:px-5"><div className="flex items-center gap-1"><button onClick={() => setNotice("")} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100" title="Joindre un fichier"><Paperclip className="h-4 w-4" /></button><button onClick={() => setNotice("")} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100" title="Enregistrer le brouillon"><Archive className="h-4 w-4" /></button></div><div className="flex items-center gap-2"><button onClick={() => setCompose(false)} className="rounded-lg px-3 py-2 text-[11px] font-semibold text-slate-500 hover:bg-slate-100">Fermer</button><button onClick={() => setNotice("")} className="flex h-9 items-center gap-2 rounded-lg bg-[#173b2b] px-4 text-[11px] font-semibold text-white hover:bg-[#24543b]"><Send className="h-3.5 w-3.5" /> Envoyer</button></div></footer></section></div>}
+      {compose && <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#0b1c13]/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-5"><section className="flex max-h-[94dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-2xl sm:rounded-2xl"><header className="flex items-center justify-between bg-[#173b2b] px-5 py-3 text-white"><div className="flex items-center gap-2"><PenLine className="h-4 w-4" /><strong className="text-xs">Nouveau message</strong></div><button onClick={() => setCompose(false)} className="rounded-lg p-1.5 text-white/70 hover:bg-white/10"><X className="h-4 w-4" /></button></header><div className="space-y-3 p-4 sm:p-5"><label className="flex items-center gap-3 border-b border-slate-100 pb-3"><span className="w-14 text-[11px] text-slate-400">À</span><input value={composeTo} onChange={(e) => setComposeTo(e.target.value)} placeholder="destinataire@exemple.com" className="min-w-0 flex-1 text-xs outline-none" /></label><label className="flex items-center gap-3 border-b border-slate-100 pb-3"><span className="w-14 text-[11px] text-slate-400">Objet</span><input value={composeSubject} onChange={(e) => setComposeSubject(e.target.value)} placeholder="Objet du message" className="min-w-0 flex-1 text-xs outline-none" /></label><textarea value={composeBody} onChange={(e) => setComposeBody(e.target.value)} placeholder="Écrivez votre message ici…" className="min-h-[220px] w-full resize-y rounded-lg bg-[#fafbfa] p-3 text-xs leading-6 outline-none focus:ring-1 focus:ring-[#9eb8a4]" /><div className="flex items-center gap-2 text-[10px] text-slate-500"><Paperclip className="h-3.5 w-3.5" /><label className="cursor-pointer font-semibold text-[#39744e]">Joindre des fichiers<input type="file" multiple className="hidden" onChange={(e) => setAttachments((old) => [...old, ...Array.from(e.target.files || [])].slice(0, 10))} /></label><span>{attachments.map((f) => f.name).join(" · ")}</span>{attachments.length > 0 && <button onClick={() => setAttachments([])} className="ml-auto text-rose-500">Retirer</button>}</div><div className="rounded-xl border border-dashed border-[#d9e3da] bg-[#f7faf7] p-3"><div className="flex items-center justify-between gap-2"><span className="flex items-center gap-2 text-[10px] font-semibold text-[#315b40]"><Signature className="h-4 w-4" /> Signature professionnelle</span><button onClick={() => { setCompose(false); setSignatureOpen(true); }} className="text-[10px] font-semibold text-[#39744e] underline">Modifier</button></div><p className="mt-2 whitespace-pre-line text-[10px] leading-5 text-slate-500">{signatureText || ""}</p></div></div><footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 sm:px-5"><div className="flex items-center gap-1"><span className="text-[10px] text-slate-400">{attachments.length} pièce(s) jointe(s)</span></div><div className="flex items-center gap-2"><button onClick={() => setCompose(false)} className="rounded-lg px-3 py-2 text-[11px] font-semibold text-slate-500 hover:bg-slate-100">Fermer</button><button disabled={mailLoading} onClick={() => void submitMessage()} className="flex h-9 items-center gap-2 rounded-lg bg-[#173b2b] px-4 text-[11px] font-semibold text-white hover:bg-[#24543b] disabled:opacity-60"><Send className="h-3.5 w-3.5" /> {mailLoading ? "Envoi…" : "Envoyer"}</button></div></footer></section></div>}
 
       {notificationSettingsOpen && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#0b1c13]/40 p-3 backdrop-blur-[2px]"><section className="w-full max-w-sm overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"><header className="flex items-center justify-between bg-[#173b2b] px-4 py-3 text-white"><div className="flex items-center gap-2"><Bell className="h-4 w-4" /><h2 className="text-xs font-semibold">Notifications LT Mail</h2></div><button onClick={() => setNotificationSettingsOpen(false)} className="rounded-lg p-1.5 text-white/70 hover:bg-white/10"><X className="h-4 w-4" /></button></header><div className="space-y-3 p-4"><div className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 p-3"><div className="flex items-center gap-3"><div className="grid h-9 w-9 place-items-center rounded-lg bg-[#edf4ee] text-[#39744e]">{soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}</div><div><p className="text-xs font-semibold text-slate-800">Signal sonore</p><p className="mt-0.5 text-[10px] text-slate-400">Son discret lors des alertes</p></div></div><button role="switch" aria-checked={soundEnabled} onClick={() => setSoundEnabled(!soundEnabled)} className={"h-6 w-11 rounded-full p-0.5 transition " + (soundEnabled ? "bg-[#39744e]" : "bg-slate-300")}><span className={"block h-5 w-5 rounded-full bg-white shadow transition " + (soundEnabled ? "translate-x-5" : "translate-x-0")} /></button></div><div className="rounded-xl border border-slate-100 p-3"><div className="flex items-center gap-3"><div className="grid h-9 w-9 place-items-center rounded-lg bg-[#edf4ee] text-[#39744e]"><Monitor className="h-4 w-4" /></div><div className="min-w-0 flex-1"><p className="text-xs font-semibold text-slate-800">Notifications du navigateur</p><p className="mt-0.5 text-[10px] text-slate-400">Alertes même lorsque l’onglet est en arrière-plan</p></div></div><div className="mt-3 flex items-center justify-between gap-2"><span className="text-[10px] text-slate-500">Autorisation : {notificationPermission === "granted" ? "accordée" : notificationPermission === "denied" ? "refusée" : notificationPermission === "unsupported" ? "non prise en charge" : "à demander"}</span><button onClick={enableDesktopNotifications} className="rounded-lg bg-[#173b2b] px-3 py-2 text-[10px] font-semibold text-white hover:bg-[#24543b]">{notificationPermission === "granted" ? (desktopNotifications ? "Activées" : "Activer") : "Autoriser"}</button></div></div><p className="text-[10px] leading-5 text-slate-400">Les préférences sont enregistrées sur cet appareil. Les alertes de nouveaux e-mails seront actives dès que la synchronisation de la boîte sera connectée.</p><div className="flex justify-end gap-2"><button onClick={() => { pushNotification("Voici un aperçu de votre notification sonore."); }} className="rounded-lg border border-slate-200 px-3 py-2 text-[10px] font-semibold text-slate-600 hover:bg-slate-50">Tester le son</button><button onClick={() => setNotificationSettingsOpen(false)} className="rounded-lg bg-[#173b2b] px-3 py-2 text-[10px] font-semibold text-white">Terminer</button></div></div></section></div>}
       {signatureOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b1c13]/45 p-2 backdrop-blur-[2px] sm:p-3"><section className="flex max-h-[calc(100dvh-1rem)] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl"><header className="flex shrink-0 items-center justify-between bg-[#173b2b] px-3 py-2 text-white"><h2 className="text-xs font-semibold">Signature professionnelle</h2><button onClick={() => setSignatureOpen(false)} className="rounded-lg p-1.5 text-white/70 hover:bg-white/10"><X className="h-4 w-4" /></button></header><div className="min-h-0 space-y-2 p-3"><div className="flex items-center gap-2"><div className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-[#f4f7f4]">{profile.photo ? <img src={profile.photo} alt="Portrait" className="h-full w-full object-cover" /> : <UserRound className="h-4 w-4 text-slate-300" />}</div><button onClick={() => photoInput.current?.click()} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-50"><ImagePlus className="mr-1 inline h-3 w-3" /> Ajouter une photo</button><input ref={photoInput} type="file" accept="image/*" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) updateProfile("photo", URL.createObjectURL(file)); }} /></div><div className="grid grid-cols-2 gap-x-2 gap-y-1.5"><label><span className="mb-0.5 block text-[9px] font-semibold text-slate-600">Prénom</span><input value={profile.firstName} onChange={(e) => updateProfile("firstName", e.target.value)} className="h-8 w-full rounded-md border border-slate-200 px-2.5 text-[11px] outline-none focus:border-[#6f9a79]" /></label><label><span className="mb-0.5 block text-[9px] font-semibold text-slate-600">Nom</span><input value={profile.lastName} onChange={(e) => updateProfile("lastName", e.target.value)} className="h-8 w-full rounded-md border border-slate-200 px-2.5 text-[11px] outline-none focus:border-[#6f9a79]" /></label><label className="col-span-2"><span className="mb-0.5 block text-[9px] font-semibold text-slate-600">Fonction</span><input value={profile.role} onChange={(e) => updateProfile("role", e.target.value)} className="h-8 w-full rounded-md border border-slate-200 px-2.5 text-[11px] outline-none focus:border-[#6f9a79]" /></label><label><span className="mb-0.5 block text-[9px] font-semibold text-slate-600">Téléphone</span><input value={profile.phone} onChange={(e) => updateProfile("phone", e.target.value)} className="h-8 w-full rounded-md border border-slate-200 px-2.5 text-[11px] outline-none focus:border-[#6f9a79]" /></label><label><span className="mb-0.5 block text-[9px] font-semibold text-slate-600">E-mail</span><input type="email" value={profile.email || email} onChange={(e) => updateProfile("email", e.target.value)} className="h-8 w-full rounded-md border border-slate-200 px-2.5 text-[11px] outline-none focus:border-[#6f9a79]" /></label></div><div className="flex gap-2"><button onClick={generateSignature} className="flex-1 rounded-md bg-[#eaf1eb] px-2 py-2 text-[10px] font-semibold text-[#285b3d]">Générer</button><button onClick={saveSignature} className="flex-1 rounded-md bg-[#173b2b] px-2 py-2 text-[10px] font-semibold text-white">Enregistrer</button></div><textarea value={signatureText} onChange={(e) => { setSignatureText(e.target.value); setSignatureSaved(false); }} placeholder="Signature…" className="h-14 w-full resize-none rounded-lg border border-slate-200 p-2 text-[10px] leading-4 outline-none focus:border-[#6f9a79]" />{signatureSaved && <p className="text-[9px] text-[#39744e]">Signature enregistrée.</p>}</div><footer className="flex shrink-0 items-center justify-between border-t border-slate-100 bg-slate-50 px-3 py-1.5"><button onClick={() => { navigator.clipboard?.writeText(signatureText); }} className="rounded-lg px-2 py-1.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-200"><Copy className="mr-1 inline h-3 w-3" /> Copier</button><button onClick={() => setSignatureOpen(false)} className="rounded-lg px-2 py-1.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-200">Fermer</button></footer></section></div>}
