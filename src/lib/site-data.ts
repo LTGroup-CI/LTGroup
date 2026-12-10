@@ -32,10 +32,6 @@ async function withFallback<T>(run: () => Promise<T>, fallback: () => T): Promis
       run(),
       new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 6000)),
     ]);
-    if (Array.isArray(result) && result.length === 0) {
-      const fb = fallback();
-      if (Array.isArray(fb) && fb.length > 0) return fb;
-    }
     if (result === null || result === undefined) return fallback();
     return localize(result);
   } catch {

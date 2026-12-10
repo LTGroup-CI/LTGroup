@@ -164,7 +164,7 @@ export default {
         const message = String(body.message || "").trim();
         const requestType = body.request_type === "devis" ? "devis" : "contact";
 
-        if (fullName.length < 2 || !email.includes("@") || message.length < 5) {
+        if (fullName.length < 2 || fullName.length > 150 || email.length > 255 || phone.length > 40 || company.length > 150 || subject.length > 200 || projectType.length > 120 || budgetRange.length > 120 || desiredDate.length > 60 || message.length < 5 || message.length > 5000) {
           return Response.json({ ok: false, message: "Données de demande invalides." }, { status: 400 });
         }
 
@@ -245,17 +245,21 @@ export default {
         const db = ctx.supabaseAdmin;
         const { data: existing } = await db.from("newsletter_subscribers").select("*").eq("email", email).maybeSingle();
 
-        if (existing?.welcome_sent_at && existing.status === "active") {
-          return Response.json({ ok: true, alreadySubscribed: true, welcomeSent: false, message: "Cette adresse est déjà abonnée à la newsletter." });
+        // Une adresse déjà connue n'est jamais modifiée ni réactivée par un formulaire public.
+        if (existing) {
+          return Response.json({ ok: true, alreadySubscribed: true, welcomeSent: false, message: "Cette adresse est déjà enregistrée pour la newsletter." });
+        }
+        if (fullName.length > 150 || phone.length > 40) {
+          return Response.json({ ok: false, message: "Informations d'inscription invalides." }, { status: 400 });
         }
 
-        const { data: subscriber, error } = await db.from("newsletter_subscribers").upsert({
+        const { data: subscriber, error } = await db.from("newsletter_subscribers").insert({
           full_name: fullName,
           email,
           phone,
           status: "active",
           source: "website",
-        }, { onConflict: "email" }).select("*").single();
+        }).select("*").single();
 
         if (error || !subscriber) throw new Error(error?.message || "Inscription impossible.");
 
@@ -561,7 +565,7 @@ export default {
       console.error("ltgroup-mail error", error);
       return Response.json({
         ok: false,
-        message: error instanceof Error ? error.message : "Service d'e-mail momentanément indisponible.",
+        message: "Service momentanément indisponible. Merci de réessayer plus tard.",
       }, { status: 500 });
     }
   }),
