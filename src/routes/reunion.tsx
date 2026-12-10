@@ -20,7 +20,8 @@ function MeetingPage() {
   const fetchMeetingRooms = useServerFn(meetingRoomList);
   const saveParticipant = useServerFn(meetingParticipantAdd);
   const updateParticipantStatus = useServerFn(meetingParticipantStatus);
-  const iceServersRef = useRef<RTCIceServer[]>([{ urls: "stun:stun.l.google.com:19302" }]);
+  // Aucune dépendance externe : pas de STUN/TURN tiers, connexion WebRTC directe.
+  const iceServersRef = useRef<RTCIceServer[]>([]);
   const [room, setRoom] = useState(() => new URLSearchParams(typeof window === "undefined" ? "" : location.search).get("room") || "");
   const [name, setName] = useState("");
   const [meetingTitle, setMeetingTitle] = useState("Réunion LT GROUP");
@@ -87,6 +88,7 @@ function MeetingPage() {
     pc.onconnectionstatechange = () => {
       if (["failed", "closed", "disconnected"].includes(pc!.connectionState)) {
         setParticipants(list => list.filter(p => p.id !== peerId));
+        if (pc!.connectionState === "failed") setNotice("Connexion directe impossible avec " + peerName + " : son réseau bloque les appels directs. Essayez le même réseau Wi-Fi ou une autre connexion.");
       }
     };
     setParticipants(list => [...list.filter(p => p.id !== peerId), { id: peerId, name: peerName }]);
