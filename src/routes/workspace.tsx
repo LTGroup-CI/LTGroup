@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { workspaceCreate, workspaceDelete, workspaceGet, workspaceList, workspaceSave } from "@/lib/workspace.functions";
+import { workspaceCreate, workspaceDelete, workspaceGet, workspaceList, workspaceSave, driveDownload } from "@/lib/workspace.functions";
+import { evaluateFormula } from "@/lib/spreadsheet";
+import mammoth from "mammoth/mammoth.browser";
+import ExcelJS from "exceljs";
 import { ArrowLeft, Bold, FilePlus2, FileSpreadsheet, FileText, Folder, FolderPlus, HardDrive, Italic, List, LoaderCircle, Plus, Presentation, Save, Strikethrough, Underline, X } from "lucide-react";
 
 export const Route = createFileRoute("/workspace")({ validateSearch: (search: Record<string, unknown>) => ({ item: typeof search["item"] === "string" ? search["item"] : undefined }), component: WorkspacePage });
@@ -35,27 +38,7 @@ function columnName(index: number) {
 }
 
 function cellValue(raw: string, grid: CellGrid): string {
-  if (!raw.startsWith("=")) return raw;
-  const range = raw.match(/^=(SUM|AVERAGE|MIN|MAX|COUNT)\(([A-Z]+\d+):([A-Z]+\d+)\)$/i);
-  const get = (ref: string) => {
-    const m = ref.match(/^([A-Z]+)(\d+)$/i); if (!m) return 0;
-    let col = 0; for (const ch of m[1]!.toUpperCase()) col = col * 26 + ch.charCodeAt(0) - 64;
-    return Number(grid[Number(m[2]!) - 1]?.[col - 1] || 0) || 0;
-  };
-  if (range) {
-    const parse = (ref: string) => { const m = ref.match(/^([A-Z]+)(\d+)$/i)!; let col = 0; for (const ch of m[1]!.toUpperCase()) col = col * 26 + ch.charCodeAt(0) - 64; return { row: Number(m[2]!) - 1, col: col - 1 }; };
-    const a = parse(range[2]!), b = parse(range[3]!), values: number[] = [];
-    for (let row = Math.min(a.row,b.row); row <= Math.max(a.row,b.row); row++) for (let col = Math.min(a.col,b.col); col <= Math.max(a.col,b.col); col++) values.push(Number(grid[row]?.[col] || 0) || 0);
-    const nums = values.filter((v) => Number.isFinite(v));
-    if (range[1]!.toUpperCase() === "SUM") return String(nums.reduce((s,v)=>s+v,0));
-    if (range[1]!.toUpperCase() === "AVERAGE") return String(nums.length ? nums.reduce((s,v)=>s+v,0)/nums.length : 0);
-    if (range[1]!.toUpperCase() === "MIN") return String(Math.min(...nums));
-    if (range[1]!.toUpperCase() === "MAX") return String(Math.max(...nums));
-    return String(nums.filter((v)=>v!==0).length);
-  }
-  const arithmetic = raw.match(/^=([A-Z]+\d+)([+\-*/])([A-Z]+\d+)$/i);
-  if (arithmetic) { const a=get(arithmetic[1]!), b=get(arithmetic[3]!); const result = arithmetic[2]! === "+" ? a+b : arithmetic[2]! === "-" ? a-b : arithmetic[2]! === "*" ? a*b : b ? a/b : 0; return String(result); }
-  return "#FORMULE?";
+  return evaluateFormula(raw, grid);
 }
 
 function formatBytes(bytes = 0) {
@@ -78,6 +61,8 @@ function WorkspacePage() {
   const [slides, setSlides] = useState<Slide[]>(initialSlides);
   const [activeSlide, setActiveSlide] = useState(0);
   const [rename, setRename] = useState("");
+  const [progress, setProgress] = useState("Traitement en cours…");
+  const importInputRef = useRef<HTMLInputElement>(null);
   const docRef = useRef<HTMLDivElement>(null);
 
   const load = async (auth = token) => {
@@ -115,7 +100,20 @@ function WorkspacePage() {
   useEffect(() => {
     if (!token || !itemId) return;
     void workspaceGet({ data: { token, id: itemId } })
-      .then((item) => openItem(item as WorkspaceItem))
+      .then(async (value) => {
+        const item = value as WorkspaceItem;
+        if (item.item_type === "file" && /\\.(docx|xlsx|xlsm)$/i.test(item.name)) {
+          setBusy(true);
+          setProgress("Ouverture du fichier Office depuis LT Drive…");
+          try {
+            const download = await driveDownload({ data: { token, id: item.id } }) as { url: string; mime_type: string };
+            const response = await fetch(download.url);
+            if (!response.ok) throw new Error("Téléchargement du fichier Office impossible.");
+            const blob = await response.blob();
+            await importOfficeFile(new File([blob], item.name, { type: download.mime_type || blob.type }));
+          } finally { setBusy(false); setProgress("Traitement en cours…"); }
+        } else openItem(item);
+      })
       .catch((e) => setNotice(e instanceof Error ? e.message : "Document introuvable."));
   }, [token, itemId]);
 
@@ -131,6 +129,60 @@ function WorkspacePage() {
       setEditor({ ...editor, name: saved.name, content }); setNotice("Modifications enregistrées."); await load();
     } catch (e) { setNotice(e instanceof Error ? e.message : "Enregistrement impossible."); }
     finally { setBusy(false); }
+  };
+
+  const importOfficeFile = async (file: File) => {
+    if (!token) return;
+    const extension = file.name.split(".").pop()?.toLowerCase();
+    setBusy(true);
+    try {
+      if (extension === "docx") {
+        setProgress("Lecture du document Word…");
+        const result = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() });
+        const html = cleanEditorHtml(result.value || "<p></p>");
+        const item = await workspaceCreate({ data: {
+          token, name: file.name.replace(/\\.docx$/i, ""), item_type: "document",
+          parent_id: null, content: { html, importedFrom: file.name, importWarnings: result.messages.map((message) => message.message) },
+        } }) as WorkspaceItem;
+        await load();
+        openItem(item);
+        setNotice("Document Word importé. Vérifiez sa mise en page avant diffusion.");
+      } else if (extension === "xlsx" || extension === "xlsm") {
+        setProgress("Lecture du classeur Excel…");
+        const workbook = new ExcelJS.Workbook();
+        await workbook.xlsx.load(await file.arrayBuffer());
+        const sheet = workbook.worksheets[0];
+        if (!sheet) throw new Error("Le classeur ne contient aucune feuille exploitable.");
+        const rowCount = Math.min(Math.max(sheet.rowCount, 18), 200);
+        const columnCount = Math.min(Math.max(sheet.columnCount, 10), 26);
+        const cells: CellGrid = Array.from({ length: rowCount }, (_, rowIndex) =>
+          Array.from({ length: columnCount }, (_, columnIndex) => {
+            const value = sheet.getCell(rowIndex + 1, columnIndex + 1).value;
+            if (value === null || value === undefined) return "";
+            if (typeof value === "object" && "formula" in value) return "=" + String(value.formula);
+            if (typeof value === "object" && "richText" in value) return value.richText.map((part) => part.text).join("");
+            if (value instanceof Date) return value.toISOString().slice(0, 10);
+            if (typeof value === "object" && "text" in value) return String(value.text);
+            return String(value);
+          }),
+        );
+        const item = await workspaceCreate({ data: {
+          token, name: file.name.replace(/\\.(xlsx|xlsm)$/i, ""), item_type: "spreadsheet",
+          parent_id: null, content: { cells, importedFrom: file.name, sourceSheet: sheet.name },
+        } }) as WorkspaceItem;
+        await load();
+        openItem(item);
+        setNotice("Classeur Excel importé. Les valeurs et formules compatibles sont chargées dans LT Workspace.");
+      } else {
+        throw new Error("Formats acceptés : Word .docx et Excel .xlsx ou .xlsm.");
+      }
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Import du fichier impossible.");
+    } finally {
+      setBusy(false);
+      setProgress("Traitement en cours…");
+      if (importInputRef.current) importInputRef.current.value = "";
+    }
   };
 
   const removeItem = async (item: WorkspaceItem) => {
@@ -157,7 +209,18 @@ function WorkspacePage() {
         <span className="rounded-lg bg-[#193d2b] px-2.5 py-2 text-[11px] font-bold text-white">Espace de travail</span>
         <a href="/drive" className="rounded-lg px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:bg-white">Drive</a>
       </nav>
-      <div className="hidden text-xs text-slate-500 sm:block">Documents professionnels LT GROUP</div>
+      <div className="flex items-center gap-2">
+        <input ref={importInputRef} type="file" accept=".docx,.xlsx,.xlsm" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void importOfficeFile(file); }} />
+        <button onClick={() => importInputRef.current?.click()} className="hidden rounded-lg border border-[#d5e0d6] bg-white px-3 py-2 text-xs font-semibold text-[#315d42] hover:bg-[#f8faf8] sm:inline-flex">Importer Word / Excel</button>
+        <details className="relative">
+          <summary className="cursor-pointer list-none rounded-lg bg-[#193d2b] px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#28583c]">+ Créer</summary>
+          <div className="absolute right-0 top-full z-50 mt-2 w-52 rounded-xl border border-[#dce7dd] bg-white p-1.5 shadow-xl">
+            <button onClick={() => void createItem("document")} className="block w-full rounded-lg px-3 py-2.5 text-left text-xs font-medium hover:bg-[#f1f6f2]">Document</button>
+            <button onClick={() => void createItem("spreadsheet")} className="block w-full rounded-lg px-3 py-2.5 text-left text-xs font-medium hover:bg-[#f1f6f2]">Feuille de calcul</button>
+            <button onClick={() => void createItem("presentation")} className="block w-full rounded-lg px-3 py-2.5 text-left text-xs font-medium hover:bg-[#f1f6f2]">Présentation</button>
+          </div>
+        </details>
+      </div>
     </header>
 
     <div className="mx-auto max-w-[1600px] p-3 sm:p-6">
@@ -182,7 +245,7 @@ function WorkspacePage() {
 
         {editor.item_type==="presentation" && <div className="grid min-h-[70vh] gap-3 bg-[#f4f5f3] p-3 md:grid-cols-[180px_minmax(0,1fr)]"><aside className="space-y-2">{slides.map((slide,i)=><button key={i} onClick={()=>setActiveSlide(i)} className={"w-full rounded-lg border p-2 text-left "+(activeSlide===i?"border-[#b0924e] bg-white shadow-sm":"border-slate-200 bg-white/60")}><span className="mb-1 block text-[10px] text-slate-400">Diapositive {i+1}</span><span className="block truncate text-xs font-semibold">{slide.title||"Sans titre"}</span></button>)}<button onClick={()=>{setSlides(old=>[...old,{title:"Nouvelle diapositive",body:"Votre contenu"}]);setActiveSlide(slides.length);}} className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 p-2 text-xs text-slate-500 hover:bg-white"><Plus className="h-3 w-3"/> Ajouter</button></aside><div className="flex min-w-0 flex-col items-center justify-center rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><div className="aspect-video w-full max-w-4xl rounded-lg border border-slate-200 bg-white p-6 shadow-inner sm:p-12"><input value={slides[activeSlide]?.title||""} onChange={e=>setSlides(old=>old.map((s,i)=>i===activeSlide?{...s,title:e.target.value}:s))} className="w-full border-b border-transparent bg-transparent text-xl font-bold outline-none focus:border-slate-200 sm:text-3xl" placeholder="Titre de la diapositive"/><textarea value={slides[activeSlide]?.body||""} onChange={e=>setSlides(old=>old.map((s,i)=>i===activeSlide?{...s,body:e.target.value}:s))} className="mt-6 h-[55%] w-full resize-none bg-transparent text-sm leading-7 text-slate-600 outline-none sm:text-lg" placeholder="Ajoutez le contenu de la diapositive"/></div><div className="mt-3 flex w-full max-w-4xl justify-end"><button onClick={()=>{if(slides.length>1){setSlides(old=>old.filter((_,i)=>i!==activeSlide));setActiveSlide(Math.max(0,activeSlide-1));}}} className="rounded-lg px-3 py-2 text-xs text-rose-600 hover:bg-rose-50">Supprimer la diapositive</button></div></div></div>}
       </section>}
-      {busy && <div className="fixed bottom-4 right-4 flex items-center gap-2 rounded-xl bg-[#193d2b] px-4 py-3 text-xs font-semibold text-white shadow-xl"><LoaderCircle className="h-4 w-4 animate-spin"/> Traitement en cours…</div>}
+      {busy && <div className="fixed bottom-4 right-4 flex items-center gap-2 rounded-xl bg-[#193d2b] px-4 py-3 text-xs font-semibold text-white shadow-xl"><LoaderCircle className="h-4 w-4 animate-spin"/> {progress}</div>}
     </div>
   </main>;
 }
