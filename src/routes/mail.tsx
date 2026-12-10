@@ -424,6 +424,11 @@ function MailWorkspace() {
           <div className="mx-2 hidden h-7 w-px bg-slate-200 sm:block" />
           <div className="relative hidden w-[min(34vw,430px)] md:block"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Rechercher dans les messages…" className="h-10 w-full rounded-xl bg-[#f3f6f3] pl-9 pr-4 text-xs outline-none ring-1 ring-transparent focus:bg-white focus:ring-[#b9cbbd]" /></div>
         </div>
+        <nav className="hidden items-center gap-1 rounded-xl bg-[#f2f5f2] p-1 lg:flex">
+          <a href="/mail" className="flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-[11px] font-semibold text-[#24543b] shadow-sm"><Mail className="h-4 w-4"/> Mail</a>
+          <a href="/admin" className="flex items-center gap-2 rounded-lg px-3 py-2 text-[11px] font-medium text-slate-500 hover:bg-white"><CalendarDays className="h-4 w-4"/> Agenda</a>
+          <a href="/reunion" className="flex items-center gap-2 rounded-lg px-3 py-2 text-[11px] font-medium text-slate-500 hover:bg-white"><Video className="h-4 w-4"/> Visio</a>
+        </nav>
         <div className="flex items-center gap-2 sm:gap-3">
           <button onClick={() => setNotificationSettingsOpen(true)} className="flex items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:bg-slate-50" title="Réglages des notifications"><Bell className="h-4 w-4" /><span className="hidden lg:inline">Notifications</span></button>
           <button onClick={() => setSignatureOpen(true)} className="hidden items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 md:flex"><Signature className="h-4 w-4" /> Ma signature</button>
