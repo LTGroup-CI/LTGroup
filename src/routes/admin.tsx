@@ -600,6 +600,7 @@ type AppointmentAdminRow = { id: string; full_name: string; email: string; phone
 function AppointmentAdminPanel() {
   const qc = useQueryClient();
   const [weeklyHours, setWeeklyHours] = useState<Record<string, Array<{ start: string; end: string }>>>({});
+  const [bookingFilter, setBookingFilter] = useState<"all" | "pending" | "confirmed" | "upcoming" | "closed">("all");
   const weekDays = [{ key: "1", label: "Lundi" }, { key: "2", label: "Mardi" }, { key: "3", label: "Mercredi" }, { key: "4", label: "Jeudi" }, { key: "5", label: "Vendredi" }, { key: "6", label: "Samedi" }, { key: "0", label: "Dimanche" }];
   const updateDayHours = (day: string, ranges: Array<{ start: string; end: string }>) => setWeeklyHours((current) => ({ ...current, [day]: ranges }));
   const { data: bookings = [], isLoading } = useQuery<AppointmentAdminRow[]>({
@@ -710,9 +711,12 @@ function AppointmentAdminPanel() {
         </div>
       </details>
       <section>
-        <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-semibold">Demandes de rendez-vous</h3><span className="text-xs text-muted-foreground">{bookings.length} dossier(s)</span></div>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Agenda de l’équipe</h3><span className="text-xs text-muted-foreground">{bookings.length} rendez-vous</span></div>
+        <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1">
+          {([{key:"all",label:"Tous"},{key:"upcoming",label:"À venir"},{key:"pending",label:"En attente"},{key:"confirmed",label:"Confirmés"},{key:"closed",label:"Clos / refusés"}] as const).map((item) => <button key={item.key} type="button" onClick={() => setBookingFilter(item.key)} className={"shrink-0 rounded-lg border px-3 py-1.5 text-[11px] font-semibold transition " + (bookingFilter === item.key ? "border-[#293b30] bg-[#293b30] text-white" : "border-[#aeb8b1] bg-white text-[#35443a] hover:bg-[#edf0ed]")}>{item.label}</button>)}
+        </div>
         {isLoading ? <p className="text-sm text-muted-foreground">Chargement…</p> : bookings.length ? <div className="grid max-h-[52dvh] gap-2 overflow-y-auto pr-1">
-          {bookings.map((booking) => <article key={booking.id} className="rounded-lg border bg-white p-2.5 shadow-sm">
+          {bookings.filter((booking) => bookingFilter === "all" || (bookingFilter === "pending" && booking.status === "pending") || (bookingFilter === "confirmed" && booking.status === "confirmed") || (bookingFilter === "upcoming" && booking.status === "confirmed" && new Date(booking.starts_at).getTime() >= Date.now()) || (bookingFilter === "closed" && ["declined","cancelled","completed"].includes(booking.status))).map((booking) => <article key={booking.id} className="rounded-lg border bg-white p-2.5 shadow-sm">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0"><p className="text-sm font-semibold">{booking.full_name}</p><p className="mt-0.5 break-all text-xs text-muted-foreground">{booking.email} · {booking.phone}</p><p className="mt-2 text-xs font-semibold text-foreground">{dateLabel(booking.starts_at)}</p><p className="mt-1 text-xs text-muted-foreground">{booking.subject}{booking.company ? " · " + booking.company : ""}</p>{booking.message ? <p className="mt-2 whitespace-pre-wrap text-xs text-muted-foreground">{booking.message}</p> : null}</div>
               <span className={"rounded-full px-2.5 py-1 text-[10px] font-semibold " + (booking.status === "confirmed" ? "bg-emerald-50 text-emerald-800" : booking.status === "pending" ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-600")}>{booking.status === "pending" ? "En attente" : booking.status === "confirmed" ? "Confirmé" : booking.status === "declined" ? "Refusé" : booking.status === "cancelled" ? "Annulé" : "Terminé"}</span>
