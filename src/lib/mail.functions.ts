@@ -164,7 +164,7 @@ async function readMessages(session: Session, folderLabel: string) {
       });
       const html = typeof parsed?.html === "string" ? parsed.html : "";
       const parsedText = parsed?.text || "";
-      const text = parsedText && !/<\\/?[a-z][\\s\\S]*>/i.test(parsedText) ? parsedText : htmlToPlainText(html);
+      const text = parsedText && !/<\/?[a-z][\s\S]*>/i.test(parsedText) ? parsedText : htmlToPlainText(html);
       return {
         id: Number(item.uid),
         folder: folderLabel,
@@ -266,16 +266,16 @@ const sendSchema = tokenSchema.extend({
 });
 function htmlToPlainText(value: string) {
   return value
-    .replace(/<(script|style)\\b[^>]*>[\\s\\S]*?<\\/\\1>/gi, " ")
-    .replace(/<br\\s*\\/?\\s*>/gi, "\\n")
-    .replace(/<\\/(p|div|h[1-6]|li|tr|table|blockquote)>/gi, "\\n")
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<br\s*\/?\s*>/gi, "\n")
+    .replace(/<\/(p|div|h[1-6]|li|tr|table|blockquote)>/gi, "\n")
     .replace(/<[^>]*>/g, " ")
     .replace(/&nbsp;|&#160;/gi, " ")
     .replace(/&amp;/gi, "&").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
     .replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
-    .replace(/&#(\\d+);/g, (_match, code: string) => String.fromCodePoint(Number(code)))
-    .replace(/&#x([\\da-f]+);/gi, (_match, code: string) => String.fromCodePoint(parseInt(code, 16)))
-    .split("\\n").map((line) => line.replace(/[ \\t]+/g, " ").trim()).filter(Boolean).join("\\n").trim();
+    .replace(/&#(\d+);/g, (_match, code: string) => String.fromCodePoint(Number(code)))
+    .replace(/&#x([\da-f]+);/gi, (_match, code: string) => String.fromCodePoint(parseInt(code, 16)))
+    .split("\n").map((line) => line.replace(/[ \t]+/g, " ").trim()).filter(Boolean).join("\n").trim();
 }
 
 function escapeHtml(value: string) {
@@ -294,7 +294,7 @@ export const mailSend = createServerFn({ method: "POST" })
     try {
       const richHtml = /<\/?[a-z][\s\S]*>/i.test(data.body);
       const safeBody = richHtml
-        ? data.body.replace(/<(?!\/?(?:b|strong|i|em|u|s|strike|p|div|br|ul|ol|li|span)\b)[^>]*>/gi, "").replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "").replace(/javascript:/gi, "")
+        ? data.body.replace(/<(?!\/?(?:b|strong|i|em|u|s|strike|p|div|br|ul|ol|li|span|h[1-6]|blockquote|a|hr|table|thead|tbody|tfoot|tr|th|td)\b)[^>]*>/gi, "").replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "").replace(/javascript:/gi, "")
         : escapeHtml(data.body).replace(/\n/g, "<br>");
       const bodyHtml = `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.45;color:#24352b">${safeBody}</div>`;
       const photoMatch = data.signaturePhoto?.match(/^data:image[/](png|jpeg|jpg|gif|webp);base64,([A-Za-z0-9+/=]+)$/);
