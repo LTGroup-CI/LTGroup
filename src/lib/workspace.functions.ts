@@ -140,24 +140,14 @@ export const workspaceSave = createServerFn({ method: "POST" })
     const db = workspaceDb(data.token);
     const access = await getWorkspaceAccess(db, data.id, session.email);
     if (access.permission === "viewer") throw new Error("Vous disposez d'un accès en lecture seule.");
-    const ownerEmail = access.ownerEmail;
-    const previous = access.item;
-    if (data.expected_updated_at && String(previous.updated_at) !== data.expected_updated_at) {
-      throw new Error("CONFLICT: ce document vient d’être modifié par un autre collaborateur. Rechargez la dernière version avant de réenregistrer.");
-    }
-    const nextName = data.name || String(previous.name);
-    if (JSON.stringify(previous.content ?? {}) !== JSON.stringify(data.content) || previous.name !== nextName) {
-      const { error: versionError } = await db.from("workspace_versions").insert({
-        item_id: data.id, owner_email: ownerEmail, editor_email: session.email.toLowerCase(),
-        name: String(previous.name), content: previous.content ?? {},
-      });
-      if (versionError) throw new Error("Impossible de créer le point de restauration : " + versionError.message);
-    }
-    const update: Record<string, unknown> = { content: data.content, updated_at: new Date().toISOString() };
-    if (data.name) update["name"] = data.name;
-    const { data: item, error } = await db.from("workspace_items").update(update)
-      .eq("id", data.id).eq("owner_email", ownerEmail)
-      .select("id,name,item_type,parent_id,content,updated_at").single();
+    const { data: item, error } = await db.rpc("workspace_save_if_current", {
+      p_item_id: data.id,
+      p_owner_email: access.ownerEmail,
+      p_editor_email: session.email.toLowerCase(),
+      p_expected_updated_at: data.expected_updated_at ?? null,
+      p_name: data.name || String(access.item.name),
+      p_content: data.content,
+    });
     if (error || !item) throw new Error("Impossible d'enregistrer les modifications : " + (error?.message || "document introuvable"));
     return item;
   });
