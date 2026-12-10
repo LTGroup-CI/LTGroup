@@ -650,6 +650,7 @@ function AppointmentAdminPanel() {
         slot_duration_minutes: Number(form.get("slot_duration_minutes")),
         min_notice_hours: Number(form.get("min_notice_hours")),
         max_days_ahead: Number(form.get("max_days_ahead")),
+        public_meeting_url: String(form.get("public_meeting_url") || "").trim() || null,
         weekly_hours: weekly,
         updated_at: new Date().toISOString(),
       };
@@ -688,6 +689,7 @@ function AppointmentAdminPanel() {
           <label className="text-xs">Délai minimum (heures)<input name="min_notice_hours" type="number" min="0" max="720" defaultValue={settings.min_notice_hours} className={field + " mt-1"} /></label>
           <label className="text-xs">Réservation jusqu’à (jours)<input name="max_days_ahead" type="number" min="1" max="365" defaultValue={settings.max_days_ahead} className={field + " mt-1"} /></label>
           <input type="hidden" name="weekly_hours" value={JSON.stringify(weeklyHours)} />
+          <label className="text-xs sm:col-span-3">Lien de visioconférence pour les rendez-vous publics<input name="public_meeting_url" type="url" defaultValue={settings.public_meeting_url ?? ""} placeholder="https://ltgroup-ci.com/reunion?room=…" className={field + " mt-1"} /><span className="mt-1 block text-[10px] text-muted-foreground">Ce lien sera inclus dans l’e-mail de confirmation des rendez-vous validés.</span></label>
           <div className="sm:col-span-3">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div><h4 className="text-sm font-semibold">Jours et heures d’ouverture</h4><p className="text-xs text-muted-foreground">Activez les jours travaillés et définissez les plages horaires. Aucun code ni format technique à saisir.</p></div>
