@@ -412,6 +412,10 @@ const agendaItemSchema = z.object({
   location: z.string().max(300).optional(),
   meeting_url: z.string().url().max(2000).nullable().optional(),
   assigned_to: z.string().max(255).optional(),
+  priority: z.enum(["low","normal","high","urgent"]).optional(),
+  attendees: z.array(z.string().email().max(255)).max(100).optional(),
+  all_day: z.boolean().optional(),
+  reminder_minutes: z.number().int().min(0).max(10080).nullable().optional(),
 });
 const agendaTokenSchema = tokenSchema.extend({ from: z.string().datetime(), to: z.string().datetime() });
 function getAgendaClient(token: string) {
@@ -450,8 +454,8 @@ export const agendaCreate = createServerFn({ method: "POST" })
         ends_at: item.ends_at || null,
         meeting_url: meetingUrl,
         status: "scheduled",
-      });
-      if (roomError) throw new Error("Impossible de préparer la salle de visioconférence.");
+      }).select("id").single();
+      if (roomError || !createdRoom) throw new Error("Impossible de préparer la salle de visioconférence.");
       const inviteEmails = (item.attendees || []).map((email) => email.toLowerCase());
       if (inviteEmails.length) {
         const { error: participantError } = await db.from("meeting_participants").upsert(inviteEmails.map((email) => ({ room_id: createdRoom.id, email, invitation_status: "pending" })), { onConflict: "room_id,email" });
