@@ -338,7 +338,9 @@ function MailWorkspace() {
     finally { setMailLoading(false); }
   };
 
-  useEffect(() => { if (compose && editorRef.current) editorRef.current.innerHTML = composeBody || ""; }, [compose]);\n\n  const startReply = (forward = false, replyAll = false) => {
+  useEffect(() => { if (compose && editorRef.current) editorRef.current.innerHTML = composeBody || ""; }, [compose]);
+
+  const startReply = (forward = false, replyAll = false) => {
     if (!activeMail) return;
     setComposeMode(forward ? "forward" : "reply");
     setComposeInReplyTo(forward ? "" : (activeMail.messageId || ""));
