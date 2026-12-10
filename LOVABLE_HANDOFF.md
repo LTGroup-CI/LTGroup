@@ -191,3 +191,13 @@ Dépôt officiel : LTGroup-CI/LTGroup, branche unique main.
 10. Déployer en preview, faire la recette responsive desktop/tablette/mobile, puis publier en production uniquement après validation du client.
 
 Ne jamais utiliser de document confidentiel réel pour les premiers essais de partage. Ne supprimer aucune donnée, aucun fichier Drive et aucune table existante.
+
+
+## 14. État Git/CI/Vercel — 10 décembre 2026, dernière vérification
+
+- Dernier commit de `main` : `9589d7425843938722a0f7457abbff47b79a27b9`.
+- GitHub Actions pour ce commit : TypeScript, tests Vitest, lint et build de production réussis.
+- Déploiement Vercel READY de production le plus récent observé : `dpl_DraUM1JJcM9HyVy5qbCCw2V47aRj`, commit `349daedea7c4a1b7d235c57d0a96ccf7e5f897a8`. Il ne contient pas les derniers ajouts de présence, d'import multi-feuilles Excel et de tests Excel.
+- L'aperçu précédemment ouvert par le client correspond au commit `892cecc9008f585f20cde9f7ce4b737f7333af98`, pas au dernier `main`.
+- La tentative de créer un nouveau déploiement pour `9589d742` a été refusée par Vercel : code 402 `api-deployments-free-per-day`, limite de plus de 100 déploiements sur 24 heures, reprise indiquée dans 24 heures. Ne pas répéter des tentatives inutiles ; attendre le renouvellement de quota ou demander au propriétaire du compte de résoudre la limite. Ne pas changer le plan ni les paramètres de facturation automatiquement.
+- Tant qu'un déploiement READY du SHA `9589d742` n'est pas obtenu et testé, ne pas annoncer les nouvelles fonctions comme disponibles sur `https://ltgroup-ci.com`.
