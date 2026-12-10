@@ -111,7 +111,6 @@ async function listFolders(client: ImapFlow): Promise<FolderInfo[]> {
 }
 
 function folderFor(label: string, folders: FolderInfo[]) {
-  const lower = label.toLowerCase();
   const byUse: Record<string, string[]> = {
     "Boîte de réception": ["\\Inbox"],
     "Messages envoyés": ["\\Sent"],
@@ -119,17 +118,30 @@ function folderFor(label: string, folders: FolderInfo[]) {
     "Corbeille": ["\\Trash"],
     "Archives": ["\\Archive"],
   };
-  const special = folders.find((f) => byUse[label]?.includes(f.specialUse || ""));
+  const special = folders.find((folder) => byUse[label]?.includes(folder.specialUse || ""));
   if (special) return special.path;
-  const patterns: Record<string, RegExp> = {
-    "Boîte de réception": /^inbox$/i,
-    "Messages envoyés": /sent|envoy/i,
-    "Brouillons": /draft|brouillon/i,
-    "Corbeille": /trash|deleted|corbeille|bin/i,
-    "Archives": /archive/i,
+  const exactPath = folders.find((folder) => folder.path === label);
+  if (exactPath) return exactPath.path;
+  const normalized = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const aliases: Record<string, string[]> = {
+    "Boîte de réception": ["inbox"],
+    "Messages envoyés": ["sent", "sentitems", "sentmessages", "envoyes", "elementsenvoyes", "messagessenvoyes"],
+    "Brouillons": ["drafts", "draft", "brouillons"],
+    "Corbeille": ["trash", "deleted", "deleteditems", "corbeille", "bin"],
+    "Archives": ["archive", "archives"],
   };
-  return folders.find((f) => patterns[label]?.test(f.name) || patterns[label]?.test(f.path))?.path
-    ?? (label === "Boîte de réception" ? "INBOX" : "");
+  const names = aliases[label] || [];
+  const exact = folders.find((folder) => names.includes(normalized(folder.name)) || names.includes(normalized(folder.path.split(/[./]/).pop() || "")));
+  if (exact) return exact.path;
+  if (label === "Boîte de réception") return folders.find((folder) => normalized(folder.path) === "inbox")?.path || "INBOX";
+  const candidates = folders.filter((folder) => {
+    const candidate = normalized(folder.name + " " + folder.path);
+    return label === "Messages envoyés" ? /sent|envoye/.test(candidate)
+      : label === "Brouillons" ? /draft|brouillon/.test(candidate)
+      : label === "Corbeille" ? /trash|deleted|corbeille|bin/.test(candidate)
+      : label === "Archives" ? /archive/.test(candidate) : false;
+  });
+  return candidates.length === 1 ? candidates[0].path : "";
 }
 
 function safeAddress(address?: { name?: string; address?: string } | null) {
