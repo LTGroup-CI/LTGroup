@@ -201,31 +201,50 @@ export default {
             ? `Nouvelle demande de devis — ${fullName}`
             : `Nouveau message — ${fullName}`;
 
-        await sendToNotifyList({
-          replyTo: email,
-          subject: subjectLine,
-          text: lines.join("\n"),
-          html: emailLayout(
-            `<div style="padding:34px"><p style="color:#a47a28;text-transform:uppercase;letter-spacing:2px;font-size:11px;font-weight:700">Nouvelle demande</p>
-            <h1 style="font-size:27px;line-height:1.25;margin:10px 0 20px">${escapeHtml(subjectLine)}</h1>
-            <div style="font-size:15px;line-height:1.8;color:#59635e">${lines.map((line) => `<div>${escapeHtml(line)}</div>`).join("")}</div></div>`
-          ),
-        });
+        // La demande est déjà enregistrée en base. Les e-mails sont des notifications
+        // secondaires : leur indisponibilité ne doit jamais faire croire au visiteur
+        // que sa demande n'a pas été transmise.
+        const emailResults = await Promise.allSettled([
+          sendToNotifyList({
+            replyTo: email,
+            subject: subjectLine,
+            text: lines.join("\n"),
+            html: emailLayout(
+              `<div style="padding:34px"><p style="color:#a47a28;text-transform:uppercase;letter-spacing:2px;font-size:11px;font-weight:700">Nouvelle demande</p>
+              <h1 style="font-size:27px;line-height:1.25;margin:10px 0 20px">${escapeHtml(subjectLine)}</h1>
+              <div style="font-size:15px;line-height:1.8;color:#59635e">${lines.map((line) => `<div>${escapeHtml(line)}</div>`).join("")}</div></div>`
+            ),
+          }),
+          sendResend({
+            to: email,
+            replyTo: "contact@ltgroup-ci.com",
+            subject: "Confirmation de votre demande — LT GROUP",
+            text: `Bonjour ${fullName},\n\nNous confirmons la bonne réception de votre demande. L’équipe LT GROUP reviendra vers vous si nécessaire.\n\nLT GROUP — Light Terra Group\nBâtir la terre, éclairer l'avenir\ncontact@ltgroup-ci.com`,
+            html: emailLayout(
+              `<div style="padding:34px"><p style="color:#a47a28;text-transform:uppercase;letter-spacing:2px;font-size:11px;font-weight:700">Confirmation</p>
+              <h1 style="font-size:28px;margin:10px 0 16px">Bonjour ${escapeHtml(fullName)},</h1>
+              <p style="font-size:16px;line-height:1.7;color:#59635e">Nous confirmons la bonne réception de votre demande. L’équipe LT GROUP reviendra vers vous si nécessaire.</p>
+              <div style="margin-top:28px;padding:18px;background:#f5f7f5;border-radius:12px"><strong>LT GROUP — Light Terra Group</strong><br><span style="color:#59635e">Bâtir la terre, éclairer l'avenir</span></div></div>`
+            ),
+          }),
+        ]);
 
-        await sendResend({
-          to: email,
-          replyTo: "contact@ltgroup-ci.com",
-          subject: "Confirmation de votre demande — LT GROUP",
-          text: `Bonjour ${fullName},\n\nNous confirmons la bonne réception de votre demande. L’équipe LT GROUP reviendra vers vous si nécessaire.\n\nLT GROUP — Light Terra Group\nBâtir la terre, éclairer l'avenir\ncontact@ltgroup-ci.com`,
-          html: emailLayout(
-            `<div style="padding:34px"><p style="color:#a47a28;text-transform:uppercase;letter-spacing:2px;font-size:11px;font-weight:700">Confirmation</p>
-            <h1 style="font-size:28px;margin:10px 0 16px">Bonjour ${escapeHtml(fullName)},</h1>
-            <p style="font-size:16px;line-height:1.7;color:#59635e">Nous confirmons la bonne réception de votre demande. L’équipe LT GROUP reviendra vers vous si nécessaire.</p>
-            <div style="margin-top:28px;padding:18px;background:#f5f7f5;border-radius:12px"><strong>LT GROUP — Light Terra Group</strong><br><span style="color:#59635e">Bâtir la terre, éclairer l'avenir</span></div></div>`
-          ),
-        });
+        if (emailResults[0].status === "rejected") {
+          console.error("Devis saved but internal notification failed", emailResults[0].reason);
+        }
+        if (emailResults[1].status === "rejected") {
+          console.error("Devis saved but visitor confirmation failed", emailResults[1].reason);
+        }
 
-        return Response.json({ ok: true, message: "Votre demande a bien été envoyée. Un e-mail de confirmation vous a été adressé." });
+        const confirmationSent = emailResults[1].status === "fulfilled";
+        return Response.json({
+          ok: true,
+          saved: true,
+          confirmationSent,
+          message: confirmationSent
+            ? "Votre demande de devis a bien été enregistrée. Un e-mail de confirmation vous a été adressé."
+            : "Votre demande de devis a bien été enregistrée. Notre équipe vous recontactera.",
+        });
       }
 
       if (action === "newsletter_subscribe") {
