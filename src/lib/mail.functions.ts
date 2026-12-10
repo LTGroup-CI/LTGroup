@@ -470,3 +470,58 @@ export const turnIceServers = createServerFn({ method: "POST" })
     if (!Array.isArray(payload.iceServers) || !payload.iceServers.length) throw new Error("Réponse invalide du service de relais vidéo.");
     return { iceServers: payload.iceServers, turnConfigured: true };
   });
+
+
+const meetingRoomSchema = tokenSchema.extend({
+  room_code: z.string().trim().min(6).max(40),
+  title: z.string().trim().min(1).max(180).default("Réunion LT GROUP"),
+  description: z.string().max(5000).optional(),
+  starts_at: z.string().datetime().nullable().optional(),
+  ends_at: z.string().datetime().nullable().optional(),
+  meeting_url: z.string().url().max(2000),
+});
+export const meetingRoomCreate = createServerFn({ method: "POST" })
+  .validator((data: unknown) => meetingRoomSchema.parse(data))
+  .handler(async ({ data }) => {
+    const session = openSession(data.token);
+    if (!session.email.toLowerCase().endsWith("@ltgroup-ci.com")) throw new Error("Accès réservé aux comptes LT GROUP.");
+    const db = getAgendaClient(data.token);
+    const { token: _token, ...room } = data;
+    const { data: saved, error } = await db.from("meeting_rooms").upsert({ ...room, created_by_email: session.email, status: "scheduled" }, { onConflict: "room_code" }).select("*").single();
+    if (error || !saved) throw new Error("Impossible d'enregistrer la réunion.");
+    return saved;
+  });
+export const meetingRoomList = createServerFn({ method: "POST" })
+  .validator((data: unknown) => tokenSchema.parse(data))
+  .handler(async ({ data }) => {
+    const session = openSession(data.token);
+    if (!session.email.toLowerCase().endsWith("@ltgroup-ci.com")) throw new Error("Accès réservé aux comptes LT GROUP.");
+    const db = getAgendaClient(data.token);
+    const { data: rooms, error } = await db.from("meeting_rooms").select("*,meeting_participants(id,email,display_name,invitation_status,invited_at,joined_at)").order("created_at", { ascending: false }).limit(100);
+    if (error) throw new Error("Impossible de charger les réunions enregistrées.");
+    return rooms ?? [];
+  });
+export const meetingParticipantAdd = createServerFn({ method: "POST" })
+  .validator((data: unknown) => tokenSchema.extend({ room_code: z.string().min(6).max(40), email: z.string().email().max(255), display_name: z.string().max(180).optional() }).parse(data))
+  .handler(async ({ data }) => {
+    const session = openSession(data.token);
+    if (!session.email.toLowerCase().endsWith("@ltgroup-ci.com")) throw new Error("Accès réservé aux comptes LT GROUP.");
+    const db = getAgendaClient(data.token);
+    const { data: room, error: roomError } = await db.from("meeting_rooms").select("id").eq("room_code", data.room_code).single();
+    if (roomError || !room) throw new Error("Réunion introuvable. Enregistrez d'abord la salle.");
+    const { data: participant, error } = await db.from("meeting_participants").upsert({ room_id: room.id, email: data.email.toLowerCase(), display_name: data.display_name || null, invitation_status: "pending" }, { onConflict: "room_id,email" }).select("*").single();
+    if (error || !participant) throw new Error("Impossible d'ajouter ce participant.");
+    return participant;
+  });
+export const meetingParticipantStatus = createServerFn({ method: "POST" })
+  .validator((data: unknown) => tokenSchema.extend({ room_code: z.string().min(6).max(40), email: z.string().email().max(255), status: z.enum(["sent","accepted","declined"]), joined_at: z.string().datetime().nullable().optional() }).parse(data))
+  .handler(async ({ data }) => {
+    const session = openSession(data.token);
+    if (!session.email.toLowerCase().endsWith("@ltgroup-ci.com")) throw new Error("Accès réservé aux comptes LT GROUP.");
+    const db = getAgendaClient(data.token);
+    const { data: room } = await db.from("meeting_rooms").select("id").eq("room_code", data.room_code).single();
+    if (!room) throw new Error("Réunion introuvable.");
+    const { error } = await db.from("meeting_participants").update({ invitation_status: data.status, invited_at: data.status === "sent" ? new Date().toISOString() : undefined, joined_at: data.joined_at ?? undefined }).eq("room_id", room.id).eq("email", data.email.toLowerCase());
+    if (error) throw new Error("Impossible de mettre à jour le participant.");
+    return { ok: true as const };
+  });
