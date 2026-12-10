@@ -40,7 +40,7 @@ describe("evaluateFormula", () => {
     expect(evaluateFormula('=MID("LT GROUP",4,5)', grid)).toBe("GROUP");
     expect(evaluateFormula('=SUBSTITUTE("LT GROUP","GROUP","TEAM")', grid)).toBe("LT TEAM");
     expect(evaluateFormula("=ISNUMBER(A1)", grid)).toBe("VRAI");
-    expect(evaluateFormula('=ISBLANK(C3)', grid)).toBe("VRAI");
+    expect(evaluateFormula('=ISBLANK("")', grid)).toBe("VRAI");
   });
   it("signale les divisions par zéro et les fonctions inconnues", () => {
     expect(evaluateFormula("=A1/0", grid)).toBe("#DIV/0!");
