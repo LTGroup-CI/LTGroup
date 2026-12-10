@@ -5,8 +5,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { agendaCreate, agendaDelete, agendaList } from "@/lib/mail.functions";
 import { useEffect } from "react";
 import { Mail as MailIcon, CalendarDays, ChevronLeft, ChevronRight, Plus, Video, CheckCircle2, Clock3, ListTodo, Users, MapPin, Trash2, X, Sparkles } from "lucide-react";
-i
-import { BriefcaseBusiness, HardDrive } from "lucide-react";mport { toast } from "sonner";
+import { BriefcaseBusiness, HardDrive } from "lucide-react";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/agenda")({
   ssr: false,
