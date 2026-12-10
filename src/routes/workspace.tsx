@@ -128,11 +128,12 @@ function WorkspacePage() {
   };
 
   const restoreVersion = async (version: WorkspaceVersion) => {
-    if (!token || !window.confirm("Restaurer la version du " + new Date(version.created_at).toLocaleString("fr-FR") + " ?")) return;
+    if (!token || !editor || !window.confirm("Restaurer la version du " + new Date(version.created_at).toLocaleString("fr-FR") + " ?")) return;
+    const currentAccess = editor.access;
     setBusy(true);
     try {
       const restored = await workspaceVersionRestore({ data: { token, version_id: version.id } }) as WorkspaceItem;
-      openItem({ ...restored, access: editor.access });
+      openItem({ ...restored, ...(currentAccess ? { access: currentAccess } : {}) });
       setNotice("Version restaurée. L'état précédent a été conservé dans l'historique.");
       await loadReviewData(restored.id);
     } catch (error) {
