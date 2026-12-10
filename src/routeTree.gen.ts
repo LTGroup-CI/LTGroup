@@ -19,6 +19,7 @@ import { Route as ConfidentialiteRouteImport } from './routes/confidentialite'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as CpanelRouteImport } from './routes/cpanel'
 import { Route as DesabonnementRouteImport } from './routes/desabonnement'
+import { Route as DriveRouteImport } from './routes/drive'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as MailRouteImport } from './routes/mail'
 import { Route as MeRouteImport } from './routes/me'
@@ -30,6 +31,7 @@ import { Route as ServicesRouteImport } from './routes/services'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TemoignagesRouteImport } from './routes/temoignages'
 import { Route as WebmailRouteImport } from './routes/webmail'
+import { Route as WorkspaceRouteImport } from './routes/workspace'
 import { Route as ActivitesSlugRouteImport } from './routes/activites_.$slug'
 import { Route as ActualitesSlugRouteImport } from './routes/actualites_.$slug'
 import { Route as ProjetsSlugRouteImport } from './routes/projets_.$slug'
@@ -89,6 +91,11 @@ const FaqRoute = FaqRouteImport.update({
   path: '/faq',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DriveRoute = DriveRouteImport.update({
+  id: '/drive',
+  path: '/drive',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MailRoute = MailRouteImport.update({
   id: '/mail',
   path: '/mail',
@@ -139,6 +146,11 @@ const WebmailRoute = WebmailRouteImport.update({
   path: '/webmail',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WorkspaceRoute = WorkspaceRouteImport.update({
+  id: '/workspace',
+  path: '/workspace',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ActivitesSlugRoute = ActivitesSlugRouteImport.update({
   id: '/activites_/$slug',
   path: '/activites/$slug',
@@ -167,6 +179,9 @@ export interface FileRoutesByFullPath {
   '/cpanel': typeof CpanelRoute
   '/desabonnement': typeof DesabonnementRoute
   '/faq': typeof FaqRoute
+  '/drive': typeof DriveRoute
+  '/drive': typeof DriveRoute
+  '/drive': typeof DriveRoute
   '/mail': typeof MailRoute
   '/me': typeof MeRoute
   '/mentions-legales': typeof MentionsLegalesRoute
@@ -177,6 +192,9 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/temoignages': typeof TemoignagesRoute
   '/webmail': typeof WebmailRoute
+  '/workspace': typeof WorkspaceRoute
+  '/workspace': typeof WorkspaceRoute
+  '/workspace': typeof WorkspaceRoute
   '/activites/$slug': typeof ActivitesSlugRoute
   '/actualites/$slug': typeof ActualitesSlugRoute
   '/projets/$slug': typeof ProjetsSlugRoute
@@ -248,6 +266,9 @@ export interface FileRouteTypes {
     | '/cpanel'
     | '/desabonnement'
     | '/faq'
+    | '/drive'
+    | '/drive'
+    | '/drive'
     | '/mail'
     | '/me'
     | '/mentions-legales'
@@ -258,6 +279,9 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/temoignages'
     | '/webmail'
+    | '/workspace'
+    | '/workspace'
+    | '/workspace'
     | '/activites/$slug'
     | '/actualites/$slug'
     | '/projets/$slug'
@@ -327,6 +351,7 @@ export interface RootRouteChildren {
   CpanelRoute: typeof CpanelRoute
   DesabonnementRoute: typeof DesabonnementRoute
   FaqRoute: typeof FaqRoute
+  DriveRoute: typeof DriveRoute
   MailRoute: typeof MailRoute
   MeRoute: typeof MeRoute
   MentionsLegalesRoute: typeof MentionsLegalesRoute
@@ -337,6 +362,7 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TemoignagesRoute: typeof TemoignagesRoute
   WebmailRoute: typeof WebmailRoute
+  WorkspaceRoute: typeof WorkspaceRoute
   ActivitesSlugRoute: typeof ActivitesSlugRoute
   ActualitesSlugRoute: typeof ActualitesSlugRoute
   ProjetsSlugRoute: typeof ProjetsSlugRoute
@@ -421,6 +447,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FaqRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/drive': {
+      id: '/drive'
+      path: '/drive'
+      fullPath: '/drive'
+      preLoaderRoute: typeof DriveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/mail': {
       id: '/mail'
       path: '/mail'
@@ -491,6 +524,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WebmailRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/workspace': {
+      id: '/workspace'
+      path: '/workspace'
+      fullPath: '/workspace'
+      preLoaderRoute: typeof WorkspaceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/activites_/$slug': {
       id: '/activites_/$slug'
       path: '/activites/$slug'
@@ -527,6 +567,7 @@ const rootRouteChildren: RootRouteChildren = {
   CpanelRoute: CpanelRoute,
   DesabonnementRoute: DesabonnementRoute,
   FaqRoute: FaqRoute,
+  DriveRoute: DriveRoute,
   MailRoute: MailRoute,
   MeRoute: MeRoute,
   MentionsLegalesRoute: MentionsLegalesRoute,
@@ -537,6 +578,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TemoignagesRoute: TemoignagesRoute,
   WebmailRoute: WebmailRoute,
+  WorkspaceRoute: WorkspaceRoute,
   ActivitesSlugRoute: ActivitesSlugRoute,
   ActualitesSlugRoute: ActualitesSlugRoute,
   ProjetsSlugRoute: ProjetsSlugRoute,
