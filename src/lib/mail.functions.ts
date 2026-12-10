@@ -456,10 +456,12 @@ export const agendaCreate = createServerFn({ method: "POST" })
     const { data: created, error } = await db.from("team_agenda_items").insert({ ...item, meeting_url: meetingUrl }).select("*").single();
     if (error || !created) throw new Error("Impossible d'enregistrer cet élément dans l'agenda.");
     let invitationsSent = 0;
+    let invitationError: string | null = null;
     const attendees = (item.attendees || []).map((email) => email.toLowerCase());
     if (attendees.length) {
-      const transport = await connectSmtp(session);
+      let transport: Awaited<ReturnType<typeof connectSmtp>> | null = null;
       try {
+        transport = await connectSmtp(session);
         const link = meetingUrl ? "\\nLien de visioconférence : " + meetingUrl : "";
         const info = await transport.sendMail({
           from: { name: "LIGHT TERRA GROUP SARL", address: session.email },
@@ -468,9 +470,11 @@ export const agendaCreate = createServerFn({ method: "POST" })
           text: "Bonjour,\\n\\nVous êtes invité(e) à : " + item.title + "\\nDate : " + new Date(item.starts_at).toLocaleString("fr-FR") + link + "\\n\\nCordialement,\\nLIGHT TERRA GROUP SARL",
         });
         invitationsSent = info.accepted?.length ?? attendees.length;
-      } finally { transport.close(); }
+      } catch (error) {
+        invitationError = error instanceof Error ? error.message : "Envoi des invitations impossible.";
+      } finally { transport?.close(); }
     }
-    return { ...created, invitations_sent: invitationsSent };
+    return { ...created, invitations_sent: invitationsSent, invitation_error: invitationError };
   });
 export const agendaDelete = createServerFn({ method: "POST" })
   .validator((data: unknown) => tokenSchema.extend({ id: z.string().uuid() }).parse(data))
