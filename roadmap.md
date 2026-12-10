@@ -1,6 +1,6 @@
 # Roadmap LT GROUP — suivi opérationnel
 
-Dernière mise à jour : 25 novembre 2026. Dépôt officiel : LTGroup-CI/LTGroup, branche main.
+Dernière mise à jour : 10 décembre 2026. Dépôt officiel : LTGroup-CI/LTGroup, branche main.
 
 **Consigne :** lire [LOVABLE_HANDOFF.md](./LOVABLE_HANDOFF.md) avant de commencer. Une tâche ne passe à [x] qu'après vérification dans le code et, si nécessaire, sur le site déployé. Un build réussi ne prouve pas que les fonctions marchent.
 
@@ -47,3 +47,19 @@ Dernière mise à jour : 25 novembre 2026. Dépôt officiel : LTGroup-CI/LTGroup
 - [ ] Ne supprimer aucune donnée Supabase, table, ligne, bucket ou média sans autorisation explicite.
 - [ ] Ne jamais committer une clé de service, clé Resend, token ou fichier .env.
 
+
+
+## Espace de communication et Workspace — 10 décembre 2026
+
+- [x] /mail reste une application intégrée LT Mail (et non une redirection TPCloud) ; carte de connexion LT GROUP renforcée, dossiers plus lisibles et panneau de lecture intégré.
+- [x] Ajouter le menu « Créer » (document, feuille de calcul, présentation) et l'accès d'import Word/Excel dans Workspace.
+- [x] Importer les documents Word .docx avec Mammoth et les classeurs .xlsx / .xlsm avec ExcelJS ; les fichiers Office de LT Drive s'ouvrent dans Workspace.
+- [x] Ajouter le moteur de formules initial et ses tests Vitest ; la CI exécute désormais bun run test.
+- [x] Ajouter commentaires et historique des versions avec restauration. Migration additive lt_workspace_collaboration appliquée et tables vérifiées dans Supabase.
+- [x] Renforcer les contrôles serveur : les requêtes Workspace/Drive sont filtrées par le compte LT Mail propriétaire.
+- [ ] Implémenter la coédition réellement simultanée (CRDT/OT, présence et synchronisation temps réel) et le partage sécurisé entre collaborateurs. Les commentaires et versions ne sont pas de la coédition.
+- [ ] Valider l'import de vrais fichiers DOCX/XLSX, les formules, les commentaires et la restauration sur un environnement de préproduction.
+- [ ] Réaliser la recette responsive et fonctionnelle de Mail, Workspace et Drive sur desktop, tablette et mobile.
+- [ ] Confirmer un déploiement Vercel READY avant d'annoncer les changements en production.
+
+Les éditeurs internes restent des outils de première version : ils ne garantissent pas encore la fidélité complète de Google Docs/Sheets/Slides ni une compatibilité totale de toutes les fonctions avancées Word/Excel.
