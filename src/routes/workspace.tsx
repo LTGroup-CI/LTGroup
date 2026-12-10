@@ -308,7 +308,7 @@ function WorkspacePage() {
           </div>}
         </aside>}
       </section>}
-      {busy && <div className="fixed bottom-4 right-4 flex items-center gap-2 rounded-xl bg-[#193d2b] px-4 py-3 text-xs font-semibold text-white shadow-xl"><LoaderCircle className="h-4 w-4 animate-spin"/> {progress}</div>}
+      {busy && <div role="status" aria-live="polite" className="fixed inset-0 z-[90] grid place-items-center bg-[#102b20]/25 p-4 backdrop-blur-[2px]"><div className="w-full max-w-sm rounded-2xl border border-[#dce7dd] bg-white p-5 shadow-2xl"><div className="flex items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#edf4ee] text-[#28583c]"><LoaderCircle className="h-5 w-5 animate-spin"/></span><div><strong className="block text-sm text-[#193126]">LT Workspace</strong><p className="mt-0.5 text-xs text-slate-500">{progress}</p></div></div><div className="mt-4 h-1.5 overflow-hidden rounded-full bg-[#e8eee9]"><div className="h-full w-2/3 animate-pulse rounded-full bg-[#b0924e]"/></div></div></div>}
     </div>
   </main>;
 }
