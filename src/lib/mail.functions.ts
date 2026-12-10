@@ -441,7 +441,7 @@ export const agendaCreate = createServerFn({ method: "POST" })
     if (item.item_type === "meeting" && !meetingUrl) {
       meetingCode = "LTG-" + crypto.randomUUID().replaceAll("-", "").slice(0, 16).toUpperCase();
       meetingUrl = "https://ltgroup-ci.com/reunion?room=" + meetingCode;
-      const { error: roomError } = await db.from("meeting_rooms").insert({
+      const { data: createdRoom, error: roomError } = await db.from("meeting_rooms").insert({
         room_code: meetingCode,
         title: item.title,
         description: item.description || null,
@@ -454,7 +454,7 @@ export const agendaCreate = createServerFn({ method: "POST" })
       if (roomError) throw new Error("Impossible de préparer la salle de visioconférence.");
       const inviteEmails = (item.attendees || []).map((email) => email.toLowerCase());
       if (inviteEmails.length) {
-        const { error: participantError } = await db.from("meeting_participants").upsert(inviteEmails.map((email) => ({ room_id: (await db.from("meeting_rooms").select("id").eq("room_code", meetingCode).single()).data?.id, email, invitation_status: "pending" })), { onConflict: "room_id,email" });
+        const { error: participantError } = await db.from("meeting_participants").upsert(inviteEmails.map((email) => ({ room_id: createdRoom.id, email, invitation_status: "pending" })), { onConflict: "room_id,email" });
         if (participantError) throw new Error("La salle est créée, mais les participants n'ont pas pu être enregistrés.");
       }
     }
