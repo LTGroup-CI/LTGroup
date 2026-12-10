@@ -228,7 +228,19 @@ export const mailLogin = createServerFn({ method: "POST" })
 
 export const mailList = createServerFn({ method: "POST" })
   .validator((data: unknown) => tokenSchema.extend({ folder: z.string().max(120) }).parse(data))
-  .handler(async ({ data }) => readMessages(openSession(data.token), data.folder));
+  .handler(async ({ data }) => {
+    const session = openSession(data.token);
+    if (data.folder !== "Favoris") return readMessages(session, data.folder);
+    const favoriteFolders = ["Boîte de réception", "Messages envoyés", "Brouillons", "Archives"];
+    const messages: Awaited<ReturnType<typeof readMessages>>["messages"] = [];
+    let folders: FolderInfo[] = [];
+    for (const label of favoriteFolders) {
+      const result = await readMessages(session, label);
+      folders = result.folders;
+      messages.push(...result.messages.filter((message) => message.starred));
+    }
+    return { messages, folders };
+  });
 
 export const mailSetFlags = createServerFn({ method: "POST" })
   .validator((data: unknown) => tokenSchema.extend({ folder: z.string().max(120).default("Boîte de réception"), uid: z.number().int().positive(), action: z.enum(["read", "unread", "star", "unstar"]) }).parse(data))
