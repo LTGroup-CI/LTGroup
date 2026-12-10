@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
-import { mailSend } from "@/lib/mail.functions";
+import { mailSend, meetingRoomCreate, meetingRoomList, meetingParticipantAdd, meetingParticipantStatus } from "@/lib/mail.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { Video, Copy, Plus, Users, Mic, MicOff, Video as Camera, VideoOff, PhoneOff, MonitorUp, Send, X, CalendarDays, Mail, Link2, Check } from "lucide-react";
 
 type Peer = { id: string; name: string; email?: string; stream?: MediaStream };
+type MeetingRoom = { id: string; room_code: string; title: string; meeting_participants: { id: string; email: string; invitation_status: string }[] };
 type Signal = { type: string; from: string; to?: string; name?: string; email?: string; description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit };
 
 export const Route = createFileRoute("/reunion")({
@@ -15,8 +16,18 @@ export const Route = createFileRoute("/reunion")({
 
 function MeetingPage() {
   const inviteMail = useServerFn(mailSend);
+  const saveMeetingRoom = useServerFn(meetingRoomCreate);
+  const fetchMeetingRooms = useServerFn(meetingRoomList);
+  const saveParticipant = useServerFn(meetingParticipantAdd);
+  const updateParticipantStatus = useServerFn(meetingParticipantStatus);
+  const iceServersRef = useRef<RTCIceServer[]>([{ urls: "stun:stun.l.google.com:19302" }]);
   const [room, setRoom] = useState(() => new URLSearchParams(typeof window === "undefined" ? "" : location.search).get("room") || "");
   const [name, setName] = useState("");
+  const [meetingTitle, setMeetingTitle] = useState("Réunion LT GROUP");
+  const [savedRooms, setSavedRooms] = useState<MeetingRoom[]>([]);
+  const [roomsLoading, setRoomsLoading] = useState(false);
+  const [roomsError, setRoomsError] = useState("");
+  const [scheduledAt, setScheduledAt] = useState("");
   const [joined, setJoined] = useState(false);
   const [participants, setParticipants] = useState<Peer[]>([]);
   const [invitees, setInvitees] = useState<string[]>([]);
@@ -34,14 +45,26 @@ function MeetingPage() {
   const channel = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const peers = useRef(new Map<string, RTCPeerConnection>());
   const remoteStreams = useRef(new Map<string, MediaStream>());
+  const pendingIce = useRef(new Map<string, RTCIceCandidateInit[]>());
   const myId = useRef(crypto.randomUUID());
   const currentName = useRef(name);
   currentName.current = name;
 
-  const createRoom = () => {
-    const id = crypto.randomUUID().replaceAll("-", "").slice(0, 20).toUpperCase();
-    setRoom("LTG-" + id);
-    if (typeof history !== "undefined") history.replaceState({}, "", "/reunion?room=LTG-" + id);
+  const createRoom = async () => {
+    let session: { token: string; email: string } | null = null;
+    try { session = JSON.parse(localStorage.getItem("ltmail-session") || "null"); } catch { /* Session storage may be unavailable or contain invalid data. */ }
+    if (!session?.token) { setNotice("Connectez-vous à LT Mail pour créer et enregistrer une réunion."); return; }
+    const id = "LTG-" + crypto.randomUUID().replaceAll("-", "").slice(0, 16).toUpperCase();
+    const url = location.origin + "/reunion?room=" + encodeURIComponent(id);
+    setInviteBusy(true);
+    try {
+      await saveMeetingRoom({ data: { token: session.token, room_code: id, title: meetingTitle || "Réunion LT GROUP", meeting_url: url, starts_at: scheduledAt ? new Date(scheduledAt).toISOString() : null } });
+      setRoom(id);
+      history.replaceState({}, "", "/reunion?room=" + id);
+      setNotice("Réunion créée et enregistrée. Ajoutez les participants puis envoyez leurs invitations.");
+      await refreshSavedRooms();
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Création impossible."); }
+    finally { setInviteBusy(false); }
   };
 
   const sendSignal = async (signal: Signal) => {
@@ -51,7 +74,7 @@ function MeetingPage() {
   const makePeer = (peerId: string, peerName: string) => {
     let pc = peers.current.get(peerId);
     if (pc) return pc;
-    pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun.cloudflare.com:3478" }] });
+    pc = new RTCPeerConnection({ iceServers: iceServersRef.current });
     peers.current.set(peerId, pc);
     localStream.current?.getTracks().forEach(track => pc!.addTrack(track, localStream.current!));
     pc.onicecandidate = event => { if (event.candidate) void sendSignal({ type: "ice", from: myId.current, to: peerId, candidate: event.candidate.toJSON() }); };
@@ -93,13 +116,24 @@ function MeetingPage() {
         } else if (msg.type === "offer" && msg.description) {
           const pc = makePeer(msg.from, msg.name || "Participant");
           await pc.setRemoteDescription(msg.description);
+          const queued = pendingIce.current.get(msg.from) || [];
+          for (const candidate of queued) await pc.addIceCandidate(candidate).catch(() => undefined);
+          pendingIce.current.delete(msg.from);
           const answer = await pc.createAnswer();
           await pc.setLocalDescription(answer);
           await sendSignal({ type: "answer", from: myId.current, to: msg.from, description: answer });
         } else if (msg.type === "answer" && msg.description) {
-          await peers.current.get(msg.from)?.setRemoteDescription(msg.description);
+          const pc = peers.current.get(msg.from);
+          if (pc) {
+            await pc.setRemoteDescription(msg.description);
+            const queued = pendingIce.current.get(msg.from) || [];
+            for (const candidate of queued) await pc.addIceCandidate(candidate).catch(() => undefined);
+            pendingIce.current.delete(msg.from);
+          }
         } else if (msg.type === "ice" && msg.candidate) {
-          await peers.current.get(msg.from)?.addIceCandidate(msg.candidate).catch(() => undefined);
+          const pc = peers.current.get(msg.from);
+          if (pc?.remoteDescription) await pc.addIceCandidate(msg.candidate).catch(() => undefined);
+          else pendingIce.current.set(msg.from, [...(pendingIce.current.get(msg.from) || []), msg.candidate]);
         } else if (msg.type === "chat" && msg.name) {
           setChat(list => [...list, { name: msg.name!, text: msg.email || "" }]);
         } else if (msg.type === "leave") {
@@ -108,7 +142,7 @@ function MeetingPage() {
           setParticipants(list => list.filter(p => p.id !== msg.from));
         }
       });
-      const status = await new Promise<string>(resolve => roomChannel.subscribe(s => resolve(String(s))));
+      const status = await new Promise<string>(resolve => { roomChannel.subscribe(s => resolve(String(s))); });
       if (status !== "SUBSCRIBED") throw new Error("Connexion à la salle impossible.");
       channel.current = roomChannel;
       setJoined(true);
@@ -124,6 +158,7 @@ function MeetingPage() {
     await sendSignal({ type: "leave", from: myId.current });
     peers.current.forEach(pc => pc.close());
     peers.current.clear();
+    pendingIce.current.clear();
     localStream.current?.getTracks().forEach(t => t.stop());
     localStream.current = null;
     if (channel.current) await supabase.removeChannel(channel.current);
@@ -139,6 +174,31 @@ function MeetingPage() {
     if (channel.current) void supabase.removeChannel(channel.current);
   }, []);
 
+  const refreshSavedRooms = async () => {
+    let session: { token: string } | null = null;
+    try { session = JSON.parse(localStorage.getItem("ltmail-session") || "null"); } catch { /* Session locale indisponible. */ }
+    if (!session?.token) {
+      setRoomsError("Connectez-vous à LT Mail pour afficher les réunions de l'équipe.");
+      setSavedRooms([]);
+      return;
+    }
+    setRoomsLoading(true);
+    setRoomsError("");
+    try {
+      const rooms = await fetchMeetingRooms({ data: { token: session.token } });
+      setSavedRooms(rooms as MeetingRoom[]);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Erreur inconnue.";
+      setRoomsError(message);
+    } finally {
+      setRoomsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void refreshSavedRooms();
+  }, []);
+
   const addInvitee = () => {
     const value = inviteDraft.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return;
@@ -149,14 +209,20 @@ function MeetingPage() {
   const sendInvitations = async () => {
     if (!invitees.length || !room) return;
     let session: { token: string; email: string } | null = null;
-    try { session = JSON.parse(localStorage.getItem("ltmail-session") || "null"); } catch {}
-    if (!session?.token) { setNotice("Connectez-vous à LT Mail pour envoyer les invitations depuis votre adresse professionnelle."); return; }
+    try { session = JSON.parse(localStorage.getItem("ltmail-session") || "null"); } catch { /* Browser storage or session data may be unavailable. */ }
+    if (!session?.token) { setNotice("Connectez-vous à LT Mail pour envoyer les invitations."); return; }
     setInviteBusy(true);
     const url = location.origin + "/reunion?room=" + encodeURIComponent(room);
     try {
-      const result = await inviteMail({ data: { token: session.token, to: invitees.join(", "), subject: "Invitation à une visioconférence — LIGHT TERRA GROUP", body: "Bonjour,\n\nVous êtes invité(e) à rejoindre une visioconférence de LIGHT TERRA GROUP SARL.\n\nSalle : " + room + "\nAccès direct : " + url + "\n\nOuvrez le lien, indiquez votre nom et autorisez l'accès au micro et à la caméra. Aucun compte Gmail ou compte tiers n'est nécessaire.\n\nCordialement,\nLIGHT TERRA GROUP SARL" } });
-      if (result.ok) { setNotice("Invitations envoyées."); setInvitees([]); }
-    } catch { setNotice("L'envoi des invitations a échoué. Vérifiez votre connexion à LT Mail."); }
+      for (const email of invitees) await saveParticipant({ data: { token: session.token, room_code: room, email } });
+      const result = await inviteMail({ data: { token: session.token, to: invitees.join(", "), subject: "Invitation à une visioconférence — " + meetingTitle, body: "Bonjour,\n\nVous êtes invité(e) à rejoindre : " + meetingTitle + " — LIGHT TERRA GROUP SARL.\n\nSalle : " + room + "\nAccès direct : " + url + "\n\nOuvrez le lien, indiquez votre nom et autorisez l'accès au micro et à la caméra.\n\nCordialement,\nLIGHT TERRA GROUP SARL" } });
+      if (result.ok) {
+        for (const email of invitees) await updateParticipantStatus({ data: { token: session.token, room_code: room, email, status: "sent" } });
+        setNotice("Invitations envoyées à " + invitees.length + " participant(s).");
+        setInvitees([]);
+        await refreshSavedRooms();
+      }
+    } catch (error) { setNotice(error instanceof Error ? error.message : "L'envoi des invitations a échoué. Vérifiez LT Mail."); }
     finally { setInviteBusy(false); }
   };
 
@@ -200,18 +266,21 @@ function MeetingPage() {
   };
 
   return <main className="min-h-dvh bg-[#0e1913] text-white">
-    <header className="flex h-16 items-center justify-between border-b border-white/10 px-4 sm:px-7">
+    <header className="flex min-h-16 flex-wrap items-center justify-between gap-2 border-b border-white/10 px-3 py-2 sm:px-7">
       <a href="/mail" className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#c5aa66] text-[#132219]"><Video className="h-5 w-5"/></span><span className="font-semibold tracking-wide">LT GROUP <span className="font-normal text-white/45">· Communication</span></span></a>
-      <nav className="flex items-center gap-2 text-xs"><a href="/mail" className="rounded-lg px-3 py-2 text-white/65 hover:bg-white/10"><Mail className="mr-1 inline h-4 w-4"/> Mail</a><a href="/agenda" className="rounded-lg px-3 py-2 text-white/65 hover:bg-white/10"><CalendarDays className="mr-1 inline h-4 w-4"/> Agenda</a><span className="rounded-lg bg-white/10 px-3 py-2">Visio</span></nav>
+      <nav aria-label="Modules de communication" className="flex w-full flex-wrap items-center justify-center gap-1.5 text-[11px] sm:w-auto sm:gap-2 sm:text-xs"><a href="/mail" className="rounded-lg px-3 py-2 text-white/80 transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#c5aa66]/20 hover:text-[#e5d29b]"><Mail className="mr-1 inline h-4 w-4"/> Mail</a><a href="/agenda" className="rounded-lg px-3 py-2 text-white/65 hover:bg-white/10"><CalendarDays className="mr-1 inline h-4 w-4"/> Agenda</a><span className="rounded-lg border border-[#c5aa66]/40 bg-[#c5aa66]/15 px-3 py-2 font-semibold text-[#e5d29b] shadow-[0_0_18px_rgba(197,170,102,.12)]">Visio</span><a href="/workspace" className="rounded-lg px-3 py-2 text-white/65 hover:bg-white/10">Espace de travail</a><a href="/drive" className="rounded-lg px-3 py-2 text-white/65 hover:bg-white/10">Drive</a></nav>
     </header>
     <div className="mx-auto grid max-w-[1500px] gap-4 p-3 sm:p-5 lg:grid-cols-[320px_minmax(0,1fr)]">
       <aside className="space-y-4 rounded-2xl border border-white/10 bg-[#17251c] p-4">
         <div className="flex items-center justify-between"><h1 className="text-lg font-semibold">Visioconférence</h1><span className="h-2 w-2 rounded-full bg-emerald-400"/></div>
         {!joined ? <div className="space-y-3">
           <label className="block text-xs text-white/65">Votre nom<input value={name} onChange={e=>setName(e.target.value)} placeholder="Nom et prénom" className="mt-1.5 h-10 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white outline-none"/></label>
-          <label className="block text-xs text-white/65">Salle<input value={room} onChange={e=>setRoom(e.target.value)} placeholder="Identifiant de réunion" className="mt-1.5 h-10 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white outline-none"/></label>
-          <button onClick={createRoom} className="w-full rounded-lg border border-white/15 px-3 py-2.5 text-sm hover:bg-white/5"><Plus className="mr-2 inline h-4 w-4"/>Créer une salle</button>
-          <button disabled={!room.trim() || !name.trim()} onClick={join} className="w-full rounded-lg bg-[#c5aa66] px-3 py-3 text-sm font-semibold text-[#17251c] disabled:opacity-40">Rejoindre</button>
+          <label className="block text-xs text-white/65">Objet de la réunion<input value={meetingTitle} onChange={e=>setMeetingTitle(e.target.value)} placeholder="Objet / titre" className="mt-1.5 h-10 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white outline-none"/></label>
+          <label className="block text-xs text-white/65">Date et heure (facultatif)<input type="datetime-local" value={scheduledAt} onChange={e=>setScheduledAt(e.target.value)} className="mt-1.5 h-10 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white outline-none"/></label>
+          <button disabled={inviteBusy} onClick={()=>void createRoom()} className="w-full rounded-lg border border-[#c5aa66]/60 bg-[#c5aa66]/10 px-3 py-2.5 text-sm font-semibold text-[#e5d29b] disabled:opacity-40"><Plus className="mr-2 inline h-4 w-4"/>{inviteBusy ? "Création…" : "Créer et enregistrer la réunion"}</button>
+          <label className="block text-xs text-white/65">Code de réunion à rejoindre<input value={room} onChange={e=>setRoom(e.target.value)} placeholder="Code reçu par invitation" className="mt-1.5 h-10 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white outline-none"/></label>
+          <button disabled={!room.trim() || !name.trim()} onClick={join} className="w-full rounded-lg bg-[#c5aa66] px-3 py-3 text-sm font-semibold text-[#17251c] disabled:opacity-40">Rejoindre la réunion</button>
+          {room.trim() && <div className="space-y-2 border-t border-white/10 pt-3"><div className="flex gap-2"><input value={inviteDraft} onChange={e=>setInviteDraft(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addInvitee()} placeholder="E-mail d’un participant" className="h-10 min-w-0 flex-1 rounded-lg border border-white/15 bg-white/5 px-3 text-xs text-white outline-none"/><button onClick={addInvitee} className="rounded-lg bg-white/10 px-3"><Plus className="h-4 w-4"/></button></div>{invitees.map(mail=><div key={mail} className="flex items-center justify-between rounded-lg bg-white/5 px-2.5 py-2 text-xs">{mail}<button onClick={()=>setInvitees(list=>list.filter(x=>x!==mail))}><X className="h-3.5 w-3.5"/></button></div>)}<button disabled={!invitees.length || inviteBusy} onClick={sendInvitations} className="w-full rounded-lg border border-[#c5aa66]/50 px-3 py-2.5 text-xs font-semibold text-[#e5d29b] disabled:opacity-40"><Send className="mr-2 inline h-4 w-4"/>{inviteBusy ? "Envoi…" : "Inviter par e-mail"}</button></div>}
         </div> : <div className="space-y-3">
           <div className="flex items-center justify-between"><span className="text-xs text-white/60">Participants</span><span className="text-sm font-semibold">{participants.length + 1}</span></div>
           <div className="flex flex-wrap gap-1.5">{participants.map(p=><span key={p.id} className="rounded-full bg-white/10 px-2.5 py-1.5 text-xs">{p.name}</span>)}</div>
@@ -221,6 +290,10 @@ function MeetingPage() {
           <button onClick={copyLink} className="w-full rounded-lg border border-white/15 px-3 py-2.5 text-xs"><Copy className="mr-2 inline h-4 w-4"/>Copier le lien</button>
         </div>}
         {notice && <p role="status" className="rounded-lg bg-white/10 p-2.5 text-xs text-white/80">{notice}</p>}
+        <div className="border-t border-white/10 pt-3">
+          <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-xs font-semibold text-white/80">Réunions enregistrées</h2><div className="flex items-center gap-2"><span className="text-[10px] text-white/40">{savedRooms.length}</span><button type="button" onClick={()=>void refreshSavedRooms()} disabled={roomsLoading} className="rounded-md border border-white/10 px-2 py-1 text-[10px] text-white/65 hover:bg-white/10 disabled:opacity-40">{roomsLoading ? "Actualisation…" : "Actualiser"}</button></div></div>
+          <div className="max-h-52 space-y-1.5 overflow-y-auto">{roomsLoading ? <p className="text-[11px] text-white/40">Chargement des réunions…</p> : roomsError ? <div className="rounded-lg border border-rose-300/20 bg-rose-400/10 p-2.5"><p role="alert" className="text-[11px] leading-relaxed text-rose-100">{roomsError}</p><button type="button" onClick={()=>void refreshSavedRooms()} className="mt-2 rounded-md bg-white/10 px-2.5 py-1.5 text-[10px] font-semibold text-white">Réessayer</button></div> : savedRooms.length ? savedRooms.map((item)=><button key={item.id} onClick={()=>{setRoom(item.room_code);setMeetingTitle(item.title);history.replaceState({}, "", "/reunion?room="+item.room_code);}} className="w-full rounded-lg border border-white/10 bg-white/[.04] p-2.5 text-left transition hover:-translate-y-0.5 hover:border-[#c5aa66]/50 hover:bg-white/[.08]"><span className="block truncate text-xs font-semibold">{item.title}</span><span className="mt-1 block text-[10px] text-white/45">{item.room_code} · {(item.meeting_participants||[]).length} participant(s)</span>{(item.meeting_participants||[]).length>0&&<span className="mt-1 block truncate text-[10px] text-[#d9bf78]/75">{(item.meeting_participants||[]).map((p)=>p.email+" · "+(p.invitation_status==="sent"?"envoyée":p.invitation_status==="accepted"?"acceptée":"en attente")).join(" · ")}</span>}</button>) : <p className="text-[11px] text-white/40">Aucune réunion enregistrée.</p>}</div>
+        </div>
         <div className="flex items-center gap-2 border-t border-white/10 pt-3 text-[11px] text-white/45"><Link2 className="h-3.5 w-3.5"/> Accès par lien, sans compte externe</div>
       </aside>
       <section className="min-h-[65vh] overflow-hidden rounded-2xl border border-white/10 bg-[#111d16]">
