@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { workspaceCreate, workspaceDelete, workspaceGet, workspaceList, workspaceSave, driveDownload, workspaceVersionList, workspaceVersionRestore, workspaceCommentList, workspaceCommentCreate } from "@/lib/workspace.functions";
+import { workspaceCreate, workspaceDelete, workspaceGet, workspaceList, workspaceSave, driveDownload, workspaceVersionList, workspaceVersionRestore, workspaceCommentList, workspaceCommentCreate, workspaceMemberList, workspaceMemberInvite, workspaceMemberRevoke } from "@/lib/workspace.functions";
 import { evaluateFormula } from "@/lib/spreadsheet";
 import mammoth from "mammoth/mammoth.browser";
 import ExcelJS from "exceljs";
-import { ArrowLeft, Bold, FilePlus2, FileSpreadsheet, FileText, Folder, FolderPlus, HardDrive, Italic, List, LoaderCircle, Plus, Presentation, Save, Strikethrough, Underline, X } from "lucide-react";
+import { ArrowLeft, Bold, FilePlus2, FileSpreadsheet, FileText, Folder, FolderPlus, HardDrive, Italic, List, LoaderCircle, Plus, Presentation, Save, Share2, Strikethrough, Underline, Users, RefreshCw, X } from "lucide-react";
 
 export const Route = createFileRoute("/workspace")({ validateSearch: (search: Record<string, unknown>) => ({ item: typeof search["item"] === "string" ? search["item"] : undefined }), component: WorkspacePage });
 
@@ -12,12 +12,13 @@ type ItemType = "folder" | "document" | "spreadsheet" | "presentation" | "file";
 type WorkspaceItem = {
   id: string; name: string; item_type: ItemType; parent_id: string | null;
   content?: Record<string, unknown>; mime_type?: string | null; size_bytes?: number;
-  created_at?: string; updated_at?: string;
+  created_at?: string; updated_at?: string; access?: "owner" | "viewer" | "editor";
 };
 type Slide = { title: string; body: string };
 type CellGrid = string[][];
 type WorkspaceComment = { id: string; author_email: string; body: string; created_at: string };
 type WorkspaceVersion = { id: string; editor_email: string; name: string; created_at: string };
+type WorkspaceMember = { id: string; member_email: string; permission: "viewer" | "editor"; created_at: string };
 
 const emptyGrid = (): CellGrid => Array.from({ length: 18 }, () => Array.from({ length: 10 }, () => ""));
 const initialSlides: Slide[] = [{ title: "Titre de la présentation", body: "Ajoutez votre contenu ici." }];
@@ -66,10 +67,19 @@ function WorkspacePage() {
   const [comments, setComments] = useState<WorkspaceComment[]>([]);
   const [versions, setVersions] = useState<WorkspaceVersion[]>([]);
   const [commentDraft, setCommentDraft] = useState("");
-  const [sidePanel, setSidePanel] = useState<"comments" | "history" | null>(null);
+  const [sidePanel, setSidePanel] = useState<"comments" | "history" | "sharing" | null>(null);
+  const [members, setMembers] = useState<WorkspaceMember[]>([]);
+  const [canManageSharing, setCanManageSharing] = useState(false);
+  const [shareEmail, setShareEmail] = useState("");
+  const [sharePermission, setSharePermission] = useState<"viewer" | "editor">("editor");
+  const [dirty, setDirty] = useState(false);
+  const dirtyRef = useRef(false);
+  const [remoteUpdate, setRemoteUpdate] = useState<WorkspaceItem | null>(null);
   const [progress, setProgress] = useState("Traitement en cours…");
   const importInputRef = useRef<HTMLInputElement>(null);
   const docRef = useRef<HTMLDivElement>(null);
+  const markDirty = () => { dirtyRef.current = true; setDirty(true); };
+  const clearDirty = () => { dirtyRef.current = false; setDirty(false); setRemoteUpdate(null); };
 
   const load = async (auth = token) => {
     if (!auth) { setLoading(false); return; }
@@ -124,8 +134,43 @@ function WorkspacePage() {
     } finally { setBusy(false); }
   };
 
+  const loadMembers = async (id: string) => {
+    if (!token) return;
+    try {
+      const rows = await workspaceMemberList({ data: { token, item_id: id } }) as WorkspaceMember[];
+      setMembers(rows);
+      setCanManageSharing(true);
+    } catch {
+      setMembers([]);
+      setCanManageSharing(false);
+    }
+  };
+
+  const inviteMember = async () => {
+    if (!token || !editor || !shareEmail.trim()) return;
+    try {
+      await workspaceMemberInvite({ data: { token, item_id: editor.id, member_email: shareEmail.trim(), permission: sharePermission } });
+      setShareEmail("");
+      await loadMembers(editor.id);
+      setNotice("Accès partagé. Le collaborateur pourra ouvrir ce document après sa connexion à LT Mail.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Impossible de partager ce document.");
+    }
+  };
+
+  const revokeMember = async (member: WorkspaceMember) => {
+    if (!token || !editor || !window.confirm("Retirer l'accès de " + member.member_email + " ?")) return;
+    try {
+      await workspaceMemberRevoke({ data: { token, item_id: editor.id, member_id: member.id } });
+      await loadMembers(editor.id);
+      setNotice("Accès retiré.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Impossible de retirer cet accès.");
+    }
+  };
+
   const openItem = (item: WorkspaceItem) => {
-    setEditor(item); setRename(item.name); setSidePanel(null); void loadReviewData(item.id);
+    setEditor(item); setRename(item.name); setSidePanel(null); clearDirty(); void loadReviewData(item.id); void loadMembers(item.id);
     if (item.item_type === "document") setDocHtml(String(item.content?.["html"] || "<p></p>"));
     if (item.item_type === "spreadsheet") setGrid(Array.isArray(item.content?.["cells"]) ? item.content["cells"] as CellGrid : emptyGrid());
     if (item.item_type === "presentation") { const data = Array.isArray(item.content?.["slides"]) ? item.content["slides"] as Slide[] : initialSlides; setSlides(data); setActiveSlide(0); }
@@ -170,8 +215,8 @@ function WorkspacePage() {
       if (editor.item_type === "document") content = { html: cleanEditorHtml(docRef.current?.innerHTML || docHtml) };
       if (editor.item_type === "spreadsheet") content = { cells: grid };
       if (editor.item_type === "presentation") content = { slides };
-      const saved = await workspaceSave({ data: { token, id: editor.id, name: rename, content } }) as WorkspaceItem;
-      setEditor({ ...editor, name: saved.name, content }); setNotice("Modifications enregistrées."); await load(); await loadReviewData(editor.id);
+      const saved = await workspaceSave({ data: { token, id: editor.id, name: rename, content, expected_updated_at: editor.updated_at } }) as WorkspaceItem;
+      setEditor({ ...editor, name: saved.name, content, updated_at: saved.updated_at }); clearDirty(); setNotice("Modifications enregistrées."); await load(); await loadReviewData(editor.id);
     } catch (e) { setNotice(e instanceof Error ? e.message : "Enregistrement impossible."); }
     finally { setBusy(false); }
   };
@@ -236,6 +281,24 @@ function WorkspacePage() {
     catch (e) { setNotice(e instanceof Error ? e.message : "Suppression impossible."); }
   };
 
+  useEffect(() => {
+    if (!token || !editor) return;
+    const itemId = editor.id;
+    const timer = window.setInterval(async () => {
+      try {
+        const latest = await workspaceGet({ data: { token, id: itemId } }) as WorkspaceItem;
+        if (!latest.updated_at || latest.updated_at === editor.updated_at) return;
+        if (!dirtyRef.current) {
+          openItem(latest);
+          setNotice("Document actualisé : une modification d'un collaborateur est disponible.");
+        } else {
+          setRemoteUpdate(latest);
+        }
+      } catch { /* A temporary network error must not interrupt local editing. */ }
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [token, editor?.id, editor?.updated_at]);
+
   const selectedCell = useMemo(() => {
     const match = activeCell.match(/^([A-Z]+)(\d+)$/); if (!match) return { row: 0, col: 0 };
     let col = 0; for (const ch of match[1]!) col = col * 26 + ch.charCodeAt(0) - 64;
@@ -282,23 +345,25 @@ function WorkspacePage() {
           {loading ? <div className="flex items-center gap-2 p-8 text-sm text-slate-400"><LoaderCircle className="h-4 w-4 animate-spin"/> Chargement…</div> : items.length ? <div className="divide-y divide-slate-100">{items.map(item=><div key={item.id} className="flex items-center gap-3 px-4 py-3 hover:bg-[#fafcf9]"><button onClick={()=>item.item_type==="folder"?setNotice("L'ouverture des sous-dossiers est disponible depuis LT Drive."):openItem(item)} className="flex min-w-0 flex-1 items-center gap-3 text-left">{item.item_type==="folder"?<Folder className="h-5 w-5 shrink-0 text-amber-600"/>:item.item_type==="document"?<FileText className="h-5 w-5 shrink-0 text-blue-600"/>:item.item_type==="spreadsheet"?<FileSpreadsheet className="h-5 w-5 shrink-0 text-emerald-600"/>:item.item_type==="presentation"?<Presentation className="h-5 w-5 shrink-0 text-orange-600"/>:<HardDrive className="h-5 w-5 shrink-0 text-slate-500"/>}<span className="min-w-0"><strong className="block truncate text-sm font-semibold">{item.name}</strong><span className="block text-[11px] capitalize text-slate-400">{item.item_type==="document"?"Document":item.item_type==="spreadsheet"?"Feuille de calcul":item.item_type==="presentation"?"Présentation":item.item_type==="folder"?"Dossier":"Fichier"} · {item.updated_at?new Date(item.updated_at).toLocaleDateString("fr-FR"):""}</span></span></button><button onClick={()=>void removeItem(item)} title="Supprimer" className="rounded-lg p-2 text-slate-300 hover:bg-rose-50 hover:text-rose-600"><X className="h-4 w-4"/></button></div>)}</div> : <div className="p-10 text-center"><FilePlus2 className="mx-auto h-8 w-8 text-slate-300"/><p className="mt-2 text-sm font-semibold">Aucun document pour le moment</p><p className="mt-1 text-xs text-slate-400">Créez votre premier document ou ouvrez LT Drive.</p></div>}
         </section>
       </> : <section className="overflow-hidden rounded-2xl border border-[#dce7dd] bg-white shadow-lg">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2"><div className="flex min-w-0 items-center gap-2"><button onClick={()=>setEditor(null)} className="rounded-lg p-2 hover:bg-slate-100" title="Retour"><ArrowLeft className="h-4 w-4"/></button><input value={rename} onChange={e=>setRename(e.target.value)} className="h-9 min-w-0 max-w-[min(65vw,420px)] rounded-lg border border-transparent px-2 text-sm font-semibold outline-none focus:border-[#cbd8cc]"/><span className="hidden text-[10px] text-slate-400 sm:inline">Enregistrement manuel</span></div><div className="flex flex-wrap items-center gap-1.5">
-          <button onClick={()=>setSidePanel(sidePanel==="comments"?null:"comments")} className={"rounded-lg border px-2.5 py-2 text-[11px] font-semibold "+(sidePanel==="comments"?"border-[#b0924e] bg-[#faf6e9] text-[#6f5827]":"border-slate-200 text-slate-600 hover:bg-slate-50")}>Commentaires</button>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2"><div className="flex min-w-0 items-center gap-2"><button onClick={()=>setEditor(null)} className="rounded-lg p-2 hover:bg-slate-100" title="Retour"><ArrowLeft className="h-4 w-4"/></button><input value={rename} onChange={e=>{setRename(e.target.value);markDirty();}} className="h-9 min-w-0 max-w-[min(65vw,420px)] rounded-lg border border-transparent px-2 text-sm font-semibold outline-none focus:border-[#cbd8cc]"/><span className={"hidden text-[10px] sm:inline "+(dirty?"text-amber-700":"text-slate-400")}>{dirty?"Modifications non enregistrées":"Synchronisation active"}</span></div><div className="flex flex-wrap items-center gap-1.5">
+          {canManageSharing && <button onClick={()=>setSidePanel(sidePanel==="sharing"?null:"sharing")} className={"inline-flex items-center gap-1 rounded-lg border px-2.5 py-2 text-[11px] font-semibold "+(sidePanel==="sharing"?"border-[#b0924e] bg-[#faf6e9] text-[#6f5827]":"border-slate-200 text-slate-600 hover:bg-slate-50")}><Share2 className="h-3.5 w-3.5"/> Partager</button>}
+          {remoteUpdate && <button onClick={()=>{openItem(remoteUpdate);setNotice("Dernière version chargée.");}} className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 text-[11px] font-semibold text-amber-800"><RefreshCw className="h-3.5 w-3.5"/> Charger la version récente</button>}
+          <button onClick={()=>setSidePanel(sidePanel==="comments"?null:"comments")}  className={"rounded-lg border px-2.5 py-2 text-[11px] font-semibold "+(sidePanel==="comments"?"border-[#b0924e] bg-[#faf6e9] text-[#6f5827]":"border-slate-200 text-slate-600 hover:bg-slate-50")}>Commentaires</button>
           <button onClick={()=>setSidePanel(sidePanel==="history"?null:"history")} className={"rounded-lg border px-2.5 py-2 text-[11px] font-semibold "+(sidePanel==="history"?"border-[#b0924e] bg-[#faf6e9] text-[#6f5827]":"border-slate-200 text-slate-600 hover:bg-slate-50")}>Historique</button>
           <button onClick={()=>void saveEditor()} disabled={busy} className="inline-flex items-center gap-2 rounded-lg bg-[#193d2b] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"><Save className="h-4 w-4"/>{busy?"Enregistrement…":"Enregistrer"}</button>
         </div></div>
 
-        {editor.item_type==="document" && <div className="mx-auto max-w-5xl p-3 sm:p-7"><div className="mb-3 flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1.5">{[{label:"Gras",icon:<Bold/>,cmd:"bold"},{label:"Italique",icon:<Italic/>,cmd:"italic"},{label:"Souligner",icon:<Underline/>,cmd:"underline"},{label:"Barré",icon:<Strikethrough/>,cmd:"strikeThrough"},{label:"Liste",icon:<List/>,cmd:"insertUnorderedList"}].map(x=><button key={x.cmd} title={x.label} onMouseDown={e=>e.preventDefault()} onClick={()=>{docRef.current?.focus();document.execCommand(x.cmd);setDocHtml(docRef.current?.innerHTML||"");}} className="rounded-lg p-2 text-slate-600 hover:bg-white hover:shadow-sm">{x.icon}</button>)}<button onClick={()=>{docRef.current?.focus();document.execCommand("formatBlock",false,"h2");}} className="rounded-lg px-2 py-2 text-xs font-bold text-slate-600 hover:bg-white">Titre</button><button onClick={()=>{docRef.current?.focus();document.execCommand("formatBlock",false,"p");}} className="rounded-lg px-2 py-2 text-xs text-slate-600 hover:bg-white">Paragraphe</button></div><div ref={docRef} contentEditable suppressContentEditableWarning dangerouslySetInnerHTML={{__html:docHtml}} className="min-h-[65vh] rounded-xl border border-slate-200 bg-white p-6 text-[15px] leading-8 outline-none focus:border-[#b9cbbd] sm:p-12 [&_h2]:mb-3 [&_h2]:mt-5 [&_h2]:text-2xl [&_h2]:font-bold [&_p]:mb-3 [&_ul]:list-disc [&_ul]:pl-6"/></div>}
+        {editor.item_type==="document" && <div className="mx-auto max-w-5xl p-3 sm:p-7"><div className="mb-3 flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1.5">{[{label:"Gras",icon:<Bold/>,cmd:"bold"},{label:"Italique",icon:<Italic/>,cmd:"italic"},{label:"Souligner",icon:<Underline/>,cmd:"underline"},{label:"Barré",icon:<Strikethrough/>,cmd:"strikeThrough"},{label:"Liste",icon:<List/>,cmd:"insertUnorderedList"}].map(x=><button key={x.cmd} title={x.label} onMouseDown={e=>e.preventDefault()} onClick={()=>{docRef.current?.focus();document.execCommand(x.cmd);setDocHtml(docRef.current?.innerHTML||"");}} className="rounded-lg p-2 text-slate-600 hover:bg-white hover:shadow-sm">{x.icon}</button>)}<button onClick={()=>{docRef.current?.focus();document.execCommand("formatBlock",false,"h2");}} className="rounded-lg px-2 py-2 text-xs font-bold text-slate-600 hover:bg-white">Titre</button><button onClick={()=>{docRef.current?.focus();document.execCommand("formatBlock",false,"p");}} className="rounded-lg px-2 py-2 text-xs text-slate-600 hover:bg-white">Paragraphe</button></div><div ref={docRef} contentEditable suppressContentEditableWarning onInput={()=>{setDocHtml(docRef.current?.innerHTML||"");markDirty();}} dangerouslySetInnerHTML={{__html:docHtml}} className="min-h-[65vh] rounded-xl border border-slate-200 bg-white p-6 text-[15px] leading-8 outline-none focus:border-[#b9cbbd] sm:p-12 [&_h2]:mb-3 [&_h2]:mt-5 [&_h2]:text-2xl [&_h2]:font-bold [&_p]:mb-3 [&_ul]:list-disc [&_ul]:pl-6"/></div>}
 
-        {editor.item_type==="spreadsheet" && <div className="p-3"><div className="mb-2 flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"><span className="w-12 text-xs font-bold text-slate-500">{activeCell}</span><span className="text-slate-300">fx</span><input value={grid[selectedCell.row]?.[selectedCell.col]||""} onChange={e=>setGrid(old=>old.map((row,r)=>row.map((v,col)=>r===selectedCell.row&&col===selectedCell.col?e.target.value:v)))} className="min-w-0 flex-1 bg-transparent text-sm outline-none" placeholder="Valeur ou formule, ex. =SUM(A1:A5)"/></div><div className="max-h-[68vh] overflow-auto rounded-lg border border-slate-200"><table className="border-collapse text-xs"><thead className="sticky top-0 z-10 bg-slate-100"><tr><th className="sticky left-0 min-w-9 border border-slate-200 bg-slate-100 p-2"></th>{Array.from({length:10},(_,c)=><th key={c} className="min-w-28 border border-slate-200 px-2 py-2 font-semibold text-slate-500">{columnName(c)}</th>)}</tr></thead><tbody>{grid.map((row,r)=><tr key={r}><th className="sticky left-0 border border-slate-200 bg-slate-100 px-2 text-slate-500">{r+1}</th>{row.map((value,col)=><td key={col} className={"border border-slate-200 p-0 "+(activeCell===columnName(col)+(r+1)?"ring-2 ring-inset ring-[#b0924e]":"")}><input aria-label={columnName(col)+(r+1)} value={value.startsWith("=")?cellValue(value,grid):value} onFocus={()=>setActiveCell(columnName(col)+(r+1))} onChange={e=>setGrid(old=>old.map((line,ri)=>line.map((v,ci)=>ri===r&&ci===col?e.target.value:v)))} className="h-9 w-full min-w-28 bg-transparent px-2 outline-none focus:bg-amber-50"/><span className="sr-only">{cellValue(value,grid)}</span></td>)}</tr>)}</tbody></table></div><p className="mt-2 text-[10px] text-slate-400">Formules disponibles : =SUM(A1:A5), =AVERAGE(A1:A5), =MIN(...), =MAX(...), =COUNT(...) et opérations simples entre deux cellules.</p></div>}
+        {editor.item_type==="spreadsheet" && <div className="p-3"><div className="mb-2 flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"><span className="w-12 text-xs font-bold text-slate-500">{activeCell}</span><span className="text-slate-300">fx</span><input value={grid[selectedCell.row]?.[selectedCell.col]||""} onChange={e=>setGrid(old=>old.map((row,r)=>row.map((v,col)=>r===selectedCell.row&&col===selectedCell.col?e.target.value:v)));markDirty()} className="min-w-0 flex-1 bg-transparent text-sm outline-none" placeholder="Valeur ou formule, ex. =SUM(A1:A5)"/></div><div className="max-h-[68vh] overflow-auto rounded-lg border border-slate-200"><table className="border-collapse text-xs"><thead className="sticky top-0 z-10 bg-slate-100"><tr><th className="sticky left-0 min-w-9 border border-slate-200 bg-slate-100 p-2"></th>{Array.from({length:10},(_,c)=><th key={c} className="min-w-28 border border-slate-200 px-2 py-2 font-semibold text-slate-500">{columnName(c)}</th>)}</tr></thead><tbody>{grid.map((row,r)=><tr key={r}><th className="sticky left-0 border border-slate-200 bg-slate-100 px-2 text-slate-500">{r+1}</th>{row.map((value,col)=><td key={col} className={"border border-slate-200 p-0 "+(activeCell===columnName(col)+(r+1)?"ring-2 ring-inset ring-[#b0924e]":"")}><input aria-label={columnName(col)+(r+1)} value={value.startsWith("=")?cellValue(value,grid):value} onFocus={()=>setActiveCell(columnName(col)+(r+1))} onChange={e=>setGrid(old=>old.map((line,ri)=>line.map((v,ci)=>ri===r&&ci===col?e.target.value:v)));markDirty()} className="h-9 w-full min-w-28 bg-transparent px-2 outline-none focus:bg-amber-50"/><span className="sr-only">{cellValue(value,grid)}</span></td>)}</tr>)}</tbody></table></div><p className="mt-2 text-[10px] text-slate-400">Formules disponibles : =SUM(A1:A5), =AVERAGE(A1:A5), =MIN(...), =MAX(...), =COUNT(...) et opérations simples entre deux cellules.</p></div>}
 
-        {editor.item_type==="presentation" && <div className="grid min-h-[70vh] gap-3 bg-[#f4f5f3] p-3 md:grid-cols-[180px_minmax(0,1fr)]"><aside className="space-y-2">{slides.map((slide,i)=><button key={i} onClick={()=>setActiveSlide(i)} className={"w-full rounded-lg border p-2 text-left "+(activeSlide===i?"border-[#b0924e] bg-white shadow-sm":"border-slate-200 bg-white/60")}><span className="mb-1 block text-[10px] text-slate-400">Diapositive {i+1}</span><span className="block truncate text-xs font-semibold">{slide.title||"Sans titre"}</span></button>)}<button onClick={()=>{setSlides(old=>[...old,{title:"Nouvelle diapositive",body:"Votre contenu"}]);setActiveSlide(slides.length);}} className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 p-2 text-xs text-slate-500 hover:bg-white"><Plus className="h-3 w-3"/> Ajouter</button></aside><div className="flex min-w-0 flex-col items-center justify-center rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><div className="aspect-video w-full max-w-4xl rounded-lg border border-slate-200 bg-white p-6 shadow-inner sm:p-12"><input value={slides[activeSlide]?.title||""} onChange={e=>setSlides(old=>old.map((s,i)=>i===activeSlide?{...s,title:e.target.value}:s))} className="w-full border-b border-transparent bg-transparent text-xl font-bold outline-none focus:border-slate-200 sm:text-3xl" placeholder="Titre de la diapositive"/><textarea value={slides[activeSlide]?.body||""} onChange={e=>setSlides(old=>old.map((s,i)=>i===activeSlide?{...s,body:e.target.value}:s))} className="mt-6 h-[55%] w-full resize-none bg-transparent text-sm leading-7 text-slate-600 outline-none sm:text-lg" placeholder="Ajoutez le contenu de la diapositive"/></div><div className="mt-3 flex w-full max-w-4xl justify-end"><button onClick={()=>{if(slides.length>1){setSlides(old=>old.filter((_,i)=>i!==activeSlide));setActiveSlide(Math.max(0,activeSlide-1));}}} className="rounded-lg px-3 py-2 text-xs text-rose-600 hover:bg-rose-50">Supprimer la diapositive</button></div></div></div>}
+        {editor.item_type==="presentation" && <div className="grid min-h-[70vh] gap-3 bg-[#f4f5f3] p-3 md:grid-cols-[180px_minmax(0,1fr)]"><aside className="space-y-2">{slides.map((slide,i)=><button key={i} onClick={()=>setActiveSlide(i)} className={"w-full rounded-lg border p-2 text-left "+(activeSlide===i?"border-[#b0924e] bg-white shadow-sm":"border-slate-200 bg-white/60")}><span className="mb-1 block text-[10px] text-slate-400">Diapositive {i+1}</span><span className="block truncate text-xs font-semibold">{slide.title||"Sans titre"}</span></button>)}<button onClick={()=>{setSlides(old=>[...old,{title:"Nouvelle diapositive",body:"Votre contenu"}]);setActiveSlide(slides.length);}} className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 p-2 text-xs text-slate-500 hover:bg-white"><Plus className="h-3 w-3"/> Ajouter</button></aside><div className="flex min-w-0 flex-col items-center justify-center rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><div className="aspect-video w-full max-w-4xl rounded-lg border border-slate-200 bg-white p-6 shadow-inner sm:p-12"><input value={slides[activeSlide]?.title||""} onChange={e=>setSlides(old=>old.map((s,i)=>i===activeSlide?{...s,title:e.target.value}:s));markDirty()} className="w-full border-b border-transparent bg-transparent text-xl font-bold outline-none focus:border-slate-200 sm:text-3xl" placeholder="Titre de la diapositive"/><textarea value={slides[activeSlide]?.body||""} onChange={e=>setSlides(old=>old.map((s,i)=>i===activeSlide?{...s,body:e.target.value}:s));markDirty()} className="mt-6 h-[55%] w-full resize-none bg-transparent text-sm leading-7 text-slate-600 outline-none sm:text-lg" placeholder="Ajoutez le contenu de la diapositive"/></div><div className="mt-3 flex w-full max-w-4xl justify-end"><button onClick={()=>{if(slides.length>1){setSlides(old=>old.filter((_,i)=>i!==activeSlide));setActiveSlide(Math.max(0,activeSlide-1));}}} className="rounded-lg px-3 py-2 text-xs text-rose-600 hover:bg-rose-50">Supprimer la diapositive</button></div></div></div>}
         {sidePanel && <aside className="border-t border-slate-200 bg-[#fbfcfb] p-3 sm:p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <div><h3 className="text-sm font-bold">{sidePanel === "comments" ? "Commentaires du document" : "Historique des versions"}</h3><p className="text-[10px] text-slate-500">{sidePanel === "comments" ? "Notes internes liées à ce document." : "Les états précédents sont conservés à chaque enregistrement."}</p></div>
+            <div><h3 className="text-sm font-bold">{sidePanel === "comments" ? "Commentaires du document" : sidePanel === "history" ? "Historique des versions" : "Partager ce document"}</h3><p className="text-[10px] text-slate-500">{sidePanel === "comments" ? "Notes internes liées à ce document." : sidePanel === "history" ? "Les états précédents sont conservés à chaque enregistrement." : "Accès réservé aux adresses professionnelles LT GROUP."}</p></div>
             <button onClick={()=>setSidePanel(null)} aria-label="Fermer le panneau" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"><X className="h-4 w-4"/></button>
           </div>
-          {sidePanel === "comments" ? <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(240px,.65fr)]">
+          {sidePanel === "sharing" ? <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(260px,.8fr)]"><div className="space-y-2">{members.length ? members.map(member=><div key={member.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5"><div className="min-w-0"><strong className="block truncate text-xs">{member.member_email}</strong><span className="text-[10px] text-slate-400">{member.permission==="editor"?"Peut modifier":"Lecture seule"} · {new Date(member.created_at).toLocaleDateString("fr-FR")}</span></div><button onClick={()=>void revokeMember(member)} className="rounded-lg border border-rose-200 px-2.5 py-1.5 text-[10px] font-semibold text-rose-700 hover:bg-rose-50">Retirer</button></div>) : <p className="rounded-xl border border-dashed border-slate-200 p-5 text-center text-xs text-slate-400">Aucun collaborateur invité.</p>}</div><div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3"><label className="block text-[11px] font-semibold text-slate-600">Adresse professionnelle</label><input type="email" value={shareEmail} onChange={event=>setShareEmail(event.target.value)} placeholder="nom@ltgroup-ci.com" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-[#b0924e]"/><select value={sharePermission} onChange={event=>setSharePermission(event.target.value as "viewer"|"editor")} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs"><option value="editor">Peut modifier</option><option value="viewer">Lecture seule</option></select><button onClick={()=>void inviteMember()} disabled={!shareEmail.trim()} className="w-full rounded-lg bg-[#193d2b] px-3 py-2.5 text-xs font-semibold text-white disabled:opacity-40">Partager le document</button><p className="text-[10px] leading-4 text-slate-400">Le destinataire doit se connecter à LT Mail avec cette adresse pour accéder au document partagé.</p></div></div> : sidePanel === "comments" ? <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(240px,.65fr)]">
             <div className="max-h-56 space-y-2 overflow-y-auto">
               {comments.length ? comments.map(comment=><article key={comment.id} className="rounded-xl border border-slate-200 bg-white p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-[11px]">{comment.author_email}</strong><time className="text-[10px] text-slate-400">{new Date(comment.created_at).toLocaleString("fr-FR")}</time></div><p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-slate-700">{comment.body}</p></article>) : <p className="rounded-xl border border-dashed border-slate-200 p-5 text-center text-xs text-slate-400">Aucun commentaire pour le moment.</p>}
             </div>
