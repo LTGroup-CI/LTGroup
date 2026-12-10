@@ -67,3 +67,12 @@ Répartition des contenus :
 - [x] Ajouter un raccourci Messagerie professionnelle dans la navigation admin.
 - [x] Ne jamais collecter ni stocker les mots de passe des boîtes dans LT GROUP.
 - [ ] Confirmer avec TPEcloud le DNS, le certificat TLS et le service webmail ; tester chaque boîte avec son titulaire.
+
+
+## Workflow Git et synchronisation Lovable
+
+- Dépôt officiel : \`LTGroup-CI/LTGroup\`.
+- Branche de travail et de référence unique : \`main\`.
+- Toute modification doit être intégrée directement à \`main\` après vérification ; ne pas créer de nouvelle branche ni remplacer le contenu de \`main\` par une copie ancienne.
+- Avant toute synchronisation depuis Lovable, récupérer la dernière version de \`main\` et préserver les modifications enregistrées qui ne sont pas encore intégrées.
+- Dans les paramètres Git de Lovable, sélectionner \`main\` comme branche synchronisée. Les anciennes branches \`lovable-sync*\` et \`refonte-immersive-2026\` sont en retard sur \`main\` et ne doivent pas être fusionnées en bloc.
