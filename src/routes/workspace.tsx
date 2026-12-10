@@ -7,8 +7,9 @@ import mammoth from "mammoth/mammoth.browser";
 import ExcelJS from "exceljs";
 import { ArrowLeft, Bold, FilePlus2, FileSpreadsheet, FileText, Folder, FolderPlus, HardDrive, Italic, List, LoaderCircle, Plus, Presentation, Save, Share2, Strikethrough, Underline, Users, RefreshCw, X } from "lucide-react";
 
+import { Mail, CalendarDays, Video, BriefcaseBusiness } from "lucide-react";
 
-import { Mail, CalendarDays, Video, BriefcaseBusiness, HardDrive } from "lucide-react";export const Route = createFileRoute("/workspace")({ validateSearch: (search: Record<string, unknown>) => ({ item: typeof search["item"] === "string" ? search["item"] : undefined }), component: WorkspacePage });
+export const Route = createFileRoute("/workspace")({ validateSearch: (search: Record<string, unknown>) => ({ item: typeof search["item"] === "string" ? search["item"] : undefined }), component: WorkspacePage });
 
 type ItemType = "folder" | "document" | "spreadsheet" | "presentation" | "file";
 type WorkspaceItem = {
