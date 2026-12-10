@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { workspaceCreate, workspaceDelete, workspaceGet, workspaceList, workspaceSave, driveDownload, workspaceVersionList, workspaceVersionRestore, workspaceCommentList, workspaceCommentCreate, workspaceMemberList, workspaceMemberInvite, workspaceMemberRevoke, workspacePresenceHeartbeat, workspacePresenceList } from "@/lib/workspace.functions";
 import { evaluateFormula } from "@/lib/spreadsheet";
+import { importExcelWorkbook } from "@/lib/office-import";
 import mammoth from "mammoth/mammoth.browser";
 import ExcelJS from "exceljs";
 import { ArrowLeft, Bold, FilePlus2, FileSpreadsheet, FileText, Folder, FolderPlus, HardDrive, Italic, List, LoaderCircle, Plus, Presentation, Save, Share2, Strikethrough, Underline, Users, RefreshCw, X } from "lucide-react";
@@ -251,25 +252,7 @@ function WorkspacePage() {
         setNotice("Document Word importé. Vérifiez sa mise en page avant diffusion.");
       } else if (extension === "xlsx" || extension === "xlsm") {
         setProgress("Lecture du classeur Excel…");
-        const workbook = new ExcelJS.Workbook();
-        await workbook.xlsx.load(await file.arrayBuffer());
-        if (!workbook.worksheets.length) throw new Error("Le classeur ne contient aucune feuille exploitable.");
-        const importedSheets: SheetData[] = workbook.worksheets.map((sheet) => {
-          const rowCount = Math.min(Math.max(sheet.rowCount, 18), 200);
-          const columnCount = Math.min(Math.max(sheet.columnCount, 10), 26);
-          const cells: CellGrid = Array.from({ length: rowCount }, (_, rowIndex) =>
-            Array.from({ length: columnCount }, (_, columnIndex) => {
-              const value = sheet.getCell(rowIndex + 1, columnIndex + 1).value;
-              if (value === null || value === undefined) return "";
-              if (typeof value === "object" && "formula" in value) return "=" + String(value.formula);
-              if (typeof value === "object" && "richText" in value) return value.richText.map((part) => part.text).join("");
-              if (value instanceof Date) return value.toISOString().slice(0, 10);
-              if (typeof value === "object" && "text" in value) return String(value.text);
-              return String(value);
-            }),
-          );
-          return { name: sheet.name, cells };
-        });
+        const importedSheets = await importExcelWorkbook(await file.arrayBuffer());
         const cells = importedSheets[0]!.cells;
         const item = await workspaceCreate({ data: {
           token, name: file.name.replace(/\.(xlsx|xlsm)$/i, ""), item_type: "spreadsheet",
