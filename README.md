@@ -84,9 +84,13 @@ Répartition des contenus :
 - [x] Ajouter la navigation Mail, Agenda, Visio, Espace de travail et Drive dans les espaces concernés.
 - [x] Créer la table additive `workspace_items` et le bucket privé Supabase Storage `lt-drive`.
 - [x] Ajouter les fonctions serveur protégées par session LT Mail pour créer, lister, enregistrer, renommer, supprimer, téléverser et télécharger les éléments.
-- [x] Ajouter les premiers éditeurs internes : texte enrichi simple, grille de calcul avec fonctions de base et diapositives élémentaires.
-- [x] Ajouter le Drive avec dossiers, import, prévisualisation image/PDF/vidéo et téléchargement.
+- [x] Ajouter les premiers éditeurs internes : texte enrichi, grille de calcul et diapositives élémentaires.
+- [x] Raccorder l'import Word (.docx) via Mammoth et Excel (.xlsx/.xlsm) via ExcelJS depuis Workspace et LT Drive.
+- [x] Ajouter un moteur de formules local (opérations, plages, fonctions statistiques, logiques et texte) avec tests Vitest et commande CI dédiée.
+- [x] Ajouter commentaires et historique des versions avec restauration ; migration additive appliquée à Supabase le 10 décembre 2026.
+- [x] Ajouter un écran de progression, le menu « Créer » et une barre d'accès compacte dans Workspace.
+- [x] Faire respecter l'appartenance du compte LT Mail sur les opérations Workspace/Drive côté serveur.
+- [ ] Mettre en place une véritable coédition simultanée (CRDT/OT + présence temps réel) et le partage sécurisé entre collaborateurs ; les commentaires et versions actuels ne constituent pas de la coédition.
 - [ ] Étendre les limites de téléversement et mettre en place les téléversements signés pour les fichiers volumineux.
-- [ ] Ajouter permissions granulaires, partage par lien, commentaires et coédition temps réel.
 - [ ] Intégrer un moteur bureautique complet compatible DOCX/XLSX/PPTX (OnlyOffice ou Collabora) après validation de l'hébergement dédié et de la configuration de sécurité.
-- [ ] Vérifier l'ensemble sur le site de production après déploiement Vercel.
+- [ ] Vérifier les imports, commentaires, restaurations et parcours Mail/Drive sur le site de production après déploiement Vercel.
