@@ -94,6 +94,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "description", content: SITE_DESCRIPTION },
       { name: "author", content: "LT GROUP — Light Terra Group" },
       { name: "application-name", content: SITE_NAME },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "LTG_Comm" },
       { name: "keywords", content: "LIGHT TERRA GROUP SARL, LIGHT TERRA GROUP, LT GROUP, LTGroup, LT Groupe, Light Terra Group Côte d’Ivoire, LT GROUP Côte d’Ivoire, entreprise ivoirienne, entreprise à Abidjan, Cocody, Akouédo, immobilier en Côte d’Ivoire, foncier en Côte d’Ivoire, aménagement foncier, aménagement de terrains, lotissement, viabilisation de terrains, achat de terrain à Abidjan, vente de terrains en Côte d’Ivoire, commercialisation foncière, promotion immobilière, BTP Côte d’Ivoire, entreprise BTP Abidjan, travaux publics, VRD, voirie et réseaux divers, construction de bâtiments, construction immobilière, hydraulique, adduction d’eau potable, électrification, infrastructures électriques, topographie, études techniques, projets immobiliers, projets fonciers, Côte d’Ivoire, CI" },
       { name: "robots", content: "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" },
       { name: "theme-color", content: "#000000" },
@@ -123,7 +126,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "stylesheet", href: appCss },
       { rel: "icon", href: FAVICON_URL, type: "image/png" },
       { rel: "shortcut icon", href: FAVICON_URL, type: "image/png" },
-      { rel: "apple-touch-icon", href: FAVICON_URL },
+      { rel: "apple-touch-icon", href: "/media/logo.png?v=5", sizes: "512x512" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
     ],
     });
   },
@@ -207,6 +211,13 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useEffect(() => {
+    if ("serviceWorker" in navigator && window.isSecureContext) {
+      void navigator.serviceWorker.register("/ltg-comm-sw.js", { scope: "/" }).catch((error) => {
+        console.warn("LTG_Comm : enregistrement PWA indisponible", error);
+      });
+    }
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>
