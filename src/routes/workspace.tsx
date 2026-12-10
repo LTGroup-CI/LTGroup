@@ -97,8 +97,8 @@ function WorkspacePage() {
   const openItem = (item: WorkspaceItem) => {
     setEditor(item); setRename(item.name);
     if (item.item_type === "document") setDocHtml(String(item.content?.["html"] || "<p></p>"));
-    if (item.item_type === "spreadsheet") setGrid(Array.isArray(item.content?.["cells"]) ? item.content.cells as CellGrid : emptyGrid());
-    if (item.item_type === "presentation") { const data = Array.isArray(item.content?.["slides"]) ? item.content.slides as Slide[] : initialSlides; setSlides(data); setActiveSlide(0); }
+    if (item.item_type === "spreadsheet") setGrid(Array.isArray(item.content?.["cells"]) ? item.content["cells"] as CellGrid : emptyGrid());
+    if (item.item_type === "presentation") { const data = Array.isArray(item.content?.["slides"]) ? item.content["slides"] as Slide[] : initialSlides; setSlides(data); setActiveSlide(0); }
     setNotice("");
   };
 
