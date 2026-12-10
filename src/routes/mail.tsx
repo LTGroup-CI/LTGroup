@@ -424,9 +424,9 @@ function MailWorkspace() {
           <div className="mx-2 hidden h-7 w-px bg-slate-200 sm:block" />
           <div className="relative hidden w-[min(34vw,430px)] md:block"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Rechercher dans les messages…" className="h-10 w-full rounded-xl bg-[#f3f6f3] pl-9 pr-4 text-xs outline-none ring-1 ring-transparent focus:bg-white focus:ring-[#b9cbbd]" /></div>
         </div>
-        <nav className="hidden items-center gap-1 rounded-xl bg-[#f2f5f2] p-1 lg:flex">
-          <a href="/mail" className="flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-[11px] font-semibold text-[#24543b] shadow-sm"><Mail className="h-4 w-4"/> Mail</a>
-          <a href="/agenda" className="flex items-center gap-2 rounded-lg px-3 py-2 text-[11px] font-medium text-slate-500 hover:bg-white"><CalendarDays className="h-4 w-4"/> Agenda</a>
+        <nav className="flex shrink-0 items-center gap-0.5 rounded-xl bg-[#f2f5f2] p-0.5">
+          <a href="/mail" className="flex items-center gap-1 rounded-lg bg-white px-1.5 py-2 text-[10px] font-semibold text-[#24543b] shadow-sm sm:px-2.5 sm:text-[11px]"><Mail className="h-4 w-4"/> Mail</a>
+          <a href="/agenda" className="flex items-center gap-1 rounded-lg px-1.5 py-2 text-[10px] font-medium text-slate-500 hover:bg-white sm:px-2.5 sm:text-[11px]"><CalendarDays className="h-4 w-4"/> Agenda</a>
           <a href="/reunion" className="flex items-center gap-2 rounded-lg px-3 py-2 text-[11px] font-medium text-slate-500 hover:bg-white"><Video className="h-4 w-4"/> Visio</a>
         </nav>
         <div className="flex items-center gap-2 sm:gap-3">
