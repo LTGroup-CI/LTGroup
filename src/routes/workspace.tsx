@@ -102,7 +102,7 @@ function WorkspacePage() {
     void workspaceGet({ data: { token, id: itemId } })
       .then(async (value) => {
         const item = value as WorkspaceItem;
-        if (item.item_type === "file" && /\\.(docx|xlsx|xlsm)$/i.test(item.name)) {
+        if (item.item_type === "file" && /\.(docx|xlsx|xlsm)$/i.test(item.name)) {
           setBusy(true);
           setProgress("Ouverture du fichier Office depuis LT Drive…");
           try {
@@ -141,7 +141,7 @@ function WorkspacePage() {
         const result = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() });
         const html = cleanEditorHtml(result.value || "<p></p>");
         const item = await workspaceCreate({ data: {
-          token, name: file.name.replace(/\\.docx$/i, ""), item_type: "document",
+          token, name: file.name.replace(/\.docx$/i, ""), item_type: "document",
           parent_id: null, content: { html, importedFrom: file.name, importWarnings: result.messages.map((message) => message.message) },
         } }) as WorkspaceItem;
         await load();
@@ -167,7 +167,7 @@ function WorkspacePage() {
           }),
         );
         const item = await workspaceCreate({ data: {
-          token, name: file.name.replace(/\\.(xlsx|xlsm)$/i, ""), item_type: "spreadsheet",
+          token, name: file.name.replace(/\.(xlsx|xlsm)$/i, ""), item_type: "spreadsheet",
           parent_id: null, content: { cells, importedFrom: file.name, sourceSheet: sheet.name },
         } }) as WorkspaceItem;
         await load();
@@ -211,7 +211,7 @@ function WorkspacePage() {
       </nav>
       <div className="flex items-center gap-2">
         <input ref={importInputRef} type="file" accept=".docx,.xlsx,.xlsm" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void importOfficeFile(file); }} />
-        <button onClick={() => importInputRef.current?.click()} className="hidden rounded-lg border border-[#d5e0d6] bg-white px-3 py-2 text-xs font-semibold text-[#315d42] hover:bg-[#f8faf8] sm:inline-flex">Importer Word / Excel</button>
+        <button onClick={() => importInputRef.current?.click()} className="inline-flex rounded-lg border border-[#d5e0d6] bg-white px-2.5 py-2 text-[11px] font-semibold text-[#315d42] hover:bg-[#f8faf8] sm:px-3 sm:text-xs">Importer Word / Excel</button>
         <details className="relative">
           <summary className="cursor-pointer list-none rounded-lg bg-[#193d2b] px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#28583c]">+ Créer</summary>
           <div className="absolute right-0 top-full z-50 mt-2 w-52 rounded-xl border border-[#dce7dd] bg-white p-1.5 shadow-xl">
