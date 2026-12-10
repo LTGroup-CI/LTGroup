@@ -258,8 +258,10 @@ export const mailSend = createServerFn({ method: "POST" })
     const recipients = data.to.split(/[;,]+/).map((x) => x.trim()).filter(Boolean);
     try {
       const bodyHtml = "<div style=\"font-family:Arial,sans-serif;font-size:14px;line-height:1.7;color:#24352b;white-space:pre-wrap\">" + escapeHtml(data.body) + "</div>";
-      const signatureHtml = data.signature?.trim()
-        ? "<div style=\"margin-top:22px;padding-top:14px;border-top:1px solid #e4e9e4;font-family:Arial,sans-serif;font-size:12px;line-height:1.7;color:#42564a;white-space:pre-wrap\">" + escapeHtml(data.signature) + "</div>"
+      const photoMatch = data.signaturePhoto?.match(/^data:image\\/(png|jpeg|jpg|gif|webp);base64,([A-Za-z0-9+/=]+)$/);
+      const photoHtml = photoMatch ? "<img src=\"cid:ltmail-signature-photo\" alt=\"Signature\" width=\"64\" style=\"display:block;width:64px;height:64px;object-fit:cover;border-radius:8px;margin-bottom:8px\" />" : "";
+      const signatureHtml = data.signature?.trim() || photoMatch
+        ? "<div style=\"margin-top:22px;padding-top:14px;border-top:1px solid #e4e9e4;font-family:Arial,sans-serif;font-size:12px;line-height:1.7;color:#42564a;white-space:pre-wrap\">" + photoHtml + escapeHtml(data.signature || "") + "</div>"
         : "";
       const attachments = (data.attachments || []).map((file) => ({
         filename: file.filename,
