@@ -577,6 +577,91 @@ export type Database = {
         }
         Relationships: []
       }
+      meeting_participants: {
+        Row: {
+          created_at: string
+          display_name: string | null
+          email: string
+          id: string
+          invitation_status: string
+          invited_at: string | null
+          joined_at: string | null
+          room_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          display_name?: string | null
+          email: string
+          id?: string
+          invitation_status?: string
+          invited_at?: string | null
+          joined_at?: string | null
+          room_id: string
+        }
+        Update: {
+          created_at?: string
+          display_name?: string | null
+          email?: string
+          id?: string
+          invitation_status?: string
+          invited_at?: string | null
+          joined_at?: string | null
+          room_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meeting_participants_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "meeting_rooms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      meeting_rooms: {
+        Row: {
+          created_at: string
+          created_by_email: string
+          description: string | null
+          ends_at: string | null
+          id: string
+          meeting_url: string
+          room_code: string
+          starts_at: string | null
+          status: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by_email: string
+          description?: string | null
+          ends_at?: string | null
+          id?: string
+          meeting_url: string
+          room_code: string
+          starts_at?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by_email?: string
+          description?: string | null
+          ends_at?: string | null
+          id?: string
+          meeting_url?: string
+          room_code?: string
+          starts_at?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       messages: {
         Row: {
           admin_reply: string | null
@@ -857,6 +942,7 @@ export type Database = {
         Row: {
           all_day: boolean
           assigned_to: string | null
+          attendees: string[]
           created_at: string
           created_by: string
           description: string | null
@@ -865,6 +951,9 @@ export type Database = {
           item_type: string
           location: string | null
           meeting_url: string | null
+          priority: string
+          recurrence_rule: string | null
+          reminder_minutes: number | null
           starts_at: string
           status: string
           title: string
@@ -874,6 +963,7 @@ export type Database = {
         Insert: {
           all_day?: boolean
           assigned_to?: string | null
+          attendees?: string[]
           created_at?: string
           created_by?: string
           description?: string | null
@@ -882,6 +972,9 @@ export type Database = {
           item_type: string
           location?: string | null
           meeting_url?: string | null
+          priority?: string
+          recurrence_rule?: string | null
+          reminder_minutes?: number | null
           starts_at: string
           status?: string
           title: string
@@ -890,6 +983,7 @@ export type Database = {
         Update: {
           all_day?: boolean
           assigned_to?: string | null
+          attendees?: string[]
           created_at?: string
           created_by?: string
           description?: string | null
@@ -898,6 +992,9 @@ export type Database = {
           item_type?: string
           location?: string | null
           meeting_url?: string | null
+          priority?: string
+          recurrence_rule?: string | null
+          reminder_minutes?: number | null
           starts_at?: string
           status?: string
           title?: string

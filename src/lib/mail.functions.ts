@@ -439,7 +439,8 @@ export const agendaCreate = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const session = openSession(data.token);
     const db = getAgendaClient(data.token);
-    const { token: _token, ...item } = data;
+    const { token: _token, attendees: rawAttendees, ...item } = data;
+    const attendeeList: string[] = (rawAttendees || []).map((email: string) => email.toLowerCase());
     let meetingCode: string | null = null;
     let meetingUrl = item.meeting_url || null;
     if (item.item_type === "meeting" && !meetingUrl) {
@@ -458,7 +459,7 @@ export const agendaCreate = createServerFn({ method: "POST" })
       if (roomError || !createdRoom) throw new Error("Impossible de préparer la salle de visioconférence.");
       const inviteEmails = (item.attendees || []).map((email) => email.toLowerCase());
       if (inviteEmails.length) {
-        const { error: participantError } = await db.from("meeting_participants").upsert(inviteEmails.map((email) => ({ room_id: createdRoom.id, email, invitation_status: "pending" })), { onConflict: "room_id,email" });
+        const { error: participantError } = await db.from("meeting_participants").upsert(inviteEmails.map((email: string) => ({ room_id: createdRoom.id, email, invitation_status: "pending" })), { onConflict: "room_id,email" });
         if (participantError) throw new Error("La salle est créée, mais les participants n'ont pas pu être enregistrés.");
       }
     }
@@ -466,7 +467,7 @@ export const agendaCreate = createServerFn({ method: "POST" })
     if (error || !created) throw new Error("Impossible d'enregistrer cet élément dans l'agenda.");
     let invitationsSent = 0;
     let invitationError: string | null = null;
-    const attendees = (item.attendees || []).map((email) => email.toLowerCase());
+    const attendees = attendeeList;
     if (attendees.length) {
       let transport: Awaited<ReturnType<typeof connectSmtp>> | null = null;
       try {
