@@ -570,3 +570,24 @@ main > section.reveal { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .admin-shell main button, .admin-shell main table tbody tr { transition: none; }
 }
+
+/* LT GROUP — contraste structurel renforcé dans les espaces de travail. */
+.ltmail .border, .ltmail [class*="border-b"], .ltmail [class*="border-r"], .ltmail [class*="border-t"], .ltmail [class*="border-l"] {
+  border-color: #aeb8b1 !important;
+}
+.ltmail input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.ltmail textarea, .ltmail select {
+  border: 1.5px solid #87948b !important;
+}
+.ltmail .border-b-\\[3px\\] { border-bottom-width: 3px !important; }
+.admin-shell main .border, .admin-shell main [class*="border-b"], .admin-shell main [class*="border-r"], .admin-shell main [class*="border-t"] {
+  border-color: #aeb8b1;
+}
+.admin-shell main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.admin-shell main select, .admin-shell main textarea {
+  border-color: #87948b !important;
+}
+.admin-shell main button:focus-visible, .ltmail button:focus-visible {
+  outline: 2px solid #293b30;
+  outline-offset: 2px;
+}
