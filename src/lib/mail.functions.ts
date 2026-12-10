@@ -142,7 +142,7 @@ async function readMessages(session: Session, folderLabel: string) {
     const uids = await client.search({ all: true }, { uid: true });
     const recent = uids.slice(-100).reverse();
     const fetched = recent.length
-      ? await client.fetchAll(recent, { uid: true, envelope: true, flags: true, internalDate: true, source: true }, { uid: true })
+      ? await client.fetchAll(recent, { envelope: true, flags: true, internalDate: true, source: true }, { uid: true })
       : [];
     const messages = await Promise.all(fetched.map(async (item) => {
       const parsed = item.source ? await simpleParser(item.source) : null;
@@ -239,11 +239,12 @@ const sendSchema = tokenSchema.extend({
   subject: z.string().max(998),
   body: z.string().max(100000),
   signature: z.string().max(10000).optional(),
+  signaturePhoto: z.string().max(2 * 1024 * 1024).optional(),
   attachments: z.array(z.object({
     filename: z.string().max(255),
     contentType: z.string().max(150),
-    content: z.string().max(12 * 1024 * 1024),
-  })).max(10).optional(),
+    content: z.string().max(5 * 1024 * 1024),
+  })).max(10).optional().refine((files) => (files || []).reduce((sum, file) => sum + file.content.length, 0) <= 4 * 1024 * 1024, "Les pièces jointes ne doivent pas dépasser 3 Mo au total."),
 });
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] || char);
@@ -265,6 +266,7 @@ export const mailSend = createServerFn({ method: "POST" })
         content: Buffer.from(file.content, "base64"),
         contentType: file.contentType,
       }));
+      if (photoMatch) attachments.push({ filename: "signature-photo." + (photoMatch[1] === "jpeg" ? "jpg" : photoMatch[1]), content: Buffer.from(photoMatch[2], "base64"), contentType: "image/" + photoMatch[1], cid: "ltmail-signature-photo" } as any);
       const options = {
         from: { name: "LIGHT TERRA GROUP SARL", address: session.email },
         to: recipients,
