@@ -4,7 +4,7 @@ import {
   Archive, ArrowLeft, ArrowRight, AtSign, Check, ChevronDown, ChevronLeft, ChevronRight,
   CircleHelp, Forward, Inbox, LogOut, Mail, MailPlus, Menu, MoreHorizontal, Paperclip, PenLine,
   RefreshCw, Reply, Search, Send, Settings2, ShieldCheck, Signature, Star, Trash2, UserRound,
-  X, ImagePlus, Eye, EyeOff, Copy,
+  X, ImagePlus, Eye, EyeOff, Copy, Smartphone,
 } from "lucide-react";
 
 export const Route = createFileRoute("/mail")({
