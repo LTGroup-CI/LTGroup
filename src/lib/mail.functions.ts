@@ -5,6 +5,7 @@ import { ImapFlow } from "imapflow";
 import nodemailer from "nodemailer";
 import MailComposer from "nodemailer/lib/mail-composer";
 import { simpleParser } from "mailparser";
+import { createClient } from "@supabase/supabase-js";
 
 const IMAP_HOST = process.env["LTMAIL_IMAP_HOST"] || "mail.ltgroup-ci.com";
 const SMTP_HOST = process.env["LTMAIL_SMTP_HOST"] || "mail.ltgroup-ci.com";
@@ -398,4 +399,51 @@ export const mailContacts = createServerFn({ method: "POST" })
       }
       return { contacts: [...contacts.values()].sort((a, b) => a.name.localeCompare(b.name, "fr")) };
     } finally { await client.logout().catch(() => undefined); }
+  });
+
+
+const agendaItemSchema = z.object({
+  token: z.string().min(30).max(4096),
+  title: z.string().trim().min(1).max(180),
+  item_type: z.enum(["meeting", "event", "task"]),
+  description: z.string().max(5000).optional(),
+  starts_at: z.string().datetime(),
+  ends_at: z.string().datetime().nullable().optional(),
+  location: z.string().max(300).optional(),
+  meeting_url: z.string().url().max(2000).nullable().optional(),
+  assigned_to: z.string().max(255).optional(),
+});
+const agendaTokenSchema = tokenSchema.extend({ from: z.string().datetime(), to: z.string().datetime() });
+function getAgendaClient(token: string) {
+  const session = openSession(token);
+  if (!session.email.toLowerCase().endsWith("@ltgroup-ci.com")) throw new Error("Accès réservé aux comptes LT GROUP.");
+  const url = process.env["SUPABASE_URL"];
+  const key = process.env["SUPABASE_SERVICE_ROLE_KEY"];
+  if (!url || !key) throw new Error("Le service Agenda n'est pas encore configuré.");
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+export const agendaList = createServerFn({ method: "POST" })
+  .validator((data: unknown) => agendaTokenSchema.parse(data))
+  .handler(async ({ data }) => {
+    const db = getAgendaClient(data.token);
+    const { data: items, error } = await db.from("team_agenda_items").select("*").gte("starts_at", data.from).lt("starts_at", data.to).order("starts_at");
+    if (error) throw new Error("Impossible de charger l'agenda de l'équipe.");
+    return items ?? [];
+  });
+export const agendaCreate = createServerFn({ method: "POST" })
+  .validator((data: unknown) => agendaItemSchema.parse(data))
+  .handler(async ({ data }) => {
+    const db = getAgendaClient(data.token);
+    const { token: _token, ...item } = data;
+    const { data: created, error } = await db.from("team_agenda_items").insert(item).select("*").single();
+    if (error || !created) throw new Error("Impossible d'enregistrer cet élément dans l'agenda.");
+    return created;
+  });
+export const agendaDelete = createServerFn({ method: "POST" })
+  .validator((data: unknown) => tokenSchema.extend({ id: z.string().uuid() }).parse(data))
+  .handler(async ({ data }) => {
+    const db = getAgendaClient(data.token);
+    const { error } = await db.from("team_agenda_items").delete().eq("id", data.id);
+    if (error) throw new Error("Impossible de supprimer cet élément.");
+    return { ok: true as const };
   });
