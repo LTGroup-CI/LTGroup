@@ -60,7 +60,22 @@ function evaluateExpression(source: string, grid: CellGrid): unknown {
   const input = source.trim();
   if (!input) return 0;
 
-  const comparison = input.match(/^(.+?)\s*(>=|<=|<>|!=|=|>|<)\s*(.+)$/);
+  let comparison: RegExpMatchArray | null = null;
+  let comparisonDepth = 0, comparisonQuoted = false;
+  for (let i = 0; i < input.length; i++) {
+    const char = input[i]!;
+    if (char === '"') comparisonQuoted = !comparisonQuoted;
+    if (comparisonQuoted) continue;
+    if (char === "(") comparisonDepth++;
+    else if (char === ")") comparisonDepth--;
+    else if (comparisonDepth === 0) {
+      const candidate = input.slice(i).match(/^(>=|<=|<>|!=|=|>|<)/);
+      if (candidate) {
+        comparison = [input, input.slice(0, i), candidate[0], input.slice(i + candidate[0].length)] as unknown as RegExpMatchArray;
+        break;
+      }
+    }
+  }
   if (comparison) {
     const left = evaluateExpression(comparison[1]!, grid);
     const right = evaluateExpression(comparison[3]!, grid);
