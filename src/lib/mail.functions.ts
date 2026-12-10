@@ -277,7 +277,7 @@ export const mailSend = createServerFn({ method: "POST" })
       const safeBody = richHtml
         ? data.body.replace(/<(?!\/?(?:b|strong|i|em|u|s|strike|p|div|br|ul|ol|li|span)\b)[^>]*>/gi, "").replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "").replace(/javascript:/gi, "")
         : escapeHtml(data.body).replace(/\n/g, "<br>");
-      const bodyHtml = "<div style=\\"font-family:Arial,sans-serif;font-size:14px;line-height:1.45;color:#24352b\\">" + safeBody + "</div>";
+      const bodyHtml = `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.45;color:#24352b">${safeBody}</div>`;
       const photoMatch = data.signaturePhoto?.match(/^data:image[/](png|jpeg|jpg|gif|webp);base64,([A-Za-z0-9+/=]+)$/);
       const photoHtml = photoMatch ? "<img src=\"cid:ltmail-signature-photo\" alt=\"Signature\" width=\"64\" style=\"display:block;width:64px;height:64px;object-fit:cover;border-radius:8px;margin-bottom:8px\" />" : "";
       const signatureHtml = data.signature?.trim() || photoMatch
