@@ -238,6 +238,8 @@ function MailWorkspace() {
         setMailLoading(true);
         setEmail(saved.email);
         setSessionToken(saved.token);
+        setScreen("workspace");
+        setSessionCheckComplete(true);
         void listMail({ data: { token: saved.token, folder: "Boîte de réception" } }).then((result) => {
           if (!active) return;
           setMessages(result.messages.map((item) => ({ ...item, date: new Date(item.date).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }), initials: (item.from || "?").split(/\\s+/).slice(0,2).map((v) => v[0] || "").join("").toUpperCase(), color: "bg-[#e8efe9] text-[#315b40]" })) as MailItem[]);
