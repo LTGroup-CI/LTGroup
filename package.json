@@ -70,7 +70,8 @@
     "zod": "^3.25.76",
     "imapflow": "^1.0.181",
     "nodemailer": "^7.0.10",
-    "mailparser": "^3.7.4"
+    "mailparser": "^3.7.4",
+    "mailcomposer": "^4.0.2"
   },
   "devDependencies": {
     "@eslint/js": "^9.32.0",
