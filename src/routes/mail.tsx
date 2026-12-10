@@ -148,7 +148,7 @@ function MailWorkspace() {
   const playNotificationSound = () => {
     if (!soundEnabled || typeof window === "undefined") return;
     try {
-      const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+      const AudioContextClass = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioContextClass) return;
       const audio = audioContextRef.current || (audioContextRef.current = new AudioContextClass());
       const play = () => {
@@ -165,7 +165,7 @@ function MailWorkspace() {
       };
       if (audio.state === "running") play();
       else void audio.resume().then(() => { if (audio.state === "running") play(); }).catch(() => undefined);
-    } catch {}
+    } catch { /* Browser storage or notification APIs may be unavailable. */ }
   };
   const pushNotification = (message: string) => {
     const now = Date.now();
