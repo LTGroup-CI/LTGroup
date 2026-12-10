@@ -607,6 +607,7 @@ function AppointmentAdminPanel() {
   const qc = useQueryClient();
   const [weeklyHours, setWeeklyHours] = useState<Record<string, Array<{ start: string; end: string }>>>({});
   const [bookingFilter, setBookingFilter] = useState<"all" | "pending" | "confirmed" | "upcoming" | "closed">("all");
+  const [calendarMonth, setCalendarMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const weekDays = [{ key: "1", label: "Lundi" }, { key: "2", label: "Mardi" }, { key: "3", label: "Mercredi" }, { key: "4", label: "Jeudi" }, { key: "5", label: "Vendredi" }, { key: "6", label: "Samedi" }, { key: "0", label: "Dimanche" }];
   const updateDayHours = (day: string, ranges: Array<{ start: string; end: string }>) => setWeeklyHours((current) => ({ ...current, [day]: ranges }));
   const { data: bookings = [], isLoading } = useQuery<AppointmentAdminRow[]>({
@@ -662,6 +663,9 @@ function AppointmentAdminPanel() {
   const pending = bookings.filter((b) => b.status === "pending").length;
   const confirmed = bookings.filter((b) => b.status === "confirmed").length;
   const filteredBookings = bookings.filter((booking) => bookingFilter === "all" || (bookingFilter === "pending" && booking.status === "pending") || (bookingFilter === "confirmed" && booking.status === "confirmed") || (bookingFilter === "upcoming" && booking.status === "confirmed" && new Date(booking.starts_at).getTime() >= Date.now()) || (bookingFilter === "closed" && ["declined", "cancelled", "completed"].includes(booking.status)));
+  const mondayOffset = (new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1).getDay() + 6) % 7;
+  const calendarDays = Array.from({ length: 42 }, (_, index) => new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), index - mondayOffset + 1));
+  const monthLabel = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(calendarMonth);
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -719,7 +723,12 @@ function AppointmentAdminPanel() {
       </details>
       <section>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Agenda de l’équipe</h3><span className="text-xs text-muted-foreground">{bookings.length} rendez-vous</span></div>
-        <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1">
+        <div className="mb-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+        <div className="mb-3 flex items-center justify-between gap-2"><div><p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Calendrier de l’équipe</p><h3 className="text-sm font-semibold capitalize">{monthLabel}</h3></div><div className="flex gap-1"><button type="button" onClick={() => setCalendarMonth(new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()-1,1))} className="rounded-lg border px-3 py-1 text-lg">‹</button><button type="button" onClick={() => setCalendarMonth(new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()+1,1))} className="rounded-lg border px-3 py-1 text-lg">›</button><button type="button" onClick={() => setCalendarMonth(new Date(new Date().getFullYear(),new Date().getMonth(),1))} className="rounded-lg border px-2 py-1 text-[10px]">Aujourd’hui</button></div></div>
+        <div className="grid grid-cols-7 gap-1 text-center">{["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"].map(day=><span key={day} className="py-1 text-[10px] font-semibold text-muted-foreground">{day}</span>)}</div>
+        <div className="grid grid-cols-7 gap-1">{calendarDays.map((day,index)=>{const items=bookings.filter(b=>new Date(b.starts_at).toDateString()===day.toDateString());const sameMonth=day.getMonth()===calendarMonth.getMonth();return <div key={index} className={"min-h-[58px] overflow-hidden rounded-lg border p-1 "+(sameMonth?"border-slate-200 bg-white":"border-transparent bg-slate-50")}><div className={"mb-1 text-right text-[10px] "+(sameMonth?"font-semibold text-slate-700":"text-slate-300")}>{day.getDate()}</div>{items.slice(0,2).map(item=><div key={item.id} title={item.full_name} className={"mb-0.5 truncate rounded px-1 py-0.5 text-[8px] "+(item.status==="confirmed"?"bg-emerald-100 text-emerald-800":item.status==="pending"?"bg-amber-100 text-amber-800":"bg-slate-100 text-slate-600")}>{new Date(item.starts_at).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})} {item.full_name}</div>)}{items.length>2?<p className="text-[8px] text-muted-foreground">+{items.length-2}</p>:null}</div>})}</div>
+      </div>
+      <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1">
           {([{key:"all",label:"Tous"},{key:"upcoming",label:"À venir"},{key:"pending",label:"En attente"},{key:"confirmed",label:"Confirmés"},{key:"closed",label:"Clos / refusés"}] as const).map((item) => <button key={item.key} type="button" onClick={() => setBookingFilter(item.key)} className={"shrink-0 rounded-lg border px-3 py-1.5 text-[11px] font-semibold transition " + (bookingFilter === item.key ? "border-[#293b30] bg-[#293b30] text-white" : "border-[#aeb8b1] bg-white text-[#35443a] hover:bg-[#edf0ed]")}>{item.label}</button>)}
         </div>
         {isLoading ? <p className="text-sm text-muted-foreground">Chargement…</p> : bookings.length ? <div className="grid max-h-[52dvh] gap-2 overflow-y-auto pr-1">
