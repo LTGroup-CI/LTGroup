@@ -35,8 +35,13 @@ function workspaceDb(token: string) {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
+type WorkspaceJson = string | number | boolean | null | WorkspaceJson[] | { [key: string]: WorkspaceJson };
 type WorkspaceAccess = {
-  item: { id: string; owner_email: string; item_type: string; name: string; content?: Record<string, unknown>; [key: string]: unknown };
+  item: {
+    id: string; owner_email: string; item_type: string; name: string;
+    content?: WorkspaceJson; storage_path?: string | null; mime_type?: string | null;
+    parent_id?: string | null; updated_at?: string; created_at?: string; size_bytes?: number;
+  };
   ownerEmail: string;
   permission: "owner" | "viewer" | "editor";
 };
