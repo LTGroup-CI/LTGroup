@@ -166,7 +166,7 @@ export const driveUpload = createServerFn({ method: "POST" })
     const session = openWorkspaceSession(data.token);
     const db = workspaceDb(data.token);
     if (data.parent_id) {
-      const { data: parent, error: parentError } = await db.from("workspace_items").select("id,item_type").eq("id", data.parent_id).eq("item_type", "folder").single();
+      const { data: parent, error: parentError } = await db.from("workspace_items").select("id,item_type").eq("id", data.parent_id).eq("owner_email", session.email.toLowerCase()).eq("item_type", "folder").single();
       if (parentError || !parent) throw new Error("Dossier de destination introuvable.");
     }
     const bytes = Buffer.from(data.base64, "base64");
