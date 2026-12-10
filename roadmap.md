@@ -53,13 +53,16 @@ Dernière mise à jour : 10 décembre 2026. Dépôt officiel : LTGroup-CI/LTGrou
 
 - [x] /mail reste une application intégrée LT Mail (et non une redirection TPCloud) ; carte de connexion LT GROUP renforcée, dossiers plus lisibles et panneau de lecture intégré.
 - [x] Ajouter le menu « Créer » (document, feuille de calcul, présentation) et l'accès d'import Word/Excel dans Workspace.
-- [x] Importer les documents Word .docx avec Mammoth et les classeurs .xlsx / .xlsm avec ExcelJS ; les fichiers Office de LT Drive s'ouvrent dans Workspace.
-- [x] Ajouter le moteur de formules initial et ses tests Vitest ; la CI exécute désormais bun run test.
+- [x] Importer les documents Word .docx avec Mammoth et les classeurs .xlsx / .xlsm avec ExcelJS ; importer toutes les feuilles, préserver les formules simples et exporter en .xlsx ; les fichiers Office de LT Drive s'ouvrent dans Workspace.
+- [x] Étendre le moteur de formules (SUMIF, COUNTIF, AVERAGEIF, MEDIAN, STDEV, IFERROR, TRIM, MID, SUBSTITUTE, etc.) et ses tests Vitest ; la CI exécute bun run test.
 - [x] Ajouter commentaires et historique des versions avec restauration. Migration additive lt_workspace_collaboration appliquée et tables vérifiées dans Supabase.
 - [x] Renforcer les contrôles serveur : les requêtes Workspace/Drive sont filtrées par le compte LT Mail propriétaire.
-- [ ] Implémenter la coédition réellement simultanée (CRDT/OT, présence et synchronisation temps réel) et le partage sécurisé entre collaborateurs. Les commentaires et versions ne sont pas de la coédition.
-- [ ] Valider l'import de vrais fichiers DOCX/XLSX, les formules, les commentaires et la restauration sur un environnement de préproduction.
+- [x] Ajouter le partage nominatif des documents aux adresses @ltgroup-ci.com avec droits lecteur/éditeur et révocation par le propriétaire.
+- [x] Ajouter la présence active, l'actualisation périodique de l'état partagé et la sauvegarde atomique avec détection de conflit.
+- [ ] Ajouter la coédition caractère par caractère (CRDT/OT), curseurs et sélections partagés. La présence et le rafraîchissement périodique ne constituent pas encore une coédition de type Google Docs.
+- [x] Ajouter des tests automatiques de lecture multi-feuilles Excel et de conservation des formules importées.
+- [ ] Valider l'import de vrais fichiers DOCX/XLSX, les commentaires et la restauration sur un environnement de préproduction.
 - [ ] Réaliser la recette responsive et fonctionnelle de Mail, Workspace et Drive sur desktop, tablette et mobile.
 - [ ] Confirmer un déploiement Vercel READY avant d'annoncer les changements en production.
 
-Les éditeurs internes restent des outils de première version : ils ne garantissent pas encore la fidélité complète de Google Docs/Sheets/Slides ni une compatibilité totale de toutes les fonctions avancées Word/Excel.
+Les éditeurs internes restent des outils de première version : ils ne garantissent pas encore la fidélité complète de Google Docs/Sheets/Slides ni une compatibilité totale de toutes les fonctions avancées Word/Excel. L'actualisation collaborative est périodique et protégée contre les écrasements concurrents ; elle n'offre pas encore l'édition caractère par caractère ni les curseurs partagés.
