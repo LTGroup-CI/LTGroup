@@ -142,7 +142,7 @@ async function readMessages(session: Session, folderLabel: string) {
     if (!path) return { messages: [], folders };
     await client.mailboxOpen(path);
     const uids = await client.search({ all: true }, { uid: true });
-    const recent = uids.slice(-30).reverse();
+    const recent = uids.slice(-50).reverse();
     const fetched = recent.length
       ? await client.fetchAll(recent, { envelope: true, flags: true, internalDate: true, source: true }, { uid: true })
       : [];
@@ -150,6 +150,7 @@ async function readMessages(session: Session, folderLabel: string) {
       const parsed = item.source ? await simpleParser(item.source) : null;
       const from = safeAddress(item.envelope?.from?.[0] ?? null);
       const to = item.envelope?.to?.map((x) => safeAddress(x)) ?? [];
+      const cc = item.envelope?.cc?.map((x) => safeAddress(x)) ?? [];
       let attachmentBudget = 0;
       const attachments = (parsed?.attachments || []).slice(0, 10).map((a) => {
         let content = "";
@@ -165,6 +166,7 @@ async function readMessages(session: Session, folderLabel: string) {
         from: from.name,
         email: from.email,
         to,
+        cc,
         subject: parsed?.subject || item.envelope?.subject || "(Sans objet)",
         preview: (parsed?.text || "").replace(/\s+/g, " ").slice(0, 220),
         text: parsed?.text || "",
@@ -242,6 +244,8 @@ export const mailMove = createServerFn({ method: "POST" })
 
 const sendSchema = tokenSchema.extend({
   to: z.string().trim().min(3).max(2000),
+  cc: z.string().max(2000).optional(),
+  bcc: z.string().max(2000).optional(),
   subject: z.string().max(998),
   body: z.string().max(100000),
   signature: z.string().max(10000).optional(),
@@ -261,7 +265,10 @@ export const mailSend = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const session = openSession(data.token);
     const transport = await connectSmtp(session);
-    const recipients = data.to.split(/[;,]+/).map((x) => x.trim()).filter(Boolean);
+    const splitRecipients = (value?: string) => (value || "").split(/[;,]+/).map((x) => x.trim()).filter(Boolean);
+    const recipients = splitRecipients(data.to);
+    const cc = splitRecipients(data.cc);
+    const bcc = splitRecipients(data.bcc);
     try {
       const bodyHtml = "<div style=\"font-family:Arial,sans-serif;font-size:14px;line-height:1.7;color:#24352b;white-space:pre-wrap\">" + escapeHtml(data.body) + "</div>";
       const photoMatch = data.signaturePhoto?.match(/^data:image[/](png|jpeg|jpg|gif|webp);base64,([A-Za-z0-9+/=]+)$/);
@@ -278,6 +285,8 @@ export const mailSend = createServerFn({ method: "POST" })
       const options = {
         from: { name: "LIGHT TERRA GROUP SARL", address: session.email },
         to: recipients,
+        ...(cc.length ? { cc } : {}),
+        ...(bcc.length ? { bcc } : {}),
         subject: data.subject || "(Sans objet)",
         text: data.body + (data.signature ? "\n\n" + data.signature : ""),
         html: bodyHtml + signatureHtml,
