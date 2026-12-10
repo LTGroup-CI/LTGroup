@@ -1,10 +1,10 @@
 import { useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
-  Archive, ArrowLeft, ArrowRight, AtSign, Bell, Check, ChevronDown, ChevronLeft, ChevronRight,
-  CircleHelp, Clock3, File, FileImage, Forward, Inbox, LogOut, Mail, MailPlus, Menu, MoreHorizontal,
-  Paperclip, PenLine, Plus, RefreshCw, Reply, Search, Send, Settings2, ShieldCheck, Signature,
-  Star, Trash2, UserRound, Users, X, ImagePlus, Eye, EyeOff, BriefcaseBusiness, Smartphone, Copy,
+  Archive, ArrowLeft, ArrowRight, AtSign, Check, ChevronDown, ChevronLeft, ChevronRight,
+  CircleHelp, Forward, Inbox, LogOut, Mail, MailPlus, Menu, MoreHorizontal, Paperclip, PenLine,
+  RefreshCw, Reply, Search, Send, Settings2, ShieldCheck, Signature, Star, Trash2, UserRound,
+  X, ImagePlus, Eye, EyeOff, BriefcaseBusiness, Smartphone, Copy,
 } from "lucide-react";
 
 export const Route = createFileRoute("/mail")({
