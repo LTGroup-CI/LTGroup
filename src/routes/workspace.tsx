@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { workspaceCreate, workspaceDelete, workspaceList, workspaceSave } from "@/lib/workspace.functions";
+import { workspaceCreate, workspaceDelete, workspaceGet, workspaceList, workspaceSave } from "@/lib/workspace.functions";
 import { ArrowLeft, Bold, Check, ChevronRight, FilePlus2, FileSpreadsheet, FileText, Folder, FolderPlus, HardDrive, Italic, List, LoaderCircle, Plus, Presentation, Save, Strikethrough, Underline, X } from "lucide-react";
 
-export const Route = createFileRoute("/workspace")({ component: WorkspacePage });
+export const Route = createFileRoute("/workspace")({ validateSearch: (search: Record<string, unknown>) => ({ item: typeof search.item === "string" ? search.item : undefined }), component: WorkspacePage });
 
 type ItemType = "folder" | "document" | "spreadsheet" | "presentation" | "file";
 type WorkspaceItem = {
@@ -65,6 +65,7 @@ function formatBytes(bytes = 0) {
 }
 
 function WorkspacePage() {
+  const { item: itemId } = Route.useSearch();
   const [token, setToken] = useState("");
   const [items, setItems] = useState<WorkspaceItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -110,6 +111,13 @@ function WorkspacePage() {
     catch (e) { setNotice(e instanceof Error ? e.message : "Création impossible."); }
     finally { setBusy(false); }
   };
+
+  useEffect(() => {
+    if (!token || !itemId) return;
+    void workspaceGet({ data: { token, id: itemId } })
+      .then((item) => openItem(item as WorkspaceItem))
+      .catch((e) => setNotice(e instanceof Error ? e.message : "Document introuvable."));
+  }, [token, itemId]);
 
   const saveEditor = async () => {
     if (!token || !editor) return;
@@ -168,7 +176,7 @@ function WorkspacePage() {
       </> : <section className="overflow-hidden rounded-2xl border border-[#dce7dd] bg-white shadow-lg">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2"><div className="flex min-w-0 items-center gap-2"><button onClick={()=>setEditor(null)} className="rounded-lg p-2 hover:bg-slate-100" title="Retour"><ArrowLeft className="h-4 w-4"/></button><input value={rename} onChange={e=>setRename(e.target.value)} className="h-9 min-w-0 max-w-[min(65vw,420px)] rounded-lg border border-transparent px-2 text-sm font-semibold outline-none focus:border-[#cbd8cc]"/><span className="hidden text-[10px] text-slate-400 sm:inline">Enregistrement manuel</span></div><button onClick={()=>void saveEditor()} disabled={busy} className="inline-flex items-center gap-2 rounded-lg bg-[#193d2b] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"><Save className="h-4 w-4"/>{busy?"Enregistrement…":"Enregistrer"}</button></div>
 
-        {editor.item_type==="document" && <div className="mx-auto max-w-5xl p-3 sm:p-7"><div className="mb-3 flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1.5">{[{label:"Gras",icon:<Bold/>,cmd:"bold"},{label:"Italique",icon:<Italic/>,cmd:"italic"},{label:"Souligner",icon:<Underline/>,cmd:"underline"},{label:"Barré",icon:<Strikethrough/>,cmd:"strikeThrough"},{label:"Liste",icon:<List/>,cmd:"insertUnorderedList"}].map(x=><button key={x.cmd} title={x.label} onMouseDown={e=>e.preventDefault()} onClick={()=>{docRef.current?.focus();document.execCommand(x.cmd);setDocHtml(docRef.current?.innerHTML||"");}} className="rounded-lg p-2 text-slate-600 hover:bg-white hover:shadow-sm">{x.icon}</button>)}<button onClick={()=>{docRef.current?.focus();document.execCommand("formatBlock",false,"h2");}} className="rounded-lg px-2 py-2 text-xs font-bold text-slate-600 hover:bg-white">Titre</button><button onClick={()=>{docRef.current?.focus();document.execCommand("formatBlock",false,"p");}} className="rounded-lg px-2 py-2 text-xs text-slate-600 hover:bg-white">Paragraphe</button></div><div ref={docRef} contentEditable suppressContentEditableWarning onInput={e=>setDocHtml(e.currentTarget.innerHTML)} dangerouslySetInnerHTML={{__html:docHtml}} className="min-h-[65vh] rounded-xl border border-slate-200 bg-white p-6 text-[15px] leading-8 outline-none focus:border-[#b9cbbd] sm:p-12 [&_h2]:mb-3 [&_h2]:mt-5 [&_h2]:text-2xl [&_h2]:font-bold [&_p]:mb-3 [&_ul]:list-disc [&_ul]:pl-6"/></div>}
+        {editor.item_type==="document" && <div className="mx-auto max-w-5xl p-3 sm:p-7"><div className="mb-3 flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1.5">{[{label:"Gras",icon:<Bold/>,cmd:"bold"},{label:"Italique",icon:<Italic/>,cmd:"italic"},{label:"Souligner",icon:<Underline/>,cmd:"underline"},{label:"Barré",icon:<Strikethrough/>,cmd:"strikeThrough"},{label:"Liste",icon:<List/>,cmd:"insertUnorderedList"}].map(x=><button key={x.cmd} title={x.label} onMouseDown={e=>e.preventDefault()} onClick={()=>{docRef.current?.focus();document.execCommand(x.cmd);setDocHtml(docRef.current?.innerHTML||"");}} className="rounded-lg p-2 text-slate-600 hover:bg-white hover:shadow-sm">{x.icon}</button>)}<button onClick={()=>{docRef.current?.focus();document.execCommand("formatBlock",false,"h2");}} className="rounded-lg px-2 py-2 text-xs font-bold text-slate-600 hover:bg-white">Titre</button><button onClick={()=>{docRef.current?.focus();document.execCommand("formatBlock",false,"p");}} className="rounded-lg px-2 py-2 text-xs text-slate-600 hover:bg-white">Paragraphe</button></div><div ref={docRef} contentEditable suppressContentEditableWarning dangerouslySetInnerHTML={{__html:docHtml}} className="min-h-[65vh] rounded-xl border border-slate-200 bg-white p-6 text-[15px] leading-8 outline-none focus:border-[#b9cbbd] sm:p-12 [&_h2]:mb-3 [&_h2]:mt-5 [&_h2]:text-2xl [&_h2]:font-bold [&_p]:mb-3 [&_ul]:list-disc [&_ul]:pl-6"/></div>}
 
         {editor.item_type==="spreadsheet" && <div className="p-3"><div className="mb-2 flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"><span className="w-12 text-xs font-bold text-slate-500">{activeCell}</span><span className="text-slate-300">fx</span><input value={grid[selectedCell.row]?.[selectedCell.col]||""} onChange={e=>setGrid(old=>old.map((row,r)=>row.map((v,col)=>r===selectedCell.row&&col===selectedCell.col?e.target.value:v)))} className="min-w-0 flex-1 bg-transparent text-sm outline-none" placeholder="Valeur ou formule, ex. =SUM(A1:A5)"/></div><div className="max-h-[68vh] overflow-auto rounded-lg border border-slate-200"><table className="border-collapse text-xs"><thead className="sticky top-0 z-10 bg-slate-100"><tr><th className="sticky left-0 min-w-9 border border-slate-200 bg-slate-100 p-2"></th>{Array.from({length:10},(_,c)=><th key={c} className="min-w-28 border border-slate-200 px-2 py-2 font-semibold text-slate-500">{columnName(c)}</th>)}</tr></thead><tbody>{grid.map((row,r)=><tr key={r}><th className="sticky left-0 border border-slate-200 bg-slate-100 px-2 text-slate-500">{r+1}</th>{row.map((value,col)=><td key={col} className={"border border-slate-200 p-0 "+(activeCell===columnName(col)+(r+1)?"ring-2 ring-inset ring-[#b0924e]":"")}><input aria-label={columnName(col)+(r+1)} value={value.startsWith("=")?cellValue(value,grid):value} onFocus={()=>setActiveCell(columnName(col)+(r+1))} onChange={e=>setGrid(old=>old.map((line,ri)=>line.map((v,ci)=>ri===r&&ci===col?e.target.value:v)))} className="h-9 w-full min-w-28 bg-transparent px-2 outline-none focus:bg-amber-50"/><span className="sr-only">{cellValue(value,grid)}</span></td>)}</tr>)}</tbody></table></div><p className="mt-2 text-[10px] text-slate-400">Formules disponibles : =SUM(A1:A5), =AVERAGE(A1:A5), =MIN(...), =MAX(...), =COUNT(...) et opérations simples entre deux cellules.</p></div>}
 
