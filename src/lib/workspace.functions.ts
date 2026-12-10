@@ -52,6 +52,7 @@ export const workspaceList = createServerFn({ method: "POST" })
     const db = workspaceDb(data.token);
     let query = db.from("workspace_items")
       .select("id,name,item_type,parent_id,content,storage_path,mime_type,size_bytes,created_at,updated_at")
+      .eq("owner_email", session.email.toLowerCase())
       .order("updated_at", { ascending: false });
     query = data.parent_id ? query.eq("parent_id", data.parent_id) : query.is("parent_id", null);
     const { data: items, error } = await query.limit(500);
@@ -62,10 +63,11 @@ export const workspaceList = createServerFn({ method: "POST" })
 export const workspaceGet = createServerFn({ method: "POST" })
   .validator((data: unknown) => tokenSchema.extend({ id: z.string().uuid() }).parse(data))
   .handler(async ({ data }) => {
+    const session = openWorkspaceSession(data.token);
     const db = workspaceDb(data.token);
     const { data: item, error } = await db.from("workspace_items")
       .select("id,name,item_type,parent_id,content,storage_path,mime_type,size_bytes,created_at,updated_at")
-      .eq("id", data.id).single();
+      .eq("id", data.id).eq("owner_email", session.email.toLowerCase()).single();
     if (error || !item) throw new Error("Document introuvable dans LT Workspace.");
     return item;
   });
@@ -76,7 +78,7 @@ export const workspaceCreate = createServerFn({ method: "POST" })
     const session = openWorkspaceSession(data.token);
     const db = workspaceDb(data.token);
     if (data.parent_id) {
-      const { data: parent, error: parentError } = await db.from("workspace_items").select("id,item_type").eq("id", data.parent_id).eq("item_type", "folder").single();
+      const { data: parent, error: parentError } = await db.from("workspace_items").select("id,item_type").eq("id", data.parent_id).eq("owner_email", session.email.toLowerCase()).eq("item_type", "folder").single();
       if (parentError || !parent) throw new Error("Dossier de destination introuvable.");
     }
     const { data: item, error } = await db.from("workspace_items").insert({
@@ -99,10 +101,22 @@ export const workspaceSave = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const session = openWorkspaceSession(data.token);
     const db = workspaceDb(data.token);
+    const ownerEmail = session.email.toLowerCase();
+    const { data: previous, error: readError } = await db.from("workspace_items")
+      .select("id,name,content").eq("id", data.id).eq("owner_email", ownerEmail).single();
+    if (readError || !previous) throw new Error("Document introuvable ou accès refusé.");
+    const nextName = data.name || previous.name;
+    if (JSON.stringify(previous.content ?? {}) !== JSON.stringify(data.content) || previous.name !== nextName) {
+      const { error: versionError } = await db.from("workspace_versions").insert({
+        item_id: data.id, owner_email: ownerEmail, editor_email: ownerEmail,
+        name: previous.name, content: previous.content ?? {},
+      });
+      if (versionError) throw new Error("Impossible de créer le point de restauration : " + versionError.message);
+    }
     const update: Record<string, unknown> = { content: data.content, updated_at: new Date().toISOString() };
     if (data.name) update["name"] = data.name;
     const { data: item, error } = await db.from("workspace_items").update(update)
-      .eq("id", data.id)
+      .eq("id", data.id).eq("owner_email", ownerEmail)
       .select("id,name,item_type,parent_id,content,updated_at").single();
     if (error || !item) throw new Error("Impossible d'enregistrer les modifications : " + (error?.message || "document introuvable"));
     return item;
@@ -114,7 +128,7 @@ export const workspaceRename = createServerFn({ method: "POST" })
     const session = openWorkspaceSession(data.token);
     const db = workspaceDb(data.token);
     const { data: item, error } = await db.from("workspace_items").update({ name: data.name, updated_at: new Date().toISOString() })
-      .eq("id", data.id).select("id,name,item_type").single();
+      .eq("id", data.id).eq("owner_email", session.email.toLowerCase()).select("id,name,item_type").single();
     if (error || !item) throw new Error("Impossible de renommer cet élément.");
     return item;
   });
@@ -125,10 +139,10 @@ export const workspaceDelete = createServerFn({ method: "POST" })
     const session = openWorkspaceSession(data.token);
     const db = workspaceDb(data.token);
     const { data: item, error: readError } = await db.from("workspace_items")
-      .select("id,item_type,storage_path").eq("id", data.id).single();
+      .select("id,item_type,storage_path").eq("id", data.id).eq("owner_email", session.email.toLowerCase()).single();
     if (readError || !item) throw new Error("Élément introuvable ou accès refusé.");
     if (item.item_type === "folder") {
-      const { count, error } = await db.from("workspace_items").select("id", { count: "exact", head: true }).eq("parent_id", data.id);
+      const { count, error } = await db.from("workspace_items").select("id", { count: "exact", head: true }).eq("parent_id", data.id).eq("owner_email", session.email.toLowerCase());
       if (error) throw new Error("Impossible de vérifier le contenu du dossier.");
       if ((count ?? 0) > 0) throw new Error("Ce dossier n'est pas vide. Déplacez ou supprimez d'abord son contenu.");
     }
@@ -136,7 +150,7 @@ export const workspaceDelete = createServerFn({ method: "POST" })
       const { error } = await db.storage.from("lt-drive").remove([item.storage_path]);
       if (error) throw new Error("Impossible de supprimer le fichier du Drive : " + error.message);
     }
-    const { error } = await db.from("workspace_items").delete().eq("id", data.id);
+    const { error } = await db.from("workspace_items").delete().eq("id", data.id).eq("owner_email", session.email.toLowerCase());
     if (error) throw new Error("Impossible de supprimer cet élément : " + error.message);
     return { ok: true as const };
   });
@@ -177,9 +191,79 @@ export const driveDownload = createServerFn({ method: "POST" })
     const session = openWorkspaceSession(data.token);
     const db = workspaceDb(data.token);
     const { data: item, error: readError } = await db.from("workspace_items")
-      .select("name,storage_path,mime_type").eq("id", data.id).eq("item_type", "file").single();
+      .select("name,storage_path,mime_type").eq("id", data.id).eq("owner_email", session.email.toLowerCase()).eq("item_type", "file").single();
     if (readError || !item?.storage_path) throw new Error("Fichier introuvable ou accès refusé.");
     const { data: signed, error } = await db.storage.from("lt-drive").createSignedUrl(item.storage_path, 90);
     if (error || !signed?.signedUrl) throw new Error("Impossible de préparer le téléchargement : " + (error?.message || "erreur inconnue"));
     return { url: signed.signedUrl, name: item.name, mime_type: item.mime_type };
+  });
+
+
+export const workspaceVersionList = createServerFn({ method: "POST" })
+  .validator((data: unknown) => tokenSchema.extend({ item_id: z.string().uuid() }).parse(data))
+  .handler(async ({ data }) => {
+    const session = openWorkspaceSession(data.token);
+    const db = workspaceDb(data.token);
+    const { data: versions, error } = await db.from("workspace_versions")
+      .select("id,item_id,editor_email,name,created_at")
+      .eq("item_id", data.item_id).eq("owner_email", session.email.toLowerCase())
+      .order("created_at", { ascending: false }).limit(30);
+    if (error) throw new Error("Impossible de charger l'historique : " + error.message);
+    return versions ?? [];
+  });
+
+export const workspaceVersionRestore = createServerFn({ method: "POST" })
+  .validator((data: unknown) => tokenSchema.extend({ version_id: z.string().uuid() }).parse(data))
+  .handler(async ({ data }) => {
+    const session = openWorkspaceSession(data.token);
+    const db = workspaceDb(data.token);
+    const ownerEmail = session.email.toLowerCase();
+    const { data: version, error: versionError } = await db.from("workspace_versions")
+      .select("id,item_id,name,content").eq("id", data.version_id).eq("owner_email", ownerEmail).single();
+    if (versionError || !version) throw new Error("Version introuvable ou accès refusé.");
+    const { data: current, error: currentError } = await db.from("workspace_items")
+      .select("id,name,content").eq("id", version.item_id).eq("owner_email", ownerEmail).single();
+    if (currentError || !current) throw new Error("Document introuvable ou accès refusé.");
+    const { error: snapshotError } = await db.from("workspace_versions").insert({
+      item_id: current.id, owner_email: ownerEmail, editor_email: ownerEmail,
+      name: current.name, content: current.content ?? {},
+    });
+    if (snapshotError) throw new Error("Impossible de sauvegarder l'état actuel avant restauration.");
+    const { data: restored, error } = await db.from("workspace_items").update({
+      name: version.name, content: version.content, updated_at: new Date().toISOString(),
+    }).eq("id", current.id).eq("owner_email", ownerEmail)
+      .select("id,name,item_type,parent_id,content,updated_at").single();
+    if (error || !restored) throw new Error("Restauration impossible : " + (error?.message || "erreur inconnue"));
+    return restored;
+  });
+
+export const workspaceCommentList = createServerFn({ method: "POST" })
+  .validator((data: unknown) => tokenSchema.extend({ item_id: z.string().uuid() }).parse(data))
+  .handler(async ({ data }) => {
+    const session = openWorkspaceSession(data.token);
+    const db = workspaceDb(data.token);
+    const { data: comments, error } = await db.from("workspace_comments")
+      .select("id,item_id,author_email,body,created_at,resolved_at")
+      .eq("item_id", data.item_id).eq("owner_email", session.email.toLowerCase())
+      .order("created_at", { ascending: false }).limit(100);
+    if (error) throw new Error("Impossible de charger les commentaires : " + error.message);
+    return comments ?? [];
+  });
+
+export const workspaceCommentCreate = createServerFn({ method: "POST" })
+  .validator((data: unknown) => tokenSchema.extend({
+    item_id: z.string().uuid(), body: z.string().trim().min(1).max(4000),
+  }).parse(data))
+  .handler(async ({ data }) => {
+    const session = openWorkspaceSession(data.token);
+    const db = workspaceDb(data.token);
+    const ownerEmail = session.email.toLowerCase();
+    const { data: item, error: itemError } = await db.from("workspace_items")
+      .select("id").eq("id", data.item_id).eq("owner_email", ownerEmail).single();
+    if (itemError || !item) throw new Error("Document introuvable ou accès refusé.");
+    const { data: comment, error } = await db.from("workspace_comments").insert({
+      item_id: data.item_id, owner_email: ownerEmail, author_email: ownerEmail, body: data.body,
+    }).select("id,item_id,author_email,body,created_at,resolved_at").single();
+    if (error || !comment) throw new Error("Impossible d'ajouter le commentaire : " + (error?.message || "erreur inconnue"));
+    return comment;
   });
