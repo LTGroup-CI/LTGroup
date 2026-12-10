@@ -74,7 +74,7 @@ function matchesCriterion(value: unknown, criterion: unknown): boolean {
       default: return actualNumber === expectedNumber;
     }
   }
-  const pattern = expected.replace(/[.*+?^${}()|[\]\\]/g, "\\function evaluateExpression(source: string, grid: CellGrid): unknown {").replace(/\*/g, ".*").replace(/\?/g, ".");
+  const pattern = [...expected].map((character) => "\\^$.*+?()[]{}|".includes(character) ? "\\" + character : character).join("").replaceAll("*", ".*").replaceAll("?", ".");
   const equal = new RegExp("^" + pattern + "$", "i").test(actualText);
   return operator?.[1] === "<>" || operator?.[1] === "!=" ? !equal : equal;
 }
