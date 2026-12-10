@@ -452,6 +452,11 @@ export const agendaCreate = createServerFn({ method: "POST" })
         status: "scheduled",
       });
       if (roomError) throw new Error("Impossible de préparer la salle de visioconférence.");
+      const inviteEmails = (item.attendees || []).map((email) => email.toLowerCase());
+      if (inviteEmails.length) {
+        const { error: participantError } = await db.from("meeting_participants").upsert(inviteEmails.map((email) => ({ room_id: (await db.from("meeting_rooms").select("id").eq("room_code", meetingCode).single()).data?.id, email, invitation_status: "pending" })), { onConflict: "room_id,email" });
+        if (participantError) throw new Error("La salle est créée, mais les participants n'ont pas pu être enregistrés.");
+      }
     }
     const { data: created, error } = await db.from("team_agenda_items").insert({ ...item, meeting_url: meetingUrl }).select("*").single();
     if (error || !created) throw new Error("Impossible d'enregistrer cet élément dans l'agenda.");
