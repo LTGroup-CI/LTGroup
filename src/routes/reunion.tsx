@@ -182,6 +182,17 @@ function MeetingPage() {
     if (channel.current) void supabase.removeChannel(channel.current);
   }, []);
 
+  useEffect(() => {
+    let session: { token: string } | null = null;
+    try { session = JSON.parse(localStorage.getItem("ltmail-session") || "null"); } catch { /* Invalid or unavailable browser session. */ }
+    if (!session?.token) return;
+    setRoomsLoading(true);
+    void fetchMeetingRooms({ data: { token: session.token } })
+      .then((rooms) => setSavedRooms(rooms as MeetingRoom[]))
+      .catch(() => setNotice("Impossible de charger les réunions enregistrées."))
+      .finally(() => setRoomsLoading(false));
+  }, []);
+
   const addInvitee = () => {
     const value = inviteDraft.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return;
@@ -203,7 +214,7 @@ function MeetingPage() {
         for (const email of invitees) await updateParticipantStatus({ data: { token: session.token, room_code: room, email, status: "sent" } });
         setNotice("Invitations envoyées à " + invitees.length + " participant(s).");
         setInvitees([]);
-        setSavedRooms(await fetchMeetingRooms({ data: { token: session.token } }));
+        setSavedRooms(await fetchMeetingRooms({ data: { token: session.token } }) as MeetingRoom[]);
       }
     } catch (error) { setNotice(error instanceof Error ? error.message : "L'envoi des invitations a échoué. Vérifiez LT Mail."); }
     finally { setInviteBusy(false); }
