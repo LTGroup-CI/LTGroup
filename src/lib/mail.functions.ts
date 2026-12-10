@@ -356,3 +356,42 @@ export const mailSaveDraft = createServerFn({ method: "POST" })
 export const mailLogout = createServerFn({ method: "POST" })
   .validator((data: unknown) => tokenSchema.parse(data))
   .handler(async () => ({ ok: true as const }));
+
+export const mailContacts = createServerFn({ method: "POST" })
+  .validator((data: unknown) => tokenSchema.parse(data))
+  .handler(async ({ data }) => {
+    const session = openSession(data.token);
+    const client = await connectImap(session);
+    try {
+      const folders = await listFolders(client);
+      const contacts = new Map<string, { name: string; email: string; lastSeen: number }>();
+      for (const folder of folders) {
+        try {
+          await client.mailboxOpen(folder.path);
+          const uids = await client.search({ all: true }, { uid: true });
+          if (!uids.length) continue;
+          // Scan all historical envelope headers; no message body or attachment is copied.
+          const fetched = await client.fetchAll(uids, { envelope: true, internalDate: true }, { uid: true });
+          for (const item of fetched) {
+            const addresses = [
+              ...(item.envelope?.from || []),
+              ...(item.envelope?.to || []),
+              ...(item.envelope?.cc || []),
+              ...(item.envelope?.bcc || []),
+            ];
+            const lastSeen = item.internalDate?.getTime?.() || 0;
+            for (const address of addresses) {
+              const email = (address.address || "").trim().toLowerCase();
+              if (!email || !email.includes("@") || email === session.email) continue;
+              const name = (address.name || "").trim() || email;
+              const current = contacts.get(email);
+              if (!current || lastSeen >= current.lastSeen) contacts.set(email, { name, email, lastSeen });
+            }
+          }
+        } catch {
+          // A folder may be read-only, unavailable, or have a provider-specific structure.
+        }
+      }
+      return { contacts: [...contacts.values()].sort((a, b) => a.name.localeCompare(b.name, "fr")) };
+    } finally { await client.logout().catch(() => undefined); }
+  });
