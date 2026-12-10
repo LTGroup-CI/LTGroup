@@ -352,3 +352,40 @@ export const workspaceMemberRevoke = createServerFn({ method: "POST" })
     if (error) throw new Error("Impossible de retirer cet accès : " + error.message);
     return { ok: true as const };
   });
+
+
+export const workspacePresenceHeartbeat = createServerFn({ method: "POST" })
+  .validator((data: unknown) => tokenSchema.extend({
+    item_id: z.string().uuid(),
+    is_editing: z.boolean().default(false),
+  }).parse(data))
+  .handler(async ({ data }) => {
+    const session = openWorkspaceSession(data.token);
+    const db = workspaceDb(data.token);
+    const access = await getWorkspaceAccess(db, data.item_id, session.email);
+    const email = session.email.toLowerCase();
+    const { error } = await db.from("workspace_presence").upsert({
+      item_id: data.item_id, owner_email: access.ownerEmail, user_email: email,
+      is_editing: data.is_editing, last_seen: new Date().toISOString(),
+    }, { onConflict: "item_id,user_email" });
+    if (error) throw new Error("Impossible de synchroniser la présence : " + error.message);
+    await db.from("workspace_presence").delete()
+      .eq("item_id", data.item_id)
+      .lt("last_seen", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
+    return { ok: true as const };
+  });
+
+export const workspacePresenceList = createServerFn({ method: "POST" })
+  .validator((data: unknown) => tokenSchema.extend({ item_id: z.string().uuid() }).parse(data))
+  .handler(async ({ data }) => {
+    const session = openWorkspaceSession(data.token);
+    const db = workspaceDb(data.token);
+    const access = await getWorkspaceAccess(db, data.item_id, session.email);
+    const { data: presence, error } = await db.from("workspace_presence")
+      .select("user_email,is_editing,last_seen")
+      .eq("item_id", data.item_id).eq("owner_email", access.ownerEmail)
+      .gt("last_seen", new Date(Date.now() - 45_000).toISOString())
+      .order("last_seen", { ascending: false });
+    if (error) throw new Error("Impossible de charger les collaborateurs actifs : " + error.message);
+    return presence ?? [];
+  });
