@@ -471,12 +471,12 @@ export const agendaCreate = createServerFn({ method: "POST" })
       let transport: Awaited<ReturnType<typeof connectSmtp>> | null = null;
       try {
         transport = await connectSmtp(session);
-        const link = meetingUrl ? "\\nLien de visioconférence : " + meetingUrl : "";
+        const link = meetingUrl ? "\nLien de visioconférence : " + meetingUrl : "";
         const info = await transport.sendMail({
           from: { name: "LIGHT TERRA GROUP SARL", address: session.email },
           to: attendees,
           subject: (item.item_type === "meeting" ? "Invitation à une réunion — " : "Invitation — ") + item.title,
-          text: "Bonjour,\\n\\nVous êtes invité(e) à : " + item.title + "\\nDate : " + new Date(item.starts_at).toLocaleString("fr-FR") + link + "\\n\\nCordialement,\\nLIGHT TERRA GROUP SARL",
+          text: "Bonjour,\n\nVous êtes invité(e) à : " + item.title + "\nDate : " + new Date(item.starts_at).toLocaleString("fr-FR") + link + "\n\nCordialement,\nLIGHT TERRA GROUP SARL",
         });
         invitationsSent = info.accepted?.length ?? attendees.length;
       } catch (error) {
