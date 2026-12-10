@@ -16,6 +16,7 @@ type WorkspaceItem = {
 };
 type Slide = { title: string; body: string };
 type CellGrid = string[][];
+type SheetData = { name: string; cells: CellGrid };
 type WorkspaceComment = { id: string; author_email: string; body: string; created_at: string };
 type WorkspaceVersion = { id: string; editor_email: string; name: string; created_at: string };
 type WorkspaceMember = { id: string; member_email: string; permission: "viewer" | "editor"; created_at: string };
@@ -60,6 +61,8 @@ function WorkspacePage() {
   const [editor, setEditor] = useState<WorkspaceItem | null>(null);
   const [docHtml, setDocHtml] = useState("<p>Commencez à rédiger votre document…</p>");
   const [grid, setGrid] = useState<CellGrid>(emptyGrid);
+  const [sheetData, setSheetData] = useState<SheetData[]>([{ name: "Feuil1", cells: emptyGrid() }]);
+  const [activeSheetIndex, setActiveSheetIndex] = useState(0);
   const [activeCell, setActiveCell] = useState("A1");
   const [slides, setSlides] = useState<Slide[]>(initialSlides);
   const [activeSlide, setActiveSlide] = useState(0);
@@ -172,7 +175,14 @@ function WorkspacePage() {
   const openItem = (item: WorkspaceItem) => {
     setEditor(item); setRename(item.name); setSidePanel(null); clearDirty(); void loadReviewData(item.id); void loadMembers(item.id);
     if (item.item_type === "document") setDocHtml(String(item.content?.["html"] || "<p></p>"));
-    if (item.item_type === "spreadsheet") setGrid(Array.isArray(item.content?.["cells"]) ? item.content["cells"] as CellGrid : emptyGrid());
+    if (item.item_type === "spreadsheet") {
+      const fallbackCells = Array.isArray(item.content?.["cells"]) ? item.content["cells"] as CellGrid : emptyGrid();
+      const storedSheets = Array.isArray(item.content?.["sheets"]) ? item.content["sheets"] as SheetData[] : [];
+      const nextSheets = storedSheets.length ? storedSheets : [{ name: String(item.content?.["sourceSheet"] || "Feuil1"), cells: fallbackCells }];
+      setSheetData(nextSheets);
+      setActiveSheetIndex(0);
+      setGrid(nextSheets[0]?.cells || fallbackCells);
+    }
     if (item.item_type === "presentation") { const data = Array.isArray(item.content?.["slides"]) ? item.content["slides"] as Slide[] : initialSlides; setSlides(data); setActiveSlide(0); }
     setNotice("");
   };
@@ -213,7 +223,7 @@ function WorkspacePage() {
     try {
       let content: Record<string,unknown> = {};
       if (editor.item_type === "document") content = { html: cleanEditorHtml(docRef.current?.innerHTML || docHtml) };
-      if (editor.item_type === "spreadsheet") content = { cells: grid };
+      if (editor.item_type === "spreadsheet") content = { cells: grid, sheets: sheetData.map((sheet, index) => index === activeSheetIndex ? { ...sheet, cells: grid } : sheet), activeSheetIndex };
       if (editor.item_type === "presentation") content = { slides };
       const saved = await workspaceSave({ data: { token, id: editor.id, name: rename, content, expected_updated_at: editor.updated_at } }) as WorkspaceItem;
       setEditor({ ...editor, name: saved.name, content, updated_at: saved.updated_at || new Date().toISOString() }); clearDirty(); setNotice("Modifications enregistrées."); await load(); await loadReviewData(editor.id);
@@ -241,28 +251,31 @@ function WorkspacePage() {
         setProgress("Lecture du classeur Excel…");
         const workbook = new ExcelJS.Workbook();
         await workbook.xlsx.load(await file.arrayBuffer());
-        const sheet = workbook.worksheets[0];
-        if (!sheet) throw new Error("Le classeur ne contient aucune feuille exploitable.");
-        const rowCount = Math.min(Math.max(sheet.rowCount, 18), 200);
-        const columnCount = Math.min(Math.max(sheet.columnCount, 10), 26);
-        const cells: CellGrid = Array.from({ length: rowCount }, (_, rowIndex) =>
-          Array.from({ length: columnCount }, (_, columnIndex) => {
-            const value = sheet.getCell(rowIndex + 1, columnIndex + 1).value;
-            if (value === null || value === undefined) return "";
-            if (typeof value === "object" && "formula" in value) return "=" + String(value.formula);
-            if (typeof value === "object" && "richText" in value) return value.richText.map((part) => part.text).join("");
-            if (value instanceof Date) return value.toISOString().slice(0, 10);
-            if (typeof value === "object" && "text" in value) return String(value.text);
-            return String(value);
-          }),
-        );
+        if (!workbook.worksheets.length) throw new Error("Le classeur ne contient aucune feuille exploitable.");
+        const importedSheets: SheetData[] = workbook.worksheets.map((sheet) => {
+          const rowCount = Math.min(Math.max(sheet.rowCount, 18), 200);
+          const columnCount = Math.min(Math.max(sheet.columnCount, 10), 26);
+          const cells: CellGrid = Array.from({ length: rowCount }, (_, rowIndex) =>
+            Array.from({ length: columnCount }, (_, columnIndex) => {
+              const value = sheet.getCell(rowIndex + 1, columnIndex + 1).value;
+              if (value === null || value === undefined) return "";
+              if (typeof value === "object" && "formula" in value) return "=" + String(value.formula);
+              if (typeof value === "object" && "richText" in value) return value.richText.map((part) => part.text).join("");
+              if (value instanceof Date) return value.toISOString().slice(0, 10);
+              if (typeof value === "object" && "text" in value) return String(value.text);
+              return String(value);
+            }),
+          );
+          return { name: sheet.name, cells };
+        });
+        const cells = importedSheets[0]!.cells;
         const item = await workspaceCreate({ data: {
           token, name: file.name.replace(/\.(xlsx|xlsm)$/i, ""), item_type: "spreadsheet",
-          parent_id: null, content: { cells, importedFrom: file.name, sourceSheet: sheet.name },
+          parent_id: null, content: { cells, sheets: importedSheets, activeSheetIndex: 0, importedFrom: file.name },
         } }) as WorkspaceItem;
         await load();
         openItem(item);
-        setNotice("Classeur Excel importé. Les valeurs et formules compatibles sont chargées dans LT Workspace.");
+        setNotice("Classeur Excel importé avec ses " + importedSheets.length + " feuille(s). Les formules sont conservées lorsqu’elles sont compatibles.");
       } else {
         throw new Error("Formats acceptés : Word .docx et Excel .xlsx ou .xlsm.");
       }
@@ -272,6 +285,48 @@ function WorkspacePage() {
       setBusy(false);
       setProgress("Traitement en cours…");
       if (importInputRef.current) importInputRef.current.value = "";
+    }
+  };
+
+  const selectSheet = (index: number) => {
+    if (index === activeSheetIndex || !sheetData[index]) return;
+    setSheetData(old => old.map((sheet, i) => i === activeSheetIndex ? { ...sheet, cells: grid } : sheet));
+    setGrid(sheetData[index]!.cells);
+    setActiveSheetIndex(index);
+  };
+
+  const addSheet = () => {
+    const next = { name: "Feuil" + (sheetData.length + 1), cells: emptyGrid() };
+    setSheetData(old => [...old.map((sheet, i) => i === activeSheetIndex ? { ...sheet, cells: grid } : sheet), next]);
+    setGrid(next.cells);
+    setActiveSheetIndex(sheetData.length);
+    markDirty();
+  };
+
+  const exportSpreadsheet = async () => {
+    if (!editor || editor.item_type !== "spreadsheet") return;
+    try {
+      const workbook = new ExcelJS.Workbook();
+      const allSheets = sheetData.map((sheet, index) => index === activeSheetIndex ? { ...sheet, cells: grid } : sheet);
+      for (const sheetDataItem of allSheets) {
+        const worksheet = workbook.addWorksheet(sheetDataItem.name.slice(0, 31));
+        sheetDataItem.cells.forEach((row, rowIndex) => row.forEach((raw, columnIndex) => {
+          const cell = worksheet.getCell(rowIndex + 1, columnIndex + 1);
+          if (raw.startsWith("=")) cell.value = { formula: raw.slice(1) };
+          else if (raw.trim() !== "" && Number.isFinite(Number(raw))) cell.value = Number(raw);
+          else cell.value = raw;
+        }));
+      }
+      const buffer = await workbook.xlsx.writeBuffer();
+      const url = URL.createObjectURL(new Blob([new Uint8Array(buffer)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = (rename.trim() || "Classeur LT GROUP") + ".xlsx";
+      link.click();
+      URL.revokeObjectURL(url);
+      setNotice("Classeur exporté au format Excel (.xlsx).");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Export Excel impossible.");
     }
   };
 
@@ -355,7 +410,7 @@ function WorkspacePage() {
 
         {editor.item_type==="document" && <div className="mx-auto max-w-5xl p-3 sm:p-7"><div className="mb-3 flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1.5">{[{label:"Gras",icon:<Bold/>,cmd:"bold"},{label:"Italique",icon:<Italic/>,cmd:"italic"},{label:"Souligner",icon:<Underline/>,cmd:"underline"},{label:"Barré",icon:<Strikethrough/>,cmd:"strikeThrough"},{label:"Liste",icon:<List/>,cmd:"insertUnorderedList"}].map(x=><button key={x.cmd} title={x.label} onMouseDown={e=>e.preventDefault()} onClick={()=>{docRef.current?.focus();document.execCommand(x.cmd);setDocHtml(docRef.current?.innerHTML||"");}} className="rounded-lg p-2 text-slate-600 hover:bg-white hover:shadow-sm">{x.icon}</button>)}<button onClick={()=>{docRef.current?.focus();document.execCommand("formatBlock",false,"h2");}} className="rounded-lg px-2 py-2 text-xs font-bold text-slate-600 hover:bg-white">Titre</button><button onClick={()=>{docRef.current?.focus();document.execCommand("formatBlock",false,"p");}} className="rounded-lg px-2 py-2 text-xs text-slate-600 hover:bg-white">Paragraphe</button></div><div ref={docRef} contentEditable suppressContentEditableWarning onInput={()=>{setDocHtml(docRef.current?.innerHTML||"");markDirty();}} dangerouslySetInnerHTML={{__html:docHtml}} className="min-h-[65vh] rounded-xl border border-slate-200 bg-white p-6 text-[15px] leading-8 outline-none focus:border-[#b9cbbd] sm:p-12 [&_h2]:mb-3 [&_h2]:mt-5 [&_h2]:text-2xl [&_h2]:font-bold [&_p]:mb-3 [&_ul]:list-disc [&_ul]:pl-6"/></div>}
 
-        {editor.item_type==="spreadsheet" && <div className="p-3"><div className="mb-2 flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"><span className="w-12 text-xs font-bold text-slate-500">{activeCell}</span><span className="text-slate-300">fx</span><input value={grid[selectedCell.row]?.[selectedCell.col]||""} onChange={e=>{setGrid(old=>old.map((row,r)=>row.map((v,col)=>r===selectedCell.row&&col===selectedCell.col?e.target.value:v)));markDirty();}} className="min-w-0 flex-1 bg-transparent text-sm outline-none" placeholder="Valeur ou formule, ex. =SUM(A1:A5)"/></div><div className="max-h-[68vh] overflow-auto rounded-lg border border-slate-200"><table className="border-collapse text-xs"><thead className="sticky top-0 z-10 bg-slate-100"><tr><th className="sticky left-0 min-w-9 border border-slate-200 bg-slate-100 p-2"></th>{Array.from({length:10},(_,c)=><th key={c} className="min-w-28 border border-slate-200 px-2 py-2 font-semibold text-slate-500">{columnName(c)}</th>)}</tr></thead><tbody>{grid.map((row,r)=><tr key={r}><th className="sticky left-0 border border-slate-200 bg-slate-100 px-2 text-slate-500">{r+1}</th>{row.map((value,col)=><td key={col} className={"border border-slate-200 p-0 "+(activeCell===columnName(col)+(r+1)?"ring-2 ring-inset ring-[#b0924e]":"")}><input aria-label={columnName(col)+(r+1)} value={value.startsWith("=")?cellValue(value,grid):value} onFocus={()=>setActiveCell(columnName(col)+(r+1))} onChange={e=>{setGrid(old=>old.map((line,ri)=>line.map((v,ci)=>ri===r&&ci===col?e.target.value:v)));markDirty();}} className="h-9 w-full min-w-28 bg-transparent px-2 outline-none focus:bg-amber-50"/><span className="sr-only">{cellValue(value,grid)}</span></td>)}</tr>)}</tbody></table></div><p className="mt-2 text-[10px] text-slate-400">Formules disponibles : =SUM(A1:A5), =AVERAGE(A1:A5), =MIN(...), =MAX(...), =COUNT(...) et opérations simples entre deux cellules.</p></div>}
+        {editor.item_type==="spreadsheet" && <div className="p-3"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div className="flex flex-wrap items-center gap-1">{sheetData.map((sheet,index)=><button key={sheet.name+index} onClick={()=>selectSheet(index)} className={"rounded-lg border px-3 py-1.5 text-[11px] font-semibold "+(activeSheetIndex===index?"border-[#b0924e] bg-[#faf6e9] text-[#6f5827]":"border-slate-200 bg-white text-slate-500")}>{sheet.name}</button>)}<button onClick={addSheet} className="rounded-lg border border-dashed border-slate-300 px-2.5 py-1.5 text-[11px] text-slate-500 hover:bg-slate-50">+ Feuille</button></div><button onClick={()=>void exportSpreadsheet()} className="rounded-lg border border-[#d5e0d6] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#315d42] hover:bg-[#f8faf8]">Exporter .xlsx</button></div><div className="mb-2 flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"><span className="w-12 text-xs font-bold text-slate-500">{activeCell}</span><span className="text-slate-300">fx</span><input value={grid[selectedCell.row]?.[selectedCell.col]||""} onChange={e=>{setGrid(old=>old.map((row,r)=>row.map((v,col)=>r===selectedCell.row&&col===selectedCell.col?e.target.value:v)));markDirty();}} className="min-w-0 flex-1 bg-transparent text-sm outline-none" placeholder="Valeur ou formule, ex. =SUM(A1:A5)"/></div><div className="max-h-[68vh] overflow-auto rounded-lg border border-slate-200"><table className="border-collapse text-xs"><thead className="sticky top-0 z-10 bg-slate-100"><tr><th className="sticky left-0 min-w-9 border border-slate-200 bg-slate-100 p-2"></th>{Array.from({length:10},(_,c)=><th key={c} className="min-w-28 border border-slate-200 px-2 py-2 font-semibold text-slate-500">{columnName(c)}</th>)}</tr></thead><tbody>{grid.map((row,r)=><tr key={r}><th className="sticky left-0 border border-slate-200 bg-slate-100 px-2 text-slate-500">{r+1}</th>{row.map((value,col)=><td key={col} className={"border border-slate-200 p-0 "+(activeCell===columnName(col)+(r+1)?"ring-2 ring-inset ring-[#b0924e]":"")}><input aria-label={columnName(col)+(r+1)} value={value.startsWith("=")?cellValue(value,grid):value} onFocus={()=>setActiveCell(columnName(col)+(r+1))} onChange={e=>{setGrid(old=>old.map((line,ri)=>line.map((v,ci)=>ri===r&&ci===col?e.target.value:v)));markDirty();}} className="h-9 w-full min-w-28 bg-transparent px-2 outline-none focus:bg-amber-50"/><span className="sr-only">{cellValue(value,grid)}</span></td>)}</tr>)}</tbody></table></div><p className="mt-2 text-[10px] text-slate-400">Formules disponibles : =SUM(A1:A5), =AVERAGE(A1:A5), =MIN(...), =MAX(...), =COUNT(...) et opérations simples entre deux cellules.</p></div>}
 
         {editor.item_type==="presentation" && <div className="grid min-h-[70vh] gap-3 bg-[#f4f5f3] p-3 md:grid-cols-[180px_minmax(0,1fr)]"><aside className="space-y-2">{slides.map((slide,i)=><button key={i} onClick={()=>setActiveSlide(i)} className={"w-full rounded-lg border p-2 text-left "+(activeSlide===i?"border-[#b0924e] bg-white shadow-sm":"border-slate-200 bg-white/60")}><span className="mb-1 block text-[10px] text-slate-400">Diapositive {i+1}</span><span className="block truncate text-xs font-semibold">{slide.title||"Sans titre"}</span></button>)}<button onClick={()=>{setSlides(old=>[...old,{title:"Nouvelle diapositive",body:"Votre contenu"}]);setActiveSlide(slides.length);}} className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 p-2 text-xs text-slate-500 hover:bg-white"><Plus className="h-3 w-3"/> Ajouter</button></aside><div className="flex min-w-0 flex-col items-center justify-center rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><div className="aspect-video w-full max-w-4xl rounded-lg border border-slate-200 bg-white p-6 shadow-inner sm:p-12"><input value={slides[activeSlide]?.title||""} onChange={e=>{setSlides(old=>old.map((s,i)=>i===activeSlide?{...s,title:e.target.value}:s));markDirty();}} className="w-full border-b border-transparent bg-transparent text-xl font-bold outline-none focus:border-slate-200 sm:text-3xl" placeholder="Titre de la diapositive"/><textarea value={slides[activeSlide]?.body||""} onChange={e=>{setSlides(old=>old.map((s,i)=>i===activeSlide?{...s,body:e.target.value}:s));markDirty();}} className="mt-6 h-[55%] w-full resize-none bg-transparent text-sm leading-7 text-slate-600 outline-none sm:text-lg" placeholder="Ajoutez le contenu de la diapositive"/></div><div className="mt-3 flex w-full max-w-4xl justify-end"><button onClick={()=>{if(slides.length>1){setSlides(old=>old.filter((_,i)=>i!==activeSlide));setActiveSlide(Math.max(0,activeSlide-1));}}} className="rounded-lg px-3 py-2 text-xs text-rose-600 hover:bg-rose-50">Supprimer la diapositive</button></div></div></div>}
         {sidePanel && <aside className="border-t border-slate-200 bg-[#fbfcfb] p-3 sm:p-4">
