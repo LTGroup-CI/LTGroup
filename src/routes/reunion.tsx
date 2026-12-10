@@ -192,7 +192,7 @@ function MeetingPage() {
   const sendInvitations = async () => {
     if (!invitees.length || !room) return;
     let session: { token: string; email: string } | null = null;
-    try { session = JSON.parse(localStorage.getItem("ltmail-session") || "null"); } catch {}
+    try { session = JSON.parse(localStorage.getItem("ltmail-session") || "null"); } catch { /* Browser storage or session data may be unavailable. */ }
     if (!session?.token) { setNotice("Connectez-vous à LT Mail pour envoyer les invitations."); return; }
     setInviteBusy(true);
     const url = location.origin + "/reunion?room=" + encodeURIComponent(room);
