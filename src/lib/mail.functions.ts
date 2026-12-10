@@ -165,6 +165,7 @@ async function readMessages(session: Session, folderLabel: string) {
       const from = safeAddress(item.envelope?.from?.[0] ?? null);
       const to = item.envelope?.to?.map((x) => safeAddress(x)) ?? [];
       const cc = item.envelope?.cc?.map((x) => safeAddress(x)) ?? [];
+      const replyTo = parsed?.replyTo?.value?.map((address) => safeAddress(address)) ?? [];
       let attachmentBudget = 0;
       const attachments = (parsed?.attachments || []).slice(0, 10).map((a) => {
         let content = "";
@@ -184,6 +185,7 @@ async function readMessages(session: Session, folderLabel: string) {
         email: from.email,
         to,
         cc,
+        replyTo,
         subject: parsed?.subject || item.envelope?.subject || "(Sans objet)",
         preview: (text || "").replace(/\s+/g, " ").slice(0, 220),
         text,
