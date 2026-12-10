@@ -392,25 +392,38 @@ function MailWorkspace() {
       while (draftSaving.current) await new Promise((resolve) => window.setTimeout(resolve, 50));
       await persistComposerDraft();
     }
+    try { localStorage.removeItem("ltmail-compose-draft:" + email.toLowerCase()); } catch { /* Stockage local indisponible. */ }
     setCompose(false); resetComposer();
   };
   const startNewMessage = async () => {
     resetComposer();
+    let restored = false;
     try {
-      const result = await listMail({ data: { token: sessionToken, folder: "Brouillons" } });
-      const draft = result.messages[0];
-      if (draft) {
-        activeDraftUid.current = Number(draft.id);
-        setComposeTo((draft.to || []).map((item) => item.email).join(", "));
-        setComposeCc((draft.cc || []).map((item) => item.email).join(", "));
-        setComposeBcc((draft.bcc || []).map((item) => item.email).join(", "));
-        setComposeSubject(draft.subject === "(Sans objet)" ? "" : draft.subject);
-        setComposeBody(draft.html || draft.text || "");
+      const local = JSON.parse(localStorage.getItem("ltmail-compose-draft:" + email.toLowerCase()) || "null");
+      if (local && (local.to || local.cc || local.bcc || local.subject || local.body)) {
+        setComposeTo(local.to || ""); setComposeCc(local.cc || ""); setComposeBcc(local.bcc || "");
+        setComposeSubject(local.subject || ""); setComposeBody(local.body || "");
+        setComposeMode(local.mode === "reply" || local.mode === "forward" ? local.mode : "new");
+        setComposeInReplyTo(local.inReplyTo || ""); setComposeReferences(local.references || "");
+        restored = true;
       }
-    } catch {
-      // Une boîte Brouillons vide ou indisponible ouvre simplement un nouveau message vierge.
-      resetComposer();
+    } catch { /* Ignore un brouillon local illisible et tenter la boîte serveur. */ }
+    if (!restored) {
+      try {
+        const result = await listMail({ data: { token: sessionToken, folder: "Brouillons" } });
+        const draft = result.messages[0];
+        if (draft) {
+          activeDraftUid.current = Number(draft.id);
+          setComposeTo((draft.to || []).map((item) => item.email).join(", "));
+          setComposeCc((draft.cc || []).map((item) => item.email).join(", "));
+          setComposeBcc((draft.bcc || []).map((item) => item.email).join(", "));
+          setComposeSubject(draft.subject === "(Sans objet)" ? "" : draft.subject);
+          setComposeBody(draft.html || draft.text || "");
+          restored = true;
+        }
+      } catch { /* Une boîte Brouillons vide ouvre un message vierge. */ }
     }
+    if (!restored) resetComposer();
     setCompose(true);
   };
 
@@ -427,6 +440,7 @@ function MailWorkspace() {
       const result = await sendMail({ data: { token: sessionToken, to: composeTo, cc: composeCc, bcc: composeBcc, subject: composeSubject, inReplyTo: composeInReplyTo || undefined, references: composeReferences || undefined, body: composeBody, signature: composeMode === "share" ? "" : signatureText, signaturePhoto: profile.photo.startsWith("data:image/") ? profile.photo : undefined, attachments: files } });
       pushNotification(result.message);
       if (activeDraftUid.current) await deleteMailDraft({ data: { token: sessionToken, uid: activeDraftUid.current } }).catch(() => undefined);
+      try { localStorage.removeItem("ltmail-compose-draft:" + email.toLowerCase()); } catch { /* Stockage local indisponible. */ }
       await closeComposer(false); setSelected(null); setMessages([]); previousUids.current = [];
       setFolder("Messages envoyés");
       void loadMailContacts({ data: { token: sessionToken } }).then((data) => setMailContactsList(data.contacts)).catch(() => undefined);
@@ -442,6 +456,19 @@ function MailWorkspace() {
     const timer = window.setTimeout(() => { void persistComposerDraft(); }, 1200);
     return () => window.clearTimeout(timer);
   }, [compose, composeMode, composeTo, composeCc, composeBcc, composeSubject, composeBody]);
+  useEffect(() => {
+    if (!compose || composeMode === "share" || !email) return;
+    // Sauvegarde locale synchrone à chaque modification : elle survit à une fermeture brutale
+    // avant que la requête IMAP asynchrone ait le temps de terminer.
+    try {
+      localStorage.setItem("ltmail-compose-draft:" + email.toLowerCase(), JSON.stringify({
+        to: composeTo, cc: composeCc, bcc: composeBcc, subject: composeSubject,
+        body: editorRef.current?.innerHTML || composeBody,
+        mode: composeMode, inReplyTo: composeInReplyTo, references: composeReferences,
+        updatedAt: Date.now(),
+      }));
+    } catch { /* Le brouillon serveur reste la sauvegarde secondaire. */ }
+  }, [compose, composeMode, composeTo, composeCc, composeBcc, composeSubject, composeBody, composeInReplyTo, composeReferences, email]);
 
   const startReply = (forward = false, replyAll = false) => {
     if (!activeMail) return;
@@ -602,7 +629,7 @@ function MailWorkspace() {
                   <div className="mx-auto max-w-3xl">
                     <div className="mb-7"><span className="mb-3 inline-flex rounded-full bg-[#edf4ee] px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wide text-[#386849]">Message professionnel</span><h2 className="text-xl font-semibold leading-snug tracking-tight text-slate-900 sm:text-2xl">{activeMail.subject}</h2></div>
                     <div className="flex items-start gap-3 border-y border-[#edf0ed] py-5"><span className={"grid h-10 w-10 shrink-0 place-items-center rounded-full text-xs font-bold " + activeMail.color}>{activeMail.initials}</span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold text-slate-800">{activeMail.from}</p><span className="text-[10px] text-slate-400">{activeMail.date}</span></div><p className="mt-1 truncate text-[10px] text-slate-400">{activeMail.email}</p><p className="mt-1 text-[10px] text-slate-400">À : {activeMail.email.toLowerCase() === email.toLowerCase() ? (activeMail.to || []).map((recipient) => recipient.email).join(", ") || "Destinataire non renseigné" : email || "contact@ltgroup-ci.com"}</p>{activeMail.email.toLowerCase() === email.toLowerCase() && Boolean(activeMail.cc?.length) && <p className="mt-1 text-[10px] text-slate-400">Cc : {activeMail.cc?.map((recipient) => recipient.email).join(", ")}</p>}</div></div>
-                    <div className="min-h-[230px] py-7 text-sm leading-7 text-slate-700">{activeMail.html ? <iframe title={"Corps du message : " + activeMail.subject} sandbox="" referrerPolicy="no-referrer" srcDoc={`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https:; style-src 'unsafe-inline'; font-src data: https:; form-action 'none'; base-uri 'none'; object-src 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:8px;font-family:Arial,sans-serif;font-size:14px;line-height:1.65;color:#33443a;overflow-wrap:anywhere}img{max-width:100%;height:auto}table{max-width:100%;border-collapse:collapse}th,td{padding:7px;border:1px solid #d9e2dc;text-align:left}a{color:#28613f}blockquote{margin-left:0;padding-left:14px;border-left:3px solid #d9bf78}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style></head><body>${activeMail.html}</body></html>`} className="block min-h-[520px] w-full rounded-lg border border-[#e4eae5] bg-white" style={{ height: "min(72vh, 900px)" }} /> : <div className="whitespace-pre-wrap">{activeMail.text || activeMail.preview || "Ce message ne contient pas de texte lisible."}</div>}{activeMail.attachments?.length > 0 && <div className="mt-6 border-t border-slate-100 pt-4"><p className="mb-2 text-[10px] font-semibold text-slate-600">Pièces jointes</p><div className="flex flex-wrap gap-2">{activeMail.attachments.map((file, index) => file.content ? <a key={index} download={file.filename} href={`data:${file.contentType};base64,${file.content}`} className="rounded-lg border border-slate-200 px-3 py-2 text-[10px] text-[#315b40] hover:bg-slate-50">{file.filename} · {Math.ceil(file.size / 1024)} Ko</a> : <span key={index} className="text-[10px] text-slate-400">{file.filename} (trop volumineux pour aperçu)</span>)}</div></div>}</div>
+                    <div className="min-h-[230px] py-7 text-sm leading-7 text-slate-700">{activeMail.html ? <iframe title={"Corps du message : " + activeMail.subject} sandbox="" referrerPolicy="no-referrer" srcDoc={`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https:; style-src 'unsafe-inline'; font-src data: https:; form-action 'none'; base-uri 'none'; object-src 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}html,body{width:100%;max-width:100%;margin:0;padding:0}body{font-family:Arial,sans-serif;font-size:14px;line-height:1.42;color:#33443a;overflow-wrap:anywhere;word-break:normal;padding:8px}p{margin:0 0 9px;line-height:1.42}p:last-child{margin-bottom:0}div{max-width:100%;line-height:1.42}h1,h2,h3,h4{margin:14px 0 7px;line-height:1.25}ul,ol{margin:6px 0;padding-left:24px}li{margin:2px 0;line-height:1.4}img{max-width:100%;height:auto}table{width:auto;max-width:100%;border-collapse:collapse;table-layout:fixed}th,td{padding:6px;border:1px solid #d9e2dc;text-align:left;overflow-wrap:anywhere}a{color:#28613f;overflow-wrap:anywhere}blockquote{margin:8px 0;padding-left:12px;border-left:3px solid #d9bf78}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}</style></head><body>${activeMail.html}</body></html>`} className="block min-h-[520px] w-full rounded-lg border border-[#e4eae5] bg-white" style={{ height: "min(72vh, 900px)" }} /> : <div className="whitespace-pre-wrap">{activeMail.text || activeMail.preview || "Ce message ne contient pas de texte lisible."}</div>}{activeMail.attachments?.length > 0 && <div className="mt-6 border-t border-slate-100 pt-4"><p className="mb-2 text-[10px] font-semibold text-slate-600">Pièces jointes</p><div className="flex flex-wrap gap-2">{activeMail.attachments.map((file, index) => file.content ? <a key={index} download={file.filename} href={`data:${file.contentType};base64,${file.content}`} className="rounded-lg border border-slate-200 px-3 py-2 text-[10px] text-[#315b40] hover:bg-slate-50">{file.filename} · {Math.ceil(file.size / 1024)} Ko</a> : <span key={index} className="text-[10px] text-slate-400">{file.filename} (trop volumineux pour aperçu)</span>)}</div></div>}</div>
                     
                   </div>
                 </article>
