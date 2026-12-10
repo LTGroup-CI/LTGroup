@@ -426,7 +426,7 @@ function MailWorkspace() {
         </div>
         <nav className="hidden items-center gap-1 rounded-xl bg-[#f2f5f2] p-1 lg:flex">
           <a href="/mail" className="flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-[11px] font-semibold text-[#24543b] shadow-sm"><Mail className="h-4 w-4"/> Mail</a>
-          <a href="/admin" className="flex items-center gap-2 rounded-lg px-3 py-2 text-[11px] font-medium text-slate-500 hover:bg-white"><CalendarDays className="h-4 w-4"/> Agenda</a>
+          <a href="/agenda" className="flex items-center gap-2 rounded-lg px-3 py-2 text-[11px] font-medium text-slate-500 hover:bg-white"><CalendarDays className="h-4 w-4"/> Agenda</a>
           <a href="/reunion" className="flex items-center gap-2 rounded-lg px-3 py-2 text-[11px] font-medium text-slate-500 hover:bg-white"><Video className="h-4 w-4"/> Visio</a>
         </nav>
         <div className="flex items-center gap-2 sm:gap-3">
