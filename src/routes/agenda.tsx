@@ -22,7 +22,8 @@ function TeamAgenda() {
  const listAgenda=useServerFn(agendaList); const createAgenda=useServerFn(agendaCreate); const deleteAgenda=useServerFn(agendaDelete);
  const [token,setToken]=useState("");
  useEffect(()=>{try{const session=JSON.parse(localStorage.getItem("ltmail-session")||"null");setToken(typeof session?.token==="string"?session.token:"");}catch{setToken("");}},[]);
- const [month,setMonth]=useState(()=>new Date(new Date().getFullYear(),new Date().getMonth(),1));\n const [viewMode,setViewMode]=useState<"day"|"week"|"month"|"quarter"|"semester"|"year">("month");
+ const [month,setMonth]=useState(()=>new Date(new Date().getFullYear(),new Date().getMonth(),1));
+ const [viewMode,setViewMode]=useState<"day"|"week"|"month"|"quarter"|"semester"|"year">("month");
  const [selectedDay,setSelectedDay]=useState(isoDay(new Date()));
  const [showForm,setShowForm]=useState(false);
  const [busy,setBusy]=useState(false);
@@ -30,7 +31,11 @@ function TeamAgenda() {
  const [title,setTitle]=useState(""); const [date,setDate]=useState(isoDay(new Date()));
  const [time,setTime]=useState("09:00"); const [end,setEnd]=useState("10:00");
  const [assignee,setAssignee]=useState(""); const [location,setLocation]=useState(""); const [description,setDescription]=useState("");
- const [meetingUrl,setMeetingUrl]=useState("");\n const [priority,setPriority]=useState<"low"|"normal"|"high"|"urgent">("normal");\n const [attendeeText,setAttendeeText]=useState("");\n const [allDay,setAllDay]=useState(false);\n const [reminder,setReminder]=useState("15");
+ const [meetingUrl,setMeetingUrl]=useState("");
+ const [priority,setPriority]=useState<"low"|"normal"|"high"|"urgent">("normal");
+ const [attendeeText,setAttendeeText]=useState("");
+ const [allDay,setAllDay]=useState(false);
+ const [reminder,setReminder]=useState("15");
  const selectedDate=new Date(selectedDay+"T12:00:00");
  const rangeStart= viewMode==="year" ? new Date(month.getFullYear(),0,1) : viewMode==="semester" ? new Date(month.getFullYear(),month.getMonth()<6?0:6,1) : viewMode==="quarter" ? new Date(month.getFullYear(),Math.floor(month.getMonth()/3)*3,1) : viewMode==="week" ? new Date(selectedDate.getFullYear(),selectedDate.getMonth(),selectedDate.getDate()-((selectedDate.getDay()+6)%7)) : viewMode==="day" ? new Date(selectedDate.getFullYear(),selectedDate.getMonth(),selectedDate.getDate()) : new Date(month.getFullYear(),month.getMonth(),1);
  const rangeEnd= viewMode==="year" ? new Date(month.getFullYear()+1,0,1) : viewMode==="semester" ? new Date(month.getFullYear(),month.getMonth()<6?6:12,1) : viewMode==="quarter" ? new Date(month.getFullYear(),Math.floor(month.getMonth()/3)*3+3,1) : viewMode==="week" ? new Date(rangeStart.getFullYear(),rangeStart.getMonth(),rangeStart.getDate()+7) : viewMode==="day" ? new Date(rangeStart.getFullYear(),rangeStart.getMonth(),rangeStart.getDate()+1) : new Date(month.getFullYear(),month.getMonth()+1,1);
