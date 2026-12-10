@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Video, Copy, ShieldCheck, Mic, Camera, MonitorUp, PhoneOff, Users, ExternalLink } from "lucide-react";
+import { Video, Copy, ShieldCheck, Users } from "lucide-react";
 
 declare global {
   interface Window {
@@ -109,11 +109,11 @@ function MeetingPage() {
         </header>
         <section className="grid gap-3 lg:grid-cols-[300px_1fr]">
           <aside className="space-y-3 rounded-2xl border border-[#87948b] bg-white p-4 shadow-sm">
-            <div className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="h-4 w-4"/> Réunion sécurisée par lien</div>
-            <p className="text-xs leading-5 text-[#526057]">Crée une salle avec un identifiant aléatoire, puis partage le lien uniquement avec les participants invités.</p>
+            <div className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="h-4 w-4"/> Réunion par lien d’invitation</div>
+            <p className="text-xs leading-5 text-[#526057]">Crée une salle avec un identifiant aléatoire et transmets le lien uniquement aux participants concernés. Le lien n’est pas une authentification individuelle : toute personne qui le détient peut tenter de rejoindre.</p>
             <label className="block text-xs font-semibold">Ton nom affiché<input value={name} onChange={e=>setName(e.target.value)} placeholder="Nom et prénom" className="mt-1.5 h-10 w-full rounded-lg border border-[#87948b] bg-white px-3 text-sm outline-none focus:ring-2 focus:ring-[#526d5b]"/></label>
             <label className="block text-xs font-semibold">Code de réunion<input value={room} onChange={e=>setRoom(e.target.value)} placeholder="Créer ou saisir un code" className="mt-1.5 h-10 w-full rounded-lg border border-[#87948b] bg-white px-3 text-sm outline-none focus:ring-2 focus:ring-[#526d5b]"/></label>
-            <button type="button" onClick={createRoom} className="w-full rounded-lg border border-[#87948b] px-3 py-2.5 text-sm font-semibold hover:bg-[#edf0ed]">Créer une salle privée</button>
+            <button type="button" onClick={createRoom} className="w-full rounded-lg border border-[#87948b] px-3 py-2.5 text-sm font-semibold hover:bg-[#edf0ed]">Créer une salle</button>
             <button type="button" disabled={!room.trim() || !name.trim()} onClick={join} className="w-full rounded-lg bg-[#203b2c] px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-40">Rejoindre la réunion</button>
             <button type="button" disabled={!room.trim()} onClick={copyLink} className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#87948b] px-3 py-2.5 text-sm font-semibold hover:bg-[#edf0ed] disabled:opacity-40"><Copy className="h-4 w-4"/> Copier le lien d'invitation</button>
             {error && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-2 text-xs text-red-800">{error}</p>}
@@ -123,7 +123,7 @@ function MeetingPage() {
           <section className="min-w-0 overflow-hidden rounded-2xl border border-[#87948b] bg-[#17231c] shadow-sm">
             <div className="flex h-12 items-center justify-between border-b border-[#56645a] px-4 text-xs text-white"><span className="flex items-center gap-2"><Users className="h-4 w-4"/> Espace de visioconférence</span>{joined ? <span className="text-emerald-300">Connecté</span> : <span className="text-white/60">En attente</span>}</div>
             <div ref={host} className="h-[62vh] min-h-[420px] w-full bg-[#17231c] sm:h-[72vh]"/>
-            {!joined && <div className="pointer-events-none -mt-[62vh] flex h-[62vh] min-h-[420px] items-center justify-center text-center text-sm text-white/70 sm:-mt-[72vh] sm:h-[72vh]"><div><Video className="mx-auto mb-3 h-10 w-10 opacity-60"/>Crée une salle ou saisis un code pour démarrer.</div></div>}
+            {!joined && <div className="pointer-events-none -mt-[62vh] flex h-[62vh] min-h-[420px] items-center justify-center text-center text-sm text-white/70 sm:-mt-[72vh] sm:h-[72vh]"><div><Video className="mx-auto mb-3 h-10 w-10 opacity-60"/>Crée une salle ou saisis le code reçu pour démarrer.</div></div>}
           </section>
         </section>
         <p className="text-center text-[11px] text-[#59665d]">Service de réunion tiers Jitsi Meet · Connexion chiffrée HTTPS. Ne partage pas le lien publiquement : toute personne qui le possède peut tenter de rejoindre la salle.</p>
