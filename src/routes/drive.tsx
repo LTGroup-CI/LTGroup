@@ -68,6 +68,7 @@ function DrivePage(){
     <a href="/reunion" title="Visio" aria-label="Visio" className="flex min-w-0 flex-1 items-center justify-center rounded-lg px-1.5 py-2 text-[11px] font-semibold text-slate-600 hover:bg-white sm:flex-none sm:px-3"><Video className="h-4 w-4 shrink-0"/><span className="hidden sm:inline">Visio</span></a>
     <a href="/workspace" title="Espace de travail" aria-label="Espace de travail" className="flex min-w-0 flex-1 items-center justify-center rounded-lg px-1.5 py-2 text-[11px] font-semibold text-slate-600 hover:bg-white sm:flex-none sm:px-3"><BriefcaseBusiness className="h-4 w-4 shrink-0"/><span className="hidden sm:inline">Espace de travail</span></a>
     <span title="Drive" aria-label="Drive" className="flex min-w-0 flex-1 items-center justify-center rounded-lg bg-[#193d2b] px-1.5 py-2 text-[11px] font-bold text-white sm:flex-none sm:px-3"><HardDrive className="h-4 w-4 shrink-0"/><span className="hidden sm:inline">Drive</span></span>
+   </nav>
    <span className="hidden text-xs text-slate-500 sm:block">Stockage privé LT GROUP</span>
   </header>
   <div className="mx-auto max-w-[1500px] p-3 sm:p-6">
