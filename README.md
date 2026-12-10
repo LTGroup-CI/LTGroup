@@ -85,12 +85,14 @@ Répartition des contenus :
 - [x] Créer la table additive `workspace_items` et le bucket privé Supabase Storage `lt-drive`.
 - [x] Ajouter les fonctions serveur protégées par session LT Mail pour créer, lister, enregistrer, renommer, supprimer, téléverser et télécharger les éléments.
 - [x] Ajouter les premiers éditeurs internes : texte enrichi, grille de calcul et diapositives élémentaires.
-- [x] Raccorder l'import Word (.docx) via Mammoth et Excel (.xlsx/.xlsm) via ExcelJS depuis Workspace et LT Drive.
-- [x] Ajouter un moteur de formules local (opérations, plages, fonctions statistiques, logiques et texte) avec tests Vitest et commande CI dédiée.
+- [x] Raccorder l'import Word (.docx) via Mammoth et Excel (.xlsx/.xlsm) via ExcelJS depuis Workspace et LT Drive ; importer plusieurs feuilles Excel et exporter un classeur .xlsx.
+- [x] Ajouter un moteur de formules local (opérations, plages, fonctions statistiques, conditionnelles et texte : SUMIF, COUNTIF, AVERAGEIF, MEDIAN, STDEV, IFERROR, TRIM, MID, SUBSTITUTE…) avec tests Vitest et commande CI dédiée.
 - [x] Ajouter commentaires et historique des versions avec restauration ; migration additive appliquée à Supabase le 10 décembre 2026.
 - [x] Ajouter un écran de progression, le menu « Créer » et une barre d'accès compacte dans Workspace.
 - [x] Faire respecter l'appartenance du compte LT Mail sur les opérations Workspace/Drive côté serveur.
-- [ ] Mettre en place une véritable coédition simultanée (CRDT/OT + présence temps réel) et le partage sécurisé entre collaborateurs ; les commentaires et versions actuels ne constituent pas de la coédition.
+- [x] Partage nominatif sécurisé des documents aux adresses @ltgroup-ci.com, avec rôles lecteur/éditeur et révocation par le propriétaire.
+- [x] Présence des collaborateurs et synchronisation périodique de l'état du document ; sauvegarde atomique avec détection de conflit pour éviter les écrasements silencieux.
+- [ ] Ajouter la coédition caractère par caractère avec curseurs/sélections partagés via CRDT/OT ; la synchronisation périodique actuelle n'est pas une coédition Google Docs en temps réel.
 - [ ] Étendre les limites de téléversement et mettre en place les téléversements signés pour les fichiers volumineux.
-- [ ] Intégrer un moteur bureautique complet compatible DOCX/XLSX/PPTX (OnlyOffice ou Collabora) après validation de l'hébergement dédié et de la configuration de sécurité.
+- [ ] Intégrer un moteur bureautique complet compatible DOCX/XLSX/PPTX (OnlyOffice ou Collabora) après validation de l'hébergement dédié et de la configuration de sécurité ; les éditeurs internes ne garantissent pas encore la fidélité totale des fichiers Word/Excel.
 - [ ] Vérifier les imports, commentaires, restaurations et parcours Mail/Drive sur le site de production après déploiement Vercel.
