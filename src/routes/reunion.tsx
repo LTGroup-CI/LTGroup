@@ -76,12 +76,13 @@ function MeetingPage() {
   const join = async () => {
     if (!room.trim() || !name.trim()) return;
     try {
+      let relayWarning = "";
       try {
         const relay = await loadTurnIceServers({ data: {} });
         iceServersRef.current = relay.iceServers;
-        if (!relay.turnConfigured) setNotice("Relais TURN non configuré : connexion directe/STUN disponible.");
+        if (!relay.turnConfigured) relayWarning = "Relais TURN non configuré : connexion directe/STUN disponible.";
       } catch {
-        setNotice("Relais vidéo indisponible : tentative de connexion directe.");
+        relayWarning = "Relais vidéo indisponible : tentative de connexion directe.";
       }
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
       localStream.current = stream;
@@ -134,7 +135,7 @@ function MeetingPage() {
       channel.current = roomChannel;
       setJoined(true);
       await sendSignal({ type: "join", from: myId.current, name: name.trim() });
-      setNotice("");
+      setNotice(relayWarning);
     } catch {
       setNotice("Impossible de démarrer la réunion. Vérifiez les autorisations du navigateur et réessayez.");
       localStream.current?.getTracks().forEach(t => t.stop());
