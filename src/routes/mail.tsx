@@ -4,7 +4,7 @@ import {
   Archive, ArrowLeft, ArrowRight, AtSign, Check, ChevronDown, ChevronLeft, ChevronRight,
   CircleHelp, Forward, Inbox, LogOut, Mail, MailPlus, Menu, MoreHorizontal, Paperclip, PenLine,
   RefreshCw, Reply, Search, Send, Settings2, ShieldCheck, Signature, Star, Trash2, UserRound,
-  X, ImagePlus, Eye, EyeOff, Copy, Smartphone,
+  X, ImagePlus, Eye, EyeOff, Copy, Smartphone, Bell, Volume2, VolumeX, Monitor, CheckCircle2,
 } from "lucide-react";
 
 export const Route = createFileRoute("/mail")({
@@ -44,6 +44,12 @@ function MailWorkspace() {
   const [composeSubject, setComposeSubject] = useState("");
   const [composeBody, setComposeBody] = useState("");
   const [notice, setNotice] = useState("");
+  const [notificationSettingsOpen, setNotificationSettingsOpen] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [desktopNotifications, setDesktopNotifications] = useState(false);
+  const [notificationPermission, setNotificationPermission] = useState(typeof Notification !== "undefined" ? Notification.permission : "unsupported");
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastNotice = useRef({ message: "", at: 0 });
   const [signatureOpen, setSignatureOpen] = useState(false);
   const [profile, setProfile] = useState({ firstName: "", lastName: "", role: "", phone: "", email: "", photo: "" });
   const [signatureText, setSignatureText] = useState("");
@@ -66,6 +72,56 @@ function MailWorkspace() {
 
   const activeMail = useMemo(() => messages.find((m) => m.id === selected) ?? null, [messages, selected]);
   const visibleMessages = useMemo(() => messages.filter((m) => m.folder === folder || (folder === "Favoris" && m.starred)).filter((m) => [m.from, m.email, m.subject, m.preview].join(" ").toLowerCase().includes(query.toLowerCase())), [messages, folder, query]);
+
+  const playNotificationSound = () => {
+    if (!soundEnabled || typeof window === "undefined") return;
+    try {
+      const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioContextClass) return;
+      const audio = new AudioContextClass();
+      const oscillator = audio.createOscillator();
+      const gain = audio.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(740, audio.currentTime);
+      oscillator.frequency.setValueAtTime(560, audio.currentTime + 0.11);
+      gain.gain.setValueAtTime(0.0001, audio.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.12, audio.currentTime + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 0.28);
+      oscillator.connect(gain); gain.connect(audio.destination);
+      oscillator.start(); oscillator.stop(audio.currentTime + 0.3);
+      oscillator.onended = () => { void audio.close(); };
+    } catch {}
+  };
+  const pushNotification = (message: string) => {
+    const now = Date.now();
+    if (lastNotice.current.message === message && now - lastNotice.current.at < 4500) return;
+    lastNotice.current = { message, at: now };
+    setNotice(message);
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    noticeTimer.current = setTimeout(() => setNotice(""), 4500);
+    playNotificationSound();
+    if (desktopNotifications && typeof Notification !== "undefined" && Notification.permission === "granted" && document.hidden) {
+      new Notification("LT Mail", { body: message, icon: "/favicon.png", tag: "ltmail-status" });
+    }
+  };
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("ltmail-notification-settings") || "{}");
+      if (typeof saved.soundEnabled === "boolean") setSoundEnabled(saved.soundEnabled);
+      if (typeof saved.desktopNotifications === "boolean") setDesktopNotifications(saved.desktopNotifications);
+    } catch {}
+    if (typeof Notification !== "undefined") setNotificationPermission(Notification.permission);
+  }, []);
+  useEffect(() => {
+    try { localStorage.setItem("ltmail-notification-settings", JSON.stringify({ soundEnabled, desktopNotifications })); } catch {}
+  }, [soundEnabled, desktopNotifications]);
+  const enableDesktopNotifications = async () => {
+    if (typeof Notification === "undefined") { pushNotification("Les notifications du navigateur ne sont pas prises en charge."); return; }
+    const permission = Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission;
+    setNotificationPermission(permission);
+    if (permission === "granted") { setDesktopNotifications(true); pushNotification("Notifications du navigateur activées."); }
+    else { setDesktopNotifications(false); pushNotification("Autorisation refusée. Modifiez-la dans les réglages du navigateur."); }
+  };
 
   const openWorkspace = (address?: string) => {
     if (address) {
@@ -93,7 +149,7 @@ function MailWorkspace() {
   const moveTo = (id: number, destination: MailFolder) => {
     setMessages((list) => list.map((m) => m.id === id ? { ...m, folder: destination } : m));
     setSelected(null);
-    setNotice("");
+    pushNotification(destination === "Archives" ? "Message archivé." : "Message déplacé dans la corbeille.");
   };
   const startReply = (forward = false) => {
     if (!activeMail) return;
@@ -154,6 +210,7 @@ function MailWorkspace() {
           <div className="relative hidden w-[min(34vw,430px)] md:block"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Rechercher dans les messages…" className="h-10 w-full rounded-xl bg-[#f3f6f3] pl-9 pr-4 text-xs outline-none ring-1 ring-transparent focus:bg-white focus:ring-[#b9cbbd]" /></div>
         </div>
         <div className="flex items-center gap-2 sm:gap-3">
+          <button onClick={() => setNotificationSettingsOpen(true)} className="flex items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:bg-slate-50" title="Réglages des notifications"><Bell className="h-4 w-4" /><span className="hidden lg:inline">Notifications</span></button>
           <button onClick={() => setSignatureOpen(true)} className="hidden items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 md:flex"><Signature className="h-4 w-4" /> Ma signature</button>
           <button onClick={() => setShowProfile(!showProfile)} className="flex items-center gap-2 rounded-full p-1 hover:bg-slate-100"><span className="grid h-8 w-8 place-items-center overflow-hidden rounded-full bg-[#dce9df] text-[11px] font-bold text-[#24543b]">{profile.photo ? <img src={profile.photo} className="h-full w-full object-cover" /> : (profile.firstName[0] || email[0] || "L").toUpperCase()}</span><ChevronDown className="hidden h-3.5 w-3.5 text-slate-400 sm:block" /></button>
           {showProfile && <div className="absolute right-4 top-14 z-40 w-64 rounded-xl border border-slate-200 bg-white p-3 shadow-xl"><p className="text-xs font-semibold">{[profile.firstName, profile.lastName].filter(Boolean).join(" ") || "Votre espace LT GROUP"}</p><p className="mt-1 truncate text-[11px] text-slate-500">{email || "Adresse non renseignée"}</p><button onClick={() => { setShowProfile(false); setSignatureOpen(true); }} className="mt-3 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs hover:bg-slate-50"><UserRound className="h-4 w-4" /> Signature</button><button onClick={() => { setScreen("login"); setShowProfile(false); setEmail(""); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs text-rose-600 hover:bg-rose-50"><LogOut className="h-4 w-4" /> Déconnexion</button></div>}
@@ -174,7 +231,7 @@ function MailWorkspace() {
         </aside>
 
         <section className="flex min-w-0 flex-1 flex-col p-3 sm:p-5">
-          {notice && <div className="mb-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] leading-5 text-amber-900"><CircleHelp className="mt-0.5 h-4 w-4 shrink-0" /><span>{notice}</span><button onClick={() => setNotice("")} className="ml-auto p-0.5"><X className="h-3.5 w-3.5" /></button></div>}
+          {notice && <div role="status" aria-live="polite" className="fixed bottom-5 right-5 z-[80] flex max-w-[min(92vw,360px)] items-start gap-2.5 rounded-xl border border-[#dce7de] bg-white px-4 py-3 text-xs text-[#244b34] shadow-xl shadow-[#173b2b]/10"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#39744e]" /><span className="flex-1 leading-5">{notice}</span><button onClick={() => setNotice("")} aria-label="Fermer la notification" className="rounded p-0.5 text-slate-400 hover:bg-slate-100"><X className="h-3.5 w-3.5" /></button></div>}
           <div className="mb-4 flex items-center justify-between gap-3">
             <div><p className="text-[10px] font-semibold uppercase tracking-[.15em] text-[#9a7b36]">ESPACE DE TRAVAIL</p><h1 className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">{folder}</h1></div>
             <div className="flex items-center gap-1.5"><button onClick={() => setNotice("")} className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50" title="Actualiser"><RefreshCw className="h-4 w-4" /></button><button onClick={() => setSignatureOpen(true)} className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 md:hidden" title="Signature"><Signature className="h-4 w-4" /></button></div>
@@ -213,6 +270,7 @@ function MailWorkspace() {
 
       {compose && <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#0b1c13]/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-5"><section className="flex max-h-[94dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-2xl sm:rounded-2xl"><header className="flex items-center justify-between bg-[#173b2b] px-5 py-3 text-white"><div className="flex items-center gap-2"><PenLine className="h-4 w-4" /><strong className="text-xs">Nouveau message</strong></div><button onClick={() => setCompose(false)} className="rounded-lg p-1.5 text-white/70 hover:bg-white/10"><X className="h-4 w-4" /></button></header><div className="space-y-3 p-4 sm:p-5"><label className="flex items-center gap-3 border-b border-slate-100 pb-3"><span className="w-14 text-[11px] text-slate-400">À</span><input value={composeTo} onChange={(e) => setComposeTo(e.target.value)} placeholder="destinataire@exemple.com" className="min-w-0 flex-1 text-xs outline-none" /></label><label className="flex items-center gap-3 border-b border-slate-100 pb-3"><span className="w-14 text-[11px] text-slate-400">Objet</span><input value={composeSubject} onChange={(e) => setComposeSubject(e.target.value)} placeholder="Objet du message" className="min-w-0 flex-1 text-xs outline-none" /></label><textarea value={composeBody} onChange={(e) => setComposeBody(e.target.value)} placeholder="Écrivez votre message ici…" className="min-h-[220px] w-full resize-y rounded-lg bg-[#fafbfa] p-3 text-xs leading-6 outline-none focus:ring-1 focus:ring-[#9eb8a4]" /><div className="rounded-xl border border-dashed border-[#d9e3da] bg-[#f7faf7] p-3"><div className="flex items-center justify-between gap-2"><span className="flex items-center gap-2 text-[10px] font-semibold text-[#315b40]"><Signature className="h-4 w-4" /> Signature professionnelle</span><button onClick={() => { setCompose(false); setSignatureOpen(true); }} className="text-[10px] font-semibold text-[#39744e] underline">Modifier</button></div><p className="mt-2 whitespace-pre-line text-[10px] leading-5 text-slate-500">{signatureText || ""}</p></div></div><footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 sm:px-5"><div className="flex items-center gap-1"><button onClick={() => setNotice("")} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100" title="Joindre un fichier"><Paperclip className="h-4 w-4" /></button><button onClick={() => setNotice("")} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100" title="Enregistrer le brouillon"><Archive className="h-4 w-4" /></button></div><div className="flex items-center gap-2"><button onClick={() => setCompose(false)} className="rounded-lg px-3 py-2 text-[11px] font-semibold text-slate-500 hover:bg-slate-100">Fermer</button><button onClick={() => setNotice("")} className="flex h-9 items-center gap-2 rounded-lg bg-[#173b2b] px-4 text-[11px] font-semibold text-white hover:bg-[#24543b]"><Send className="h-3.5 w-3.5" /> Envoyer</button></div></footer></section></div>}
 
+      {notificationSettingsOpen && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#0b1c13]/40 p-3 backdrop-blur-[2px]"><section className="w-full max-w-sm overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"><header className="flex items-center justify-between bg-[#173b2b] px-4 py-3 text-white"><div className="flex items-center gap-2"><Bell className="h-4 w-4" /><h2 className="text-xs font-semibold">Notifications LT Mail</h2></div><button onClick={() => setNotificationSettingsOpen(false)} className="rounded-lg p-1.5 text-white/70 hover:bg-white/10"><X className="h-4 w-4" /></button></header><div className="space-y-3 p-4"><div className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 p-3"><div className="flex items-center gap-3"><div className="grid h-9 w-9 place-items-center rounded-lg bg-[#edf4ee] text-[#39744e]">{soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}</div><div><p className="text-xs font-semibold text-slate-800">Signal sonore</p><p className="mt-0.5 text-[10px] text-slate-400">Son discret lors des alertes</p></div></div><button role="switch" aria-checked={soundEnabled} onClick={() => setSoundEnabled(!soundEnabled)} className={"h-6 w-11 rounded-full p-0.5 transition " + (soundEnabled ? "bg-[#39744e]" : "bg-slate-300")}><span className={"block h-5 w-5 rounded-full bg-white shadow transition " + (soundEnabled ? "translate-x-5" : "translate-x-0")} /></button></div><div className="rounded-xl border border-slate-100 p-3"><div className="flex items-center gap-3"><div className="grid h-9 w-9 place-items-center rounded-lg bg-[#edf4ee] text-[#39744e]"><Monitor className="h-4 w-4" /></div><div className="min-w-0 flex-1"><p className="text-xs font-semibold text-slate-800">Notifications du navigateur</p><p className="mt-0.5 text-[10px] text-slate-400">Alertes même lorsque l’onglet est en arrière-plan</p></div></div><div className="mt-3 flex items-center justify-between gap-2"><span className="text-[10px] text-slate-500">Autorisation : {notificationPermission === "granted" ? "accordée" : notificationPermission === "denied" ? "refusée" : notificationPermission === "unsupported" ? "non prise en charge" : "à demander"}</span><button onClick={enableDesktopNotifications} className="rounded-lg bg-[#173b2b] px-3 py-2 text-[10px] font-semibold text-white hover:bg-[#24543b]">{notificationPermission === "granted" ? (desktopNotifications ? "Activées" : "Activer") : "Autoriser"}</button></div></div><p className="text-[10px] leading-5 text-slate-400">Les préférences sont enregistrées sur cet appareil. Les alertes de nouveaux e-mails seront actives dès que la synchronisation de la boîte sera connectée.</p><div className="flex justify-end gap-2"><button onClick={() => { pushNotification("Voici un aperçu de votre notification sonore."); }} className="rounded-lg border border-slate-200 px-3 py-2 text-[10px] font-semibold text-slate-600 hover:bg-slate-50">Tester le son</button><button onClick={() => setNotificationSettingsOpen(false)} className="rounded-lg bg-[#173b2b] px-3 py-2 text-[10px] font-semibold text-white">Terminer</button></div></div></section></div>}
       {signatureOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b1c13]/45 p-2 backdrop-blur-[2px] sm:p-3"><section className="flex max-h-[calc(100dvh-1rem)] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl"><header className="flex shrink-0 items-center justify-between bg-[#173b2b] px-3 py-2 text-white"><h2 className="text-xs font-semibold">Signature professionnelle</h2><button onClick={() => setSignatureOpen(false)} className="rounded-lg p-1.5 text-white/70 hover:bg-white/10"><X className="h-4 w-4" /></button></header><div className="min-h-0 space-y-2 p-3"><div className="flex items-center gap-2"><div className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-[#f4f7f4]">{profile.photo ? <img src={profile.photo} alt="Portrait" className="h-full w-full object-cover" /> : <UserRound className="h-4 w-4 text-slate-300" />}</div><button onClick={() => photoInput.current?.click()} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-50"><ImagePlus className="mr-1 inline h-3 w-3" /> Ajouter une photo</button><input ref={photoInput} type="file" accept="image/*" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) updateProfile("photo", URL.createObjectURL(file)); }} /></div><div className="grid grid-cols-2 gap-x-2 gap-y-1.5"><label><span className="mb-0.5 block text-[9px] font-semibold text-slate-600">Prénom</span><input value={profile.firstName} onChange={(e) => updateProfile("firstName", e.target.value)} className="h-8 w-full rounded-md border border-slate-200 px-2.5 text-[11px] outline-none focus:border-[#6f9a79]" /></label><label><span className="mb-0.5 block text-[9px] font-semibold text-slate-600">Nom</span><input value={profile.lastName} onChange={(e) => updateProfile("lastName", e.target.value)} className="h-8 w-full rounded-md border border-slate-200 px-2.5 text-[11px] outline-none focus:border-[#6f9a79]" /></label><label className="col-span-2"><span className="mb-0.5 block text-[9px] font-semibold text-slate-600">Fonction</span><input value={profile.role} onChange={(e) => updateProfile("role", e.target.value)} className="h-8 w-full rounded-md border border-slate-200 px-2.5 text-[11px] outline-none focus:border-[#6f9a79]" /></label><label><span className="mb-0.5 block text-[9px] font-semibold text-slate-600">Téléphone</span><input value={profile.phone} onChange={(e) => updateProfile("phone", e.target.value)} className="h-8 w-full rounded-md border border-slate-200 px-2.5 text-[11px] outline-none focus:border-[#6f9a79]" /></label><label><span className="mb-0.5 block text-[9px] font-semibold text-slate-600">E-mail</span><input type="email" value={profile.email || email} onChange={(e) => updateProfile("email", e.target.value)} className="h-8 w-full rounded-md border border-slate-200 px-2.5 text-[11px] outline-none focus:border-[#6f9a79]" /></label></div><div className="flex gap-2"><button onClick={generateSignature} className="flex-1 rounded-md bg-[#eaf1eb] px-2 py-2 text-[10px] font-semibold text-[#285b3d]">Générer</button><button onClick={saveSignature} className="flex-1 rounded-md bg-[#173b2b] px-2 py-2 text-[10px] font-semibold text-white">Enregistrer</button></div><textarea value={signatureText} onChange={(e) => { setSignatureText(e.target.value); setSignatureSaved(false); }} placeholder="Signature…" className="h-14 w-full resize-none rounded-lg border border-slate-200 p-2 text-[10px] leading-4 outline-none focus:border-[#6f9a79]" />{signatureSaved && <p className="text-[9px] text-[#39744e]">Signature enregistrée.</p>}</div><footer className="flex shrink-0 items-center justify-between border-t border-slate-100 bg-slate-50 px-3 py-1.5"><button onClick={() => { navigator.clipboard?.writeText(signatureText); }} className="rounded-lg px-2 py-1.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-200"><Copy className="mr-1 inline h-3 w-3" /> Copier</button><button onClick={() => setSignatureOpen(false)} className="rounded-lg px-2 py-1.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-200">Fermer</button></footer></section></div>}
     </main>
   );
