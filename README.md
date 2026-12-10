@@ -77,3 +77,16 @@ Répartition des contenus :
 - Avant toute synchronisation depuis Lovable, récupérer la dernière version de `main` et préserver les modifications enregistrées qui ne sont pas encore intégrées.
 - Dans les paramètres Git de Lovable, sélectionner `main` comme branche synchronisée. Les anciennes branches `lovable-sync*` et `refonte-immersive-2026` sont en retard sur `main` et ne doivent pas être fusionnées en bloc.
 - `LTMAIL_SESSION_SECRET` doit rester strictement identique entre les déploiements ; sa rotation invalide les sessions LT Mail déjà enregistrées localement. Si cette clé a été changée, chaque utilisateur concerné doit se reconnecter une fois, puis la session persistera.
+
+
+### Espace de travail et LT Drive — 10 décembre 2026
+- [x] Ajouter les routes internes `/workspace` et `/drive` au portail communication.
+- [x] Ajouter la navigation Mail, Agenda, Visio, Espace de travail et Drive dans les espaces concernés.
+- [x] Créer la table additive `workspace_items` et le bucket privé Supabase Storage `lt-drive`.
+- [x] Ajouter les fonctions serveur protégées par session LT Mail pour créer, lister, enregistrer, renommer, supprimer, téléverser et télécharger les éléments.
+- [x] Ajouter les premiers éditeurs internes : texte enrichi simple, grille de calcul avec fonctions de base et diapositives élémentaires.
+- [x] Ajouter le Drive avec dossiers, import, prévisualisation image/PDF/vidéo et téléchargement.
+- [ ] Étendre les limites de téléversement et mettre en place les téléversements signés pour les fichiers volumineux.
+- [ ] Ajouter permissions granulaires, partage par lien, commentaires et coédition temps réel.
+- [ ] Intégrer un moteur bureautique complet compatible DOCX/XLSX/PPTX (OnlyOffice ou Collabora) après validation de l'hébergement dédié et de la configuration de sécurité.
+- [ ] Vérifier l'ensemble sur le site de production après déploiement Vercel.
