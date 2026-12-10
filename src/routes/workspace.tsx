@@ -7,7 +7,8 @@ import mammoth from "mammoth/mammoth.browser";
 import ExcelJS from "exceljs";
 import { ArrowLeft, Bold, FilePlus2, FileSpreadsheet, FileText, Folder, FolderPlus, HardDrive, Italic, List, LoaderCircle, Plus, Presentation, Save, Share2, Strikethrough, Underline, Users, RefreshCw, X } from "lucide-react";
 
-export const Route = createFileRoute("/workspace")({ validateSearch: (search: Record<string, unknown>) => ({ item: typeof search["item"] === "string" ? search["item"] : undefined }), component: WorkspacePage });
+
+import { Mail, CalendarDays, Video, BriefcaseBusiness, HardDrive } from "lucide-react";export const Route = createFileRoute("/workspace")({ validateSearch: (search: Record<string, unknown>) => ({ item: typeof search["item"] === "string" ? search["item"] : undefined }), component: WorkspacePage });
 
 type ItemType = "folder" | "document" | "spreadsheet" | "presentation" | "file";
 type WorkspaceItem = {
@@ -367,13 +368,11 @@ function WorkspacePage() {
   return <main className="min-h-screen bg-[#f3f6f3] text-[#193126]">
     <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2 border-b border-[#dce7dd] bg-white/95 px-3 py-2 shadow-sm backdrop-blur sm:px-5">
       <a href="/mail" className="text-sm font-extrabold tracking-wide">LT GROUP <span className="font-normal text-slate-400">/ Espace de travail</span></a>
-      <nav aria-label="Modules de communication" className="flex w-full flex-wrap items-center justify-center gap-1 rounded-xl border border-[#dce7dd] bg-[#f7faf7] p-1 sm:w-auto">
-        <a href="/mail" className="rounded-lg px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:bg-white">Mail</a>
-        <a href="/agenda" className="rounded-lg px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:bg-white">Agenda</a>
-        <a href="/reunion" className="rounded-lg px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:bg-white">Visio</a>
-        <span className="rounded-lg bg-[#193d2b] px-2.5 py-2 text-[11px] font-bold text-white">Espace de travail</span>
-        <a href="/drive" className="rounded-lg px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:bg-white">Drive</a>
-      </nav>
+      <nav aria-label="Modules de communication" className="flex w-full flex-nowrap items-center justify-between gap-0 overflow-hidden rounded-xl border border-[#dce7dd] bg-[#f7faf7] p-1 sm:w-auto sm:justify-center sm:gap-1">        <a href="/mail" title="Mail" aria-label="Mail" className="flex min-w-0 flex-1 items-center justify-center rounded-lg px-1.5 py-2 text-[11px] font-semibold text-slate-600 hover:bg-white sm:flex-none sm:px-3"><Mail className="h-4 w-4 shrink-0"/><span className="hidden sm:inline">Mail</span></a>
+        <a href="/agenda" title="Agenda" aria-label="Agenda" className="flex min-w-0 flex-1 items-center justify-center rounded-lg px-1.5 py-2 text-[11px] font-semibold text-slate-600 hover:bg-white sm:flex-none sm:px-3"><CalendarDays className="h-4 w-4 shrink-0"/><span className="hidden sm:inline">Agenda</span></a>
+        <a href="/reunion" title="Visio" aria-label="Visio" className="flex min-w-0 flex-1 items-center justify-center rounded-lg px-1.5 py-2 text-[11px] font-semibold text-slate-600 hover:bg-white sm:flex-none sm:px-3"><Video className="h-4 w-4 shrink-0"/><span className="hidden sm:inline">Visio</span></a>
+        <span title="Espace de travail" aria-label="Espace de travail" className="flex min-w-0 flex-1 items-center justify-center rounded-lg bg-[#193d2b] px-1.5 py-2 text-[11px] font-bold text-white sm:flex-none sm:px-3"><BriefcaseBusiness className="h-4 w-4 shrink-0"/><span className="hidden sm:inline">Espace de travail</span></span>
+        <a href="/drive" title="Drive" aria-label="Drive" className="flex min-w-0 flex-1 items-center justify-center rounded-lg px-1.5 py-2 text-[11px] font-semibold text-slate-600 hover:bg-white sm:flex-none sm:px-3"><HardDrive className="h-4 w-4 shrink-0"/><span className="hidden sm:inline">Drive</span></a>
       <div className="flex items-center gap-2">
         <input ref={importInputRef} type="file" accept=".docx,.xlsx,.xlsm" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void importOfficeFile(file); }} />
         <button onClick={() => importInputRef.current?.click()} className="inline-flex rounded-lg border border-[#d5e0d6] bg-white px-2.5 py-2 text-[11px] font-semibold text-[#315d42] hover:bg-[#f8faf8] sm:px-3 sm:text-xs">Importer Word / Excel</button>
