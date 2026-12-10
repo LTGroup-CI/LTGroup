@@ -66,7 +66,11 @@ function MeetingPage() {
       history.replaceState({}, "", "/reunion?room=" + id);
       setNotice("Réunion créée et enregistrée. Ajoutez les participants puis envoyez leurs invitations.");
       await refreshSavedRooms();
-    } catch (error) { setNotice(error instanceof Error ? error.message : "Création impossible."); }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Création impossible.";
+      if (handleExpiredSession(message)) setNotice("Session LT Mail expirée. Reconnectez-vous pour enregistrer cette réunion.");
+      else setNotice(message);
+    }
     finally { setInviteBusy(false); }
   };
 
@@ -178,6 +182,14 @@ function MeetingPage() {
     if (channel.current) void supabase.removeChannel(channel.current);
   }, []);
 
+  const handleExpiredSession = (message: string) => {
+    if (!/session expirée|session invalide/i.test(message)) return false;
+    try { localStorage.removeItem("ltmail-session"); } catch { /* Stockage local indisponible. */ }
+    setSavedRooms([]);
+    setRoomsError("Votre session LT Mail n'est plus valide. Reconnectez-vous à votre messagerie, puis revenez ici.");
+    return true;
+  };
+
   const refreshSavedRooms = async () => {
     let session: { token: string } | null = null;
     try { session = JSON.parse(localStorage.getItem("ltmail-session") || "null"); } catch { /* Session locale indisponible. */ }
@@ -193,7 +205,7 @@ function MeetingPage() {
       setSavedRooms(rooms as MeetingRoom[]);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Erreur inconnue.";
-      setRoomsError(message);
+      if (!handleExpiredSession(message)) setRoomsError(message);
     } finally {
       setRoomsLoading(false);
     }
@@ -226,7 +238,11 @@ function MeetingPage() {
         setInvitees([]);
         await refreshSavedRooms();
       }
-    } catch (error) { setNotice(error instanceof Error ? error.message : "L'envoi des invitations a échoué. Vérifiez LT Mail."); }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "L'envoi des invitations a échoué. Vérifiez LT Mail.";
+      if (handleExpiredSession(message)) setNotice("Session LT Mail expirée. Reconnectez-vous avant d'envoyer les invitations.");
+      else setNotice(message);
+    }
     finally { setInviteBusy(false); }
   };
 
@@ -297,7 +313,7 @@ function MeetingPage() {
         {notice && <p role="status" className="rounded-lg bg-white/10 p-2.5 text-xs text-white/80">{notice}</p>}
         <div className="border-t border-white/10 pt-3">
           <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-xs font-semibold text-white/80">Réunions enregistrées</h2><div className="flex items-center gap-2"><span className="text-[10px] text-white/40">{savedRooms.length}</span><button type="button" onClick={()=>void refreshSavedRooms()} disabled={roomsLoading} className="rounded-md border border-white/10 px-2 py-1 text-[10px] text-white/65 hover:bg-white/10 disabled:opacity-40">{roomsLoading ? "Actualisation…" : "Actualiser"}</button></div></div>
-          <div className="max-h-52 space-y-1.5 overflow-y-auto">{roomsLoading ? <p className="text-[11px] text-white/40">Chargement des réunions…</p> : roomsError ? <div className="rounded-lg border border-rose-300/20 bg-rose-400/10 p-2.5"><p role="alert" className="text-[11px] leading-relaxed text-rose-100">{roomsError}</p><button type="button" onClick={()=>void refreshSavedRooms()} className="mt-2 rounded-md bg-white/10 px-2.5 py-1.5 text-[10px] font-semibold text-white">Réessayer</button></div> : savedRooms.length ? savedRooms.map((item)=><button key={item.id} onClick={()=>{setRoom(item.room_code);setMeetingTitle(item.title);history.replaceState({}, "", "/reunion?room="+item.room_code);}} className="w-full rounded-lg border border-white/10 bg-white/[.04] p-2.5 text-left transition hover:-translate-y-0.5 hover:border-[#c5aa66]/50 hover:bg-white/[.08]"><span className="block truncate text-xs font-semibold">{item.title}</span><span className="mt-1 block text-[10px] text-white/45">{item.room_code} · {(item.meeting_participants||[]).length} participant(s)</span>{(item.meeting_participants||[]).length>0&&<span className="mt-1 block truncate text-[10px] text-[#d9bf78]/75">{(item.meeting_participants||[]).map((p)=>p.email+" · "+(p.invitation_status==="sent"?"envoyée":p.invitation_status==="accepted"?"acceptée":"en attente")).join(" · ")}</span>}</button>) : <p className="text-[11px] text-white/40">Aucune réunion enregistrée.</p>}</div>
+          <div className="max-h-52 space-y-1.5 overflow-y-auto">{roomsLoading ? <p className="text-[11px] text-white/40">Chargement des réunions…</p> : roomsError ? <div className="rounded-lg border border-rose-300/20 bg-rose-400/10 p-2.5"><p role="alert" className="text-[11px] leading-relaxed text-rose-100">{roomsError}</p>{/session LT Mail n'est plus valide/i.test(roomsError) && <a href="/mail" className="mt-2 inline-flex rounded-md bg-[#c5aa66] px-2.5 py-1.5 text-[10px] font-bold text-[#17251c]">Se reconnecter à LT Mail</a>}<button type="button" onClick={()=>void refreshSavedRooms()} className="mt-2 ml-2 rounded-md bg-white/10 px-2.5 py-1.5 text-[10px] font-semibold text-white">Réessayer</button></div> : savedRooms.length ? savedRooms.map((item)=><button key={item.id} onClick={()=>{setRoom(item.room_code);setMeetingTitle(item.title);history.replaceState({}, "", "/reunion?room="+item.room_code);}} className="w-full rounded-lg border border-white/10 bg-white/[.04] p-2.5 text-left transition hover:-translate-y-0.5 hover:border-[#c5aa66]/50 hover:bg-white/[.08]"><span className="block truncate text-xs font-semibold">{item.title}</span><span className="mt-1 block text-[10px] text-white/45">{item.room_code} · {(item.meeting_participants||[]).length} participant(s)</span>{(item.meeting_participants||[]).length>0&&<span className="mt-1 block truncate text-[10px] text-[#d9bf78]/75">{(item.meeting_participants||[]).map((p)=>p.email+" · "+(p.invitation_status==="sent"?"envoyée":p.invitation_status==="accepted"?"acceptée":"en attente")).join(" · ")}</span>}</button>) : <p className="text-[11px] text-white/40">Aucune réunion enregistrée.</p>}</div>
         </div>
         <div className="flex items-center gap-2 border-t border-white/10 pt-3 text-[11px] text-white/45"><Link2 className="h-3.5 w-3.5"/> Accès par lien, sans compte externe</div>
       </aside>
