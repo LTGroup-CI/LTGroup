@@ -219,10 +219,10 @@ export const driveDownload = createServerFn({ method: "POST" })
     const session = openWorkspaceSession(data.token);
     const db = workspaceDb(data.token);
     const access = await getWorkspaceAccess(db, data.id, session.email);
-    if (access.item.item_type !== "file" || !access.item.storage_path) throw new Error("Fichier introuvable ou accès refusé.");
-    const { data: signed, error } = await db.storage.from("lt-drive").createSignedUrl(String(access.item.storage_path), 90);
+    if (access.item.item_type !== "file" || !access.item["storage_path"]) throw new Error("Fichier introuvable ou accès refusé.");
+    const { data: signed, error } = await db.storage.from("lt-drive").createSignedUrl(String(access.item["storage_path"]), 90);
     if (error || !signed?.signedUrl) throw new Error("Impossible de préparer le téléchargement : " + (error?.message || "erreur inconnue"));
-    return { url: signed.signedUrl, name: String(access.item.name), mime_type: access.item.mime_type };
+    return { url: signed.signedUrl, name: String(access.item.name), mime_type: typeof access.item["mime_type"] === "string" ? access.item["mime_type"] : null };
   });
 
 
