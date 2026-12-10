@@ -9,8 +9,9 @@ import {
   X, ImagePlus, Eye, EyeOff, Copy, Share2, Smartphone, Bell, Volume2, VolumeX, Monitor, CheckCircle2, CalendarDays, Video,
 } from "lucide-react";
 
+import { BriefcaseBusiness, HardDrive } from "lucide-react";
 
-import { BriefcaseBusiness, HardDrive } from "lucide-react";export const Route = createFileRoute("/mail")({
+export const Route = createFileRoute("/mail")({
   head: () => ({ meta: [
     { title: "LT Mail — Messagerie professionnelle" },
     { name: "description", content: "Messagerie professionnelle intégrée de LIGHT TERRA GROUP." },
