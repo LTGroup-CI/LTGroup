@@ -241,6 +241,7 @@ export type Database = {
           id: boolean
           max_days_ahead: number
           min_notice_hours: number
+          public_meeting_url: string | null
           slot_duration_minutes: number
           timezone: string
           updated_at: string
@@ -251,6 +252,7 @@ export type Database = {
           id?: boolean
           max_days_ahead?: number
           min_notice_hours?: number
+          public_meeting_url?: string | null
           slot_duration_minutes?: number
           timezone?: string
           updated_at?: string
@@ -260,6 +262,7 @@ export type Database = {
           id?: boolean
           max_days_ahead?: number
           min_notice_hours?: number
+          public_meeting_url?: string | null
           slot_duration_minutes?: number
           timezone?: string
           updated_at?: string
@@ -277,6 +280,7 @@ export type Database = {
           ends_at: string
           full_name: string
           id: string
+          meeting_url: string | null
           message: string | null
           phone: string
           reminder_sent_at: string | null
@@ -295,6 +299,7 @@ export type Database = {
           ends_at: string
           full_name: string
           id?: string
+          meeting_url?: string | null
           message?: string | null
           phone: string
           reminder_sent_at?: string | null
@@ -312,6 +317,7 @@ export type Database = {
           ends_at?: string
           full_name?: string
           id?: string
+          meeting_url?: string | null
           message?: string | null
           phone?: string
           reminder_sent_at?: string | null
@@ -568,6 +574,91 @@ export type Database = {
           poster_url?: string | null
           title?: string | null
           url?: string
+        }
+        Relationships: []
+      }
+      meeting_participants: {
+        Row: {
+          created_at: string
+          display_name: string | null
+          email: string
+          id: string
+          invitation_status: string
+          invited_at: string | null
+          joined_at: string | null
+          room_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          display_name?: string | null
+          email: string
+          id?: string
+          invitation_status?: string
+          invited_at?: string | null
+          joined_at?: string | null
+          room_id: string
+        }
+        Update: {
+          created_at?: string
+          display_name?: string | null
+          email?: string
+          id?: string
+          invitation_status?: string
+          invited_at?: string | null
+          joined_at?: string | null
+          room_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meeting_participants_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "meeting_rooms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      meeting_rooms: {
+        Row: {
+          created_at: string
+          created_by_email: string
+          description: string | null
+          ends_at: string | null
+          id: string
+          meeting_url: string
+          room_code: string
+          starts_at: string | null
+          status: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by_email: string
+          description?: string | null
+          ends_at?: string | null
+          id?: string
+          meeting_url: string
+          room_code: string
+          starts_at?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by_email?: string
+          description?: string | null
+          ends_at?: string | null
+          id?: string
+          meeting_url?: string
+          room_code?: string
+          starts_at?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -844,6 +935,70 @@ export type Database = {
           status?: string
           summary?: string | null
           title?: string
+        }
+        Relationships: []
+      }
+      team_agenda_items: {
+        Row: {
+          all_day: boolean
+          assigned_to: string | null
+          attendees: string[]
+          created_at: string
+          created_by: string
+          description: string | null
+          ends_at: string | null
+          id: string
+          item_type: string
+          location: string | null
+          meeting_url: string | null
+          priority: string
+          recurrence_rule: string | null
+          reminder_minutes: number | null
+          starts_at: string
+          status: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          all_day?: boolean
+          assigned_to?: string | null
+          attendees?: string[]
+          created_at?: string
+          created_by?: string
+          description?: string | null
+          ends_at?: string | null
+          id?: string
+          item_type: string
+          location?: string | null
+          meeting_url?: string | null
+          priority?: string
+          recurrence_rule?: string | null
+          reminder_minutes?: number | null
+          starts_at: string
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          all_day?: boolean
+          assigned_to?: string | null
+          attendees?: string[]
+          created_at?: string
+          created_by?: string
+          description?: string | null
+          ends_at?: string | null
+          id?: string
+          item_type?: string
+          location?: string | null
+          meeting_url?: string | null
+          priority?: string
+          recurrence_rule?: string | null
+          reminder_minutes?: number | null
+          starts_at?: string
+          status?: string
+          title?: string
+          updated_at?: string
         }
         Relationships: []
       }
