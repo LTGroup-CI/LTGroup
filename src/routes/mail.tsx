@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { mailLogin, mailList, mailSend, mailSetFlags, mailMove, mailSaveDraft, mailContacts } from "@/lib/mail.functions";
+import { mailLogin, mailList, mailSend, mailSetFlags, mailMove, mailSaveDraft, mailDeleteDraft, mailContacts } from "@/lib/mail.functions";
 import {
   Archive, ArrowLeft, ArrowRight, AtSign, Check, ChevronDown, ChevronLeft, ChevronRight,
   CircleHelp, Forward, Inbox, LogOut, Mail, MailPlus, Menu, MoreHorizontal, Paperclip, PenLine,
@@ -22,7 +22,7 @@ export const Route = createFileRoute("/mail")({
 
 type MailFolder = "Boîte de réception" | "Messages envoyés" | "Brouillons" | "Favoris" | "Archives" | "Corbeille";
 type InboxCategory = "Principal" | "Promotions" | "Réseaux sociaux" | "Notifications" | "Forums";
-type MailItem = { id: string; uid: number; replyTo?: { name: string; email: string }[]; from: string; email: string; subject: string; preview: string; text: string; html?: string; date: string; unread?: boolean; starred?: boolean; folder: MailFolder; initials: string; color: string; to?: { name: string; email: string }[]; cc?: { name: string; email: string }[]; messageId?: string; references?: string; attachments: { filename: string; contentType: string; size: number; content: string }[] };
+type MailItem = { id: string; uid: number; replyTo?: { name: string; email: string }[]; from: string; email: string; subject: string; preview: string; text: string; html?: string; date: string; unread?: boolean; starred?: boolean; folder: MailFolder; initials: string; color: string; to?: { name: string; email: string }[]; cc?: { name: string; email: string }[]; bcc?: { name: string; email: string }[]; messageId?: string; references?: string; attachments: { filename: string; contentType: string; size: number; content: string }[] };
 
 const classifyInboxMessage = (mail: MailItem): InboxCategory => {
   const from = (mail.email + " " + mail.from).toLowerCase();
@@ -50,7 +50,7 @@ const folders: { label: MailFolder; icon: typeof Inbox; count?: number }[] = [
 ];
 
 
-type MailContact = { name: string; email: string };
+type MailContact = { name: string; email: string; avatarUrl?: string };
 function RecipientField({ label, value, onChange, contacts, placeholder }: { label: string; value: string; onChange: (value: string) => void; contacts: MailContact[]; placeholder: string }) {
   const [draft, setDraft] = useState("");
   const [focused, setFocused] = useState(false);
@@ -59,7 +59,7 @@ function RecipientField({ label, value, onChange, contacts, placeholder }: { lab
   const emailPattern = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;
   const suggestions = contacts.filter((contact) => {
     const q = draft.trim().toLowerCase();
-    return q && (contact.name.toLowerCase().includes(q) || contact.email.toLowerCase().includes(q)) && !selected.some((item) => item.toLowerCase() === contact.email.toLowerCase());
+    return q && (contact.name.toLowerCase().startsWith(q) || contact.email.toLowerCase().startsWith(q)) && !selected.some((item) => item.toLowerCase() === contact.email.toLowerCase());
   }).slice(0, 7);
   const add = (raw: string) => {
     const address = raw.trim().replace(/^.*<([^<>]+)>$/, "$1").trim();
@@ -81,7 +81,7 @@ function RecipientField({ label, value, onChange, contacts, placeholder }: { lab
       if (event.key === "Enter" || (event.key === "Enter" && event.shiftKey)) { event.preventDefault(); if (draft.trim()) add(draft); }
       else if (event.key === "Backspace" && !draft && selected.length) onChange(selected.slice(0, -1).join(", "));
     }} placeholder={selected.length ? "Ajouter une adresse…" : placeholder} className="min-w-[150px] flex-1 border-0 bg-transparent px-1 py-1 text-xs outline-none shadow-none" />
-    {focused && suggestions.length > 0 && <div className="absolute left-0 top-full z-[80] mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-[#cbd8ce] bg-white p-1 shadow-xl">{suggestions.map((contact) => <button key={contact.email} type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => add(contact.email)} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left hover:bg-[#f0f5f1]"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#e7efe8] text-[10px] font-semibold text-[#315b40]">{(contact.name || contact.email)[0]?.toUpperCase()}</span><span className="min-w-0"><span className="block truncate text-xs font-semibold text-[#263b2e]">{contact.name}</span><span className="block truncate text-[10px] text-slate-500">{contact.email}</span></span></button>)}</div>}
+    {focused && suggestions.length > 0 && <div className="absolute left-0 top-full z-[80] mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-[#cbd8ce] bg-white p-1 shadow-xl">{suggestions.map((contact) => <button key={contact.email} type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => add(contact.email)} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left hover:bg-[#f0f5f1]">{contact.avatarUrl ? <img src={contact.avatarUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-7 w-7 shrink-0 rounded-full object-cover" /> : <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#e7efe8] text-[10px] font-semibold text-[#315b40]">{(contact.name || contact.email)[0]?.toUpperCase()}</span>}<span className="min-w-0"><span className="block truncate text-xs font-semibold text-[#263b2e]">{contact.name}</span><span className="block truncate text-[10px] text-slate-500">{contact.email}</span></span></button>)}</div>}
   </div>;
 }
 
@@ -103,6 +103,7 @@ function MailWorkspace() {
   const setMailFlags = useServerFn(mailSetFlags);
   const moveMail = useServerFn(mailMove);
   const saveMailDraft = useServerFn(mailSaveDraft);
+  const deleteMailDraft = useServerFn(mailDeleteDraft);
   const loadMailContacts = useServerFn(mailContacts);
   const [mailContactsList, setMailContactsList] = useState<MailContact[]>([]);
   const previousUids = useRef<string[]>([]);
@@ -119,6 +120,9 @@ function MailWorkspace() {
   const [composeSubject, setComposeSubject] = useState("");
   const [composeBody, setComposeBody] = useState("");
   const editorRef = useRef<HTMLDivElement>(null);
+  const activeDraftUid = useRef<number | null>(null);
+  const draftSaving = useRef(false);
+  const draftSavePending = useRef(false);
   const [notice, setNotice] = useState("");
   const [notificationSettingsOpen, setNotificationSettingsOpen] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -352,12 +356,61 @@ function MailWorkspace() {
       pushNotification(destination === "Archives" ? "Message archivé." : "Message déplacé dans la corbeille.");
     } catch (error) { pushNotification(error instanceof Error ? error.message : "Déplacement impossible."); }
   };
-  const startNewMessage = () => {
-    setComposeMode("new");
-    setComposeTo(""); setComposeCc(""); setComposeBcc("");
-    setComposeSubject(""); setComposeBody("");
-    setComposeInReplyTo(""); setComposeReferences("");
+  const resetComposer = () => {
+    activeDraftUid.current = null;
+    setComposeMode("new"); setComposeTo(""); setComposeCc(""); setComposeBcc("");
+    setComposeSubject(""); setComposeBody(""); setComposeInReplyTo(""); setComposeReferences("");
     setShowCcBcc(false); setAttachments([]);
+    if (editorRef.current) editorRef.current.innerHTML = "";
+  };
+  const persistComposerDraft = async () => {
+    if (!sessionToken || composeMode === "share" || !compose) return;
+    if (draftSaving.current) { draftSavePending.current = true; return; }
+    const body = editorRef.current?.innerHTML || composeBody;
+    const plain = body.replace(/<[^>]*>/g, " ").replace(/&nbsp;|&#160;/gi, " ").trim();
+    if (!composeTo.trim() && !composeCc.trim() && !composeBcc.trim() && !composeSubject.trim() && !plain) return;
+    draftSaving.current = true;
+    try {
+      const result = await saveMailDraft({ data: {
+        token: sessionToken, to: composeTo, cc: composeCc, bcc: composeBcc,
+        subject: composeSubject, body,
+        replaceUid: activeDraftUid.current || undefined,
+      } });
+      if (result.uid) activeDraftUid.current = result.uid;
+    } catch (error) {
+      pushNotification(error instanceof Error ? "Brouillon non sauvegardé : " + error.message : "Impossible de sauvegarder le brouillon.");
+    } finally {
+      draftSaving.current = false;
+      if (draftSavePending.current) {
+        draftSavePending.current = false;
+        window.setTimeout(() => { void persistComposerDraft(); }, 250);
+      }
+    }
+  };
+  const closeComposer = async (save = true) => {
+    if (save && composeMode !== "share") {
+      while (draftSaving.current) await new Promise((resolve) => window.setTimeout(resolve, 50));
+      await persistComposerDraft();
+    }
+    setCompose(false); resetComposer();
+  };
+  const startNewMessage = async () => {
+    resetComposer();
+    try {
+      const result = await listMail({ data: { token: sessionToken, folder: "Brouillons" } });
+      const draft = result.messages[0];
+      if (draft) {
+        activeDraftUid.current = Number(draft.id);
+        setComposeTo((draft.to || []).map((item) => item.email).join(", "));
+        setComposeCc((draft.cc || []).map((item) => item.email).join(", "));
+        setComposeBcc((draft.bcc || []).map((item) => item.email).join(", "));
+        setComposeSubject(draft.subject === "(Sans objet)" ? "" : draft.subject);
+        setComposeBody(draft.html || draft.text || "");
+      }
+    } catch {
+      // Une boîte Brouillons vide ou indisponible ouvre simplement un nouveau message vierge.
+      resetComposer();
+    }
     setCompose(true);
   };
 
@@ -371,9 +424,12 @@ function MailWorkspace() {
         for (let i = 0; i < buffer.length; i += 0x8000) binary += String.fromCharCode(...buffer.subarray(i, i + 0x8000));
         return { filename: file.name, contentType: file.type || "application/octet-stream", content: btoa(binary) };
       }));
-      const result = await sendMail({ data: { token: sessionToken, to: composeTo, cc: composeCc, bcc: composeBcc, subject: composeSubject, inReplyTo: composeInReplyTo || undefined, references: composeReferences || undefined, body: composeBody, signature: signatureText, signaturePhoto: profile.photo.startsWith("data:image/") ? profile.photo : undefined, attachments: files } });
-      pushNotification(result.message); setCompose(false); setComposeMode("new"); setSelected(null); setMessages([]); previousUids.current = []; setComposeTo(""); setComposeCc(""); setComposeBcc(""); setComposeInReplyTo(""); setComposeReferences(""); setComposeSubject(""); setComposeBody(""); setAttachments([]);
+      const result = await sendMail({ data: { token: sessionToken, to: composeTo, cc: composeCc, bcc: composeBcc, subject: composeSubject, inReplyTo: composeInReplyTo || undefined, references: composeReferences || undefined, body: composeBody, signature: composeMode === "share" ? "" : signatureText, signaturePhoto: profile.photo.startsWith("data:image/") ? profile.photo : undefined, attachments: files } });
+      pushNotification(result.message);
+      if (activeDraftUid.current) await deleteMailDraft({ data: { token: sessionToken, uid: activeDraftUid.current } }).catch(() => undefined);
+      await closeComposer(false); setSelected(null); setMessages([]); previousUids.current = [];
       setFolder("Messages envoyés");
+      void loadMailContacts({ data: { token: sessionToken } }).then((data) => setMailContactsList(data.contacts)).catch(() => undefined);
       const sentResult = await listMail({ data: { token: sessionToken, folder: "Messages envoyés" } });
       setMessages(sentResult.messages.map((item) => ({ ...item, id: `${item.folder}:${item.id}`, uid: item.id, date: new Date(item.date).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }), initials: (item.from || "?").split(/\s+/).slice(0, 2).map((value) => value[0] || "").join("").toUpperCase(), color: "bg-[#e8efe9] text-[#315b40]" })) as MailItem[]);
     } catch (error) { pushNotification(error instanceof Error ? error.message : "L’envoi du message a échoué."); }
@@ -381,6 +437,11 @@ function MailWorkspace() {
   };
 
   useEffect(() => { if (compose && editorRef.current && editorRef.current.innerHTML !== composeBody) editorRef.current.innerHTML = composeBody || ""; }, [compose, composeBody]);
+  useEffect(() => {
+    if (!compose || composeMode === "share") return;
+    const timer = window.setTimeout(() => { void persistComposerDraft(); }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [compose, composeMode, composeTo, composeCc, composeBcc, composeSubject, composeBody]);
 
   const startReply = (forward = false, replyAll = false) => {
     if (!activeMail) return;
@@ -410,20 +471,10 @@ function MailWorkspace() {
 
   const startShare = () => {
     if (!activeMail) return;
-    const ownAddress = email.toLowerCase();
-    const isSentByMe = activeMail.email.toLowerCase() === ownAddress;
-    const originalRecipients = (activeMail.to || []).map((recipient) => recipient.email).filter((address) => address && address.toLowerCase() !== ownAddress);
-    const originalSender = isSentByMe ? originalRecipients : [activeMail.email];
-    const existingCc = (activeMail.cc || []).map((recipient) => recipient.email).filter((address) => address && address.toLowerCase() !== ownAddress);
+    resetComposer();
     setComposeMode("share");
-    setComposeTo(originalSender.join(", "));
-    setComposeCc(existingCc.join(", "));
-    setComposeBcc("");
-    setShowCcBcc(true);
-    setComposeInReplyTo(activeMail.messageId || "");
-    setComposeReferences([activeMail.references, activeMail.messageId].filter(Boolean).join(" "));
-    setComposeSubject(/^re\\s*:/i.test(activeMail.subject) ? activeMail.subject : "Re: " + activeMail.subject);
-    setComposeBody("Je vous ajoute à cette conversation afin que vous puissiez en prendre connaissance.\n\n");
+    setComposeSubject(activeMail.subject || "(Sans objet)");
+    setComposeBody(activeMail.html || activeMail.text || activeMail.preview || "");
     setCompose(true);
   };
 
@@ -562,15 +613,14 @@ function MailWorkspace() {
         </section>
       </div>
 
-      {compose && <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#0b1c13]/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-5"><section className="flex max-h-[94dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-2xl sm:rounded-2xl"><header className="flex items-center justify-between bg-[#173b2b] px-5 py-3 text-white"><div className="flex items-center gap-2"><PenLine className="h-4 w-4" /><strong className="text-xs">{composeMode === "share" ? "Partager dans la conversation" : composeMode === "forward" ? "Transférer le message" : composeMode === "reply" ? "Répondre" : "Nouveau message"}</strong></div><button onClick={() => setCompose(false)} aria-label="Fermer" className="grid h-8 w-8 place-items-center rounded-full border border-rose-300/50 bg-rose-600 text-white transition hover:bg-rose-700"><X className="h-4 w-4" /></button></header><div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2"><div className="flex flex-wrap items-center gap-2"><button onClick={() => void saveMailDraft({ data: { token: sessionToken, to: composeTo, cc: composeCc, bcc: composeBcc, subject: composeSubject, body: composeBody, signature: signatureText } }).then((r) => { pushNotification(r.message); setCompose(false); }).catch((e) => pushNotification(e instanceof Error ? e.message : "Enregistrement du brouillon impossible."))} className="rounded-lg px-3 py-2 text-[11px] font-semibold text-slate-500 hover:bg-slate-100">Enregistrer le brouillon</button><button onClick={() => setCompose(false)} className="rounded-lg px-3 py-2 text-[11px] font-semibold text-slate-500 hover:bg-slate-100">Fermer</button><button disabled={mailLoading} onClick={() => void submitMessage()} className="flex h-9 items-center gap-2 rounded-lg bg-[#173b2b] px-4 text-[11px] font-semibold text-white hover:bg-[#24543b] disabled:opacity-60"><Send className="h-3.5 w-3.5" /> {mailLoading ? "Envoi…" : "Envoyer"}</button></div></div><div className="min-h-0 space-y-2 overflow-y-auto p-3 sm:p-4"><div className="space-y-1.5 border-b border-slate-100 pb-2"><div className="flex items-start gap-2"><span className="w-8 pt-2 text-[11px] text-slate-500">À</span><RecipientField label="À" value={composeTo} onChange={setComposeTo} contacts={mailContactsList} placeholder="Nom ou adresse e-mail" /><button type="button" onClick={()=>setShowCcBcc(v=>!v)} className="shrink-0 pt-2 text-[10px] font-semibold text-[#39744e]">Cc / Cci</button></div>{showCcBcc && <><div className="flex items-start gap-2 border-t border-slate-100 pt-1"><span className="w-8 pt-2 text-[11px] text-slate-500">Cc</span><RecipientField label="Cc" value={composeCc} onChange={setComposeCc} contacts={mailContactsList} placeholder="Ajouter des personnes en copie" /></div><div className="flex items-start gap-2 border-t border-slate-100 pt-1"><span className="w-8 pt-2 text-[11px] text-slate-500">Cci</span><RecipientField label="Cci" value={composeBcc} onChange={setComposeBcc} contacts={mailContactsList} placeholder="Ajouter des destinataires masqués" /></div></>}</div><label className="flex items-center gap-3 border-b border-slate-100 pb-3"><span className="w-14 text-[11px] text-slate-400">Objet</span><input value={composeSubject} onChange={(e) => setComposeSubject(e.target.value)} placeholder="Objet du message" className="min-w-0 flex-1 text-xs leading-5 outline-none" /></label><div className="sticky top-0 z-10 flex flex-wrap items-center gap-1 rounded-lg border border-slate-200 bg-white p-1.5 shadow-sm">
+      {compose && <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#0b1c13]/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-5"><section className="flex max-h-[94dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-2xl sm:rounded-2xl"><header className="flex items-center justify-between bg-[#173b2b] px-5 py-3 text-white"><div className="flex items-center gap-2"><PenLine className="h-4 w-4" /><strong className="text-xs">{composeMode === "share" ? "Partager dans la conversation" : composeMode === "forward" ? "Transférer le message" : composeMode === "reply" ? "Répondre" : "Nouveau message"}</strong></div><button onClick={() => void closeComposer()} aria-label="Fermer" className="grid h-8 w-8 place-items-center rounded-full border border-rose-300/50 bg-rose-600 text-white transition hover:bg-rose-700"><X className="h-4 w-4" /></button></header><div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2"><div className="flex flex-wrap items-center gap-2">{composeMode !== "share" && <button onClick={() => void persistComposerDraft().then(() => { pushNotification("Brouillon sauvegardé."); })} className="rounded-lg px-3 py-2 text-[11px] font-semibold text-slate-500 hover:bg-slate-100">Enregistrer le brouillon</button>}<button onClick={() => void closeComposer()} className="rounded-lg px-3 py-2 text-[11px] font-semibold text-slate-500 hover:bg-slate-100">Fermer</button><button disabled={mailLoading} onClick={() => void submitMessage()} className="flex h-9 items-center gap-2 rounded-lg bg-[#173b2b] px-4 text-[11px] font-semibold text-white hover:bg-[#24543b] disabled:opacity-60"><Send className="h-3.5 w-3.5" /> {mailLoading ? "Envoi…" : "Envoyer"}</button></div></div><div className="min-h-0 space-y-2 overflow-y-auto p-3 sm:p-4"><div className="space-y-1.5 border-b border-slate-100 pb-2"><div className="flex items-start gap-2"><span className="w-8 pt-2 text-[11px] text-slate-500">À</span><RecipientField label="À" value={composeTo} onChange={setComposeTo} contacts={mailContactsList} placeholder="Nom ou adresse e-mail" />{composeMode !== "share" && <button type="button" onClick={()=>setShowCcBcc(v=>!v)} className="shrink-0 pt-2 text-[10px] font-semibold text-[#39744e]">Cc / Cci</button>}</div>{composeMode !== "share" && showCcBcc && <><div className="flex items-start gap-2 border-t border-slate-100 pt-1"><span className="w-8 pt-2 text-[11px] text-slate-500">Cc</span><RecipientField label="Cc" value={composeCc} onChange={setComposeCc} contacts={mailContactsList} placeholder="Ajouter des personnes en copie" /></div><div className="flex items-start gap-2 border-t border-slate-100 pt-1"><span className="w-8 pt-2 text-[11px] text-slate-500">Cci</span><RecipientField label="Cci" value={composeBcc} onChange={setComposeBcc} contacts={mailContactsList} placeholder="Ajouter des destinataires masqués" /></div></>}</div>{composeMode !== "share" && <label className="flex items-center gap-3 border-b border-slate-100 pb-3"><span className="w-14 text-[11px] text-slate-400">Objet</span><input value={composeSubject} onChange={(e) => setComposeSubject(e.target.value)} placeholder="Objet du message" className="min-w-0 flex-1 text-xs leading-5 outline-none" /></label>}{composeMode !== "share" && <><div className="sticky top-0 z-10 flex flex-wrap items-center gap-1 rounded-lg border border-slate-200 bg-white p-1.5 shadow-sm">
 {[{label:"G",cmd:"bold",style:"font-bold"},{label:"I",cmd:"italic",style:"italic"},{label:"U",cmd:"underline",style:"underline"},{label:"S",cmd:"strikeThrough",style:"line-through"}].map((tool)=><button key={tool.cmd} type="button" title={tool.cmd} onMouseDown={(e)=>e.preventDefault()} onClick={()=>{editorRef.current?.focus();document.execCommand(tool.cmd);setComposeBody(editorRef.current?.innerHTML || "");}} className={"h-7 min-w-7 rounded px-2 text-xs hover:bg-slate-100 "+tool.style}>{tool.label}</button>)}
 <span className="mx-1 h-5 w-px bg-slate-200"/>
 <label title="Couleur du texte" className="flex cursor-pointer items-center gap-1 rounded px-2 py-1 text-[10px] hover:bg-slate-100">A<input type="color" className="h-5 w-5 cursor-pointer border-0 bg-transparent p-0" onChange={(e)=>{editorRef.current?.focus();document.execCommand("foreColor",false,e.target.value);setComposeBody(editorRef.current?.innerHTML || "");}}/></label>
 <label title="Couleur de fond" className="flex cursor-pointer items-center gap-1 rounded px-2 py-1 text-[10px] hover:bg-slate-100">Fond<input type="color" defaultValue="#fff2b3" className="h-5 w-5 cursor-pointer border-0 bg-transparent p-0" onChange={(e)=>{editorRef.current?.focus();document.execCommand("hiliteColor",false,e.target.value);setComposeBody(editorRef.current?.innerHTML || "");}}/></label>
 <button type="button" title="Liste à puces" onMouseDown={(e)=>e.preventDefault()} onClick={()=>{editorRef.current?.focus();document.execCommand("insertUnorderedList");setComposeBody(editorRef.current?.innerHTML || "");}} className="rounded px-2 py-1 text-[10px] hover:bg-slate-100">• Liste</button>
 <button type="button" title="Effacer le formatage" onMouseDown={(e)=>e.preventDefault()} onClick={()=>{editorRef.current?.focus();document.execCommand("removeFormat");setComposeBody(editorRef.current?.innerHTML || "");}} className="rounded px-2 py-1 text-[10px] hover:bg-slate-100">Effacer</button>
-</div>
-<div ref={editorRef} contentEditable suppressContentEditableWarning onInput={(e)=>setComposeBody(e.currentTarget.innerHTML)} onBlur={(e)=>setComposeBody(e.currentTarget.innerHTML)} data-placeholder="Écrivez votre message ici…" role="textbox" aria-label="Corps du message" aria-multiline="true" spellCheck style={{ color: "#172c23", caretColor: "#172c23", backgroundColor: "#fafbfa", colorScheme: "light" }} className="min-h-[320px] w-full rounded-lg border border-slate-200 bg-[#fafbfa] p-3 text-[13px] leading-[1.45] text-[#172c23] outline-none focus:border-[#6f9a79] focus:ring-2 focus:ring-[#9eb8a4]/30 [&_p]:my-1 [&_div]:my-1 [&_ul]:ml-5 [&_ul]:list-disc [&_ol]:ml-5 [&_ol]:list-decimal" /><div className="flex items-center gap-2 text-[10px] text-slate-500"><Paperclip className="h-3.5 w-3.5" /><label className="cursor-pointer font-semibold text-[#39744e]">Joindre des fichiers<input type="file" multiple className="hidden" onChange={(e) => setAttachments((old) => [...old, ...Array.from(e.target.files || [])].slice(0, 10))} /></label><span>{attachments.map((f) => f.name).join(" · ")}</span>{attachments.length > 0 && <button onClick={() => setAttachments([])} className="ml-auto text-rose-500">Retirer</button>}</div><div className="rounded-xl border border-dashed border-[#d9e3da] bg-[#f7faf7] p-3"><div className="flex items-center justify-between gap-2"><span className="flex items-center gap-2 text-[10px] font-semibold text-[#315b40]"><Signature className="h-4 w-4" /> Signature professionnelle</span><button onClick={() => { setCompose(false); setSignatureOpen(true); }} className="text-[10px] font-semibold text-[#39744e] underline">Modifier</button></div><p className="mt-2 whitespace-pre-line text-[10px] leading-5 text-slate-500">{signatureText || ""}</p></div></div></section></div>}
+</div></>}{composeMode !== "share" && <><div ref={editorRef} contentEditable suppressContentEditableWarning onInput={(e)=>setComposeBody(e.currentTarget.innerHTML)} onBlur={(e)=>setComposeBody(e.currentTarget.innerHTML)} data-placeholder="Écrivez votre message ici…" role="textbox" aria-label="Corps du message" aria-multiline="true" spellCheck style={{ color: "#172c23", caretColor: "#172c23", backgroundColor: "#fafbfa", colorScheme: "light" }} className="min-h-[320px] w-full rounded-lg border border-slate-200 bg-[#fafbfa] p-3 text-[13px] leading-[1.45] text-[#172c23] outline-none focus:border-[#6f9a79] focus:ring-2 focus:ring-[#9eb8a4]/30 [&_p]:my-1 [&_div]:my-1 [&_ul]:ml-5 [&_ul]:list-disc [&_ol]:ml-5 [&_ol]:list-decimal" /><div className="flex items-center gap-2 text-[10px] text-slate-500"><Paperclip className="h-3.5 w-3.5" /><label className="cursor-pointer font-semibold text-[#39744e]">Joindre des fichiers<input type="file" multiple className="hidden" onChange={(e) => setAttachments((old) => [...old, ...Array.from(e.target.files || [])].slice(0, 10))} /></label><span>{attachments.map((f) => f.name).join(" · ")}</span>{attachments.length > 0 && <button onClick={() => setAttachments([])} className="ml-auto text-rose-500">Retirer</button>}</div><div className="rounded-xl border border-dashed border-[#d9e3da] bg-[#f7faf7] p-3"><div className="flex items-center justify-between gap-2"><span className="flex items-center gap-2 text-[10px] font-semibold text-[#315b40]"><Signature className="h-4 w-4" /> Signature professionnelle</span><button onClick={() => { closeComposer(); setSignatureOpen(true); }} className="text-[10px] font-semibold text-[#39744e] underline">Modifier</button></div><p className="mt-2 whitespace-pre-line text-[10px] leading-5 text-slate-500">{signatureText || ""}</p></div></>}</div></section></div>}
 
       {notificationSettingsOpen && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#0b1c13]/40 p-3 backdrop-blur-[2px]"><section className="w-full max-w-sm overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"><header className="flex items-center justify-between bg-[#173b2b] px-4 py-3 text-white"><div className="flex items-center gap-2"><Bell className="h-4 w-4" /><h2 className="text-xs font-semibold">Notifications LT Mail</h2></div><button onClick={() => setNotificationSettingsOpen(false)} className="rounded-lg p-1.5 text-white/70 hover:bg-white/10"><X className="h-4 w-4" /></button></header><div className="space-y-3 p-4"><div className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 p-3"><div className="flex items-center gap-3"><div className="grid h-9 w-9 place-items-center rounded-lg bg-[#edf4ee] text-[#39744e]">{soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}</div><div><p className="text-xs font-semibold text-slate-800">Signal sonore</p><p className="mt-0.5 text-[10px] text-slate-400">Son discret lors des alertes</p></div></div><button role="switch" aria-checked={soundEnabled} onClick={() => setSoundEnabled(!soundEnabled)} className={"h-6 w-11 rounded-full p-0.5 transition " + (soundEnabled ? "bg-[#39744e]" : "bg-slate-300")}><span className={"block h-5 w-5 rounded-full bg-white shadow transition " + (soundEnabled ? "translate-x-5" : "translate-x-0")} /></button></div><div className="rounded-xl border border-slate-100 p-3"><div className="flex items-center gap-3"><div className="grid h-9 w-9 place-items-center rounded-lg bg-[#edf4ee] text-[#39744e]"><Monitor className="h-4 w-4" /></div><div className="min-w-0 flex-1"><p className="text-xs font-semibold text-slate-800">Notifications du navigateur</p><p className="mt-0.5 text-[10px] text-slate-400">Alertes même lorsque l’onglet est en arrière-plan</p></div></div><div className="mt-3 flex items-center justify-between gap-2"><span className="text-[10px] text-slate-500">Autorisation : {notificationPermission === "granted" ? "accordée" : notificationPermission === "denied" ? "refusée" : notificationPermission === "unsupported" ? "non prise en charge" : "à demander"}</span><button onClick={enableDesktopNotifications} className="rounded-lg bg-[#173b2b] px-3 py-2 text-[10px] font-semibold text-white hover:bg-[#24543b]">{notificationPermission === "granted" ? (desktopNotifications ? "Activées" : "Activer") : "Autoriser"}</button></div></div><p className="text-[10px] leading-5 text-slate-400">Les préférences sont enregistrées sur cet appareil. Les alertes de nouveaux e-mails seront actives dès que la synchronisation de la boîte sera connectée.</p><div className="flex justify-end gap-2"><button onClick={() => { playNotificationSound(); pushNotification("Test sonore lancé."); }} className="rounded-lg border border-slate-200 px-3 py-2 text-[10px] font-semibold text-slate-600 hover:bg-slate-50">Tester le son</button><button onClick={() => setNotificationSettingsOpen(false)} className="rounded-lg bg-[#173b2b] px-3 py-2 text-[10px] font-semibold text-white">Terminer</button></div></div></section></div>}
 

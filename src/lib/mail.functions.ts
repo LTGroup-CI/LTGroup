@@ -165,6 +165,7 @@ async function readMessages(session: Session, folderLabel: string) {
       const from = safeAddress(item.envelope?.from?.[0] ?? null);
       const to = item.envelope?.to?.map((x) => safeAddress(x)) ?? [];
       const cc = item.envelope?.cc?.map((x) => safeAddress(x)) ?? [];
+      const bcc = item.envelope?.bcc?.map((x) => safeAddress(x)) ?? [];
       const replyTo = parsed?.replyTo?.value?.map((address) => safeAddress(address)) ?? [];
       let attachmentBudget = 0;
       const attachments = (parsed?.attachments || []).slice(0, 10).map((a) => {
@@ -185,6 +186,7 @@ async function readMessages(session: Session, folderLabel: string) {
         email: from.email,
         to,
         cc,
+        bcc,
         replyTo,
         subject: parsed?.subject || item.envelope?.subject || "(Sans objet)",
         preview: (text || "").replace(/\s+/g, " ").slice(0, 220),
@@ -375,6 +377,7 @@ const draftSchema = tokenSchema.extend({
   subject: z.string().max(998).optional(),
   body: z.string().max(100000),
   signature: z.string().max(10000).optional(),
+  replaceUid: z.number().int().positive().optional(),
 });
 
 export const mailSaveDraft = createServerFn({ method: "POST" })
@@ -406,8 +409,27 @@ export const mailSaveDraft = createServerFn({ method: "POST" })
         html,
       }).compile();
       const raw = await composer.build();
-      await client.append(draftPath, raw, ["\\Draft", "\\Seen"]);
-      return { ok: true as const, message: "Brouillon enregistré sur le serveur avec sa mise en forme." };
+      const appended = await client.append(draftPath, raw, ["\\Draft", "\\Seen"]);
+      if (data.replaceUid) {
+        await client.mailboxOpen(draftPath);
+        await client.messageDelete(data.replaceUid, { uid: true }).catch(() => undefined);
+      }
+      return { ok: true as const, uid: appended && appended.uid ? Number(appended.uid) : undefined, message: "Brouillon enregistré automatiquement." };
+    } finally { await client.logout().catch(() => undefined); }
+  });
+
+export const mailDeleteDraft = createServerFn({ method: "POST" })
+  .validator((data: unknown) => tokenSchema.extend({ uid: z.number().int().positive() }).parse(data))
+  .handler(async ({ data }) => {
+    const session = openSession(data.token);
+    const client = await connectImap(session);
+    try {
+      const folders = await listFolders(client);
+      const draftPath = folderFor("Brouillons", folders);
+      if (!draftPath) return { ok: false as const };
+      await client.mailboxOpen(draftPath);
+      await client.messageDelete(data.uid, { uid: true });
+      return { ok: true as const };
     } finally { await client.logout().catch(() => undefined); }
   });
 
@@ -422,7 +444,7 @@ export const mailContacts = createServerFn({ method: "POST" })
     const client = await connectImap(session);
     try {
       const folders = await listFolders(client);
-      const contacts = new Map<string, { name: string; email: string; lastSeen: number }>();
+      const contacts = new Map<string, { name: string; email: string; lastSeen: number; avatarUrl?: string }>();
       for (const folder of folders) {
         try {
           await client.mailboxOpen(folder.path);
@@ -443,7 +465,7 @@ export const mailContacts = createServerFn({ method: "POST" })
               if (!email || !email.includes("@") || email === session.email) continue;
               const name = (address.name || "").trim() || email;
               const current = contacts.get(email);
-              if (!current || lastSeen >= current.lastSeen) contacts.set(email, { name, email, lastSeen });
+              if (!current || lastSeen >= current.lastSeen) contacts.set(email, { name, email, lastSeen, avatarUrl: "https://www.gravatar.com/avatar/" + createHash("md5").update(email).digest("hex") + "?d=identicon&s=96" });
             }
           }
         } catch {
