@@ -81,6 +81,7 @@ function RecipientField({ label, value, onChange, contacts, placeholder }: { lab
 
 function MailWorkspace() {
   const [screen, setScreen] = useState<"login" | "workspace">("login");
+  const [sessionCheckComplete, setSessionCheckComplete] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -229,9 +230,11 @@ function MailWorkspace() {
   };
   useEffect(() => {
     let active = true;
+    let hasSavedSession = false;
     try {
       const saved = JSON.parse(localStorage.getItem("ltmail-session") || "null");
       if (saved?.token && saved?.email) {
+        hasSavedSession = true;
         setMailLoading(true);
         setEmail(saved.email);
         setSessionToken(saved.token);
@@ -242,12 +245,21 @@ function MailWorkspace() {
           void loadMailContacts({ data: { token: saved.token } }).then((data) => setMailContactsList(data.contacts)).catch(() => undefined);
         }).catch((error) => {
           if (!active) return;
-          // Keep the authenticated session: transient IMAP/network failures must not sign the user out.
+          // A temporary mailbox failure never clears the saved login or returns the user to the login screen.
           setScreen("workspace");
           pushNotification(error instanceof Error ? error.message : "Boîte momentanément inaccessible. Votre session reste active.");
-        }).finally(() => { if (active) setMailLoading(false); });
+        }).finally(() => {
+          if (active) {
+            setMailLoading(false);
+            setSessionCheckComplete(true);
+          }
+        });
       }
-    } catch { try { localStorage.removeItem("ltmail-session"); } catch { /* Browser storage or session data may be unavailable. */ } }
+    } catch {
+      // Keep the stored value for diagnosis; a new successful login can replace it.
+      pushNotification("La session locale est illisible. Reconnectez-vous pour la remplacer.");
+    }
+    if (!hasSavedSession) setSessionCheckComplete(true);
     return () => { active = false; };
   }, []);
   const logoutMail = () => {
@@ -371,6 +383,15 @@ function MailWorkspace() {
     setComposeBody("Je vous ajoute à cette conversation afin que vous puissiez en prendre connaissance.\n\n");
     setCompose(true);
   };
+
+  if (!sessionCheckComplete) return (
+    <main className="ltmail grid min-h-dvh place-items-center bg-[#f4f6f3] px-4 text-[#172c23]">
+      <div className="flex items-center gap-3 rounded-2xl border border-[#dce7dd] bg-white px-5 py-4 shadow-sm">
+        <span className="h-5 w-5 animate-spin rounded-full border-2 border-[#d9bf78] border-t-[#24543b]" />
+        <span className="text-sm font-medium">Restauration de votre session LT Mail…</span>
+      </div>
+    </main>
+  );
 
   if (screen === "login") return (
     <main className="ltmail h-dvh overflow-hidden bg-[#f4f6f3] text-[#172c23]">
