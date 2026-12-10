@@ -561,6 +561,11 @@ function DashboardOverview({ onSelect }: { onSelect: (key: string) => void }) {
         <h2 className="mt-1 text-xl font-semibold tracking-tight">Bienvenue dans votre espace d’administration</h2>
         <p className="mt-1 max-w-3xl text-xs text-slate-500">Gérez les contenus, les demandes et les paramètres du site depuis un espace centralisé.</p>
       </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <a href="/mail" className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-3 text-sm font-semibold text-emerald-900 hover:bg-emerald-100"><Mail className="h-5 w-5"/> Messagerie professionnelle <span className="ml-auto">↗</span></a>
+        <button type="button" onClick={() => onSelect("appointments")} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-3 text-left text-sm font-semibold hover:border-gold"><CalendarDays className="h-5 w-5"/> Agenda de l’équipe <span className="ml-auto">→</span></button>
+        <a href="/reunion" className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm font-semibold hover:border-gold"><Video className="h-5 w-5"/> Visioconférence <span className="ml-auto">↗</span></a>
+      </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
         {queries.map(([label, key]) => <DashboardCard key={key} label={label} table={key} onClick={() => onSelect(key)} />)}
       </div>
