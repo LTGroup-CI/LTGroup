@@ -654,7 +654,7 @@ function AppointmentAdminPanel() {
         weekly_hours: weekly,
         updated_at: new Date().toISOString(),
       };
-      const { error } = await supabase.from("appointment_settings").update(payload).eq("id", true);
+      const { error } = await (supabase as any).from("appointment_settings").update(payload).eq("id", true);
       if (error) throw error;
     },
     onSuccess: () => { toast.success("Paramètres de l’agenda enregistrés."); void qc.invalidateQueries({ queryKey: ["admin", "appointment-settings"] }); void qc.invalidateQueries({ queryKey: ["appointment-slots"] }); },
@@ -689,7 +689,7 @@ function AppointmentAdminPanel() {
           <label className="text-xs">Délai minimum (heures)<input name="min_notice_hours" type="number" min="0" max="720" defaultValue={settings.min_notice_hours} className={field + " mt-1"} /></label>
           <label className="text-xs">Réservation jusqu’à (jours)<input name="max_days_ahead" type="number" min="1" max="365" defaultValue={settings.max_days_ahead} className={field + " mt-1"} /></label>
           <input type="hidden" name="weekly_hours" value={JSON.stringify(weeklyHours)} />
-          <label className="text-xs sm:col-span-3">Lien de visioconférence pour les rendez-vous publics<input name="public_meeting_url" type="url" defaultValue={settings.public_meeting_url ?? ""} placeholder="https://ltgroup-ci.com/reunion?room=…" className={field + " mt-1"} /><span className="mt-1 block text-[10px] text-muted-foreground">Ce lien sera inclus dans l’e-mail de confirmation des rendez-vous validés.</span></label>
+          <label className="text-xs sm:col-span-3">Lien de visioconférence pour les rendez-vous publics<input name="public_meeting_url" type="url" defaultValue={(settings as { public_meeting_url?: string | null }).public_meeting_url ?? ""} placeholder="https://ltgroup-ci.com/reunion?room=…" className={field + " mt-1"} /><span className="mt-1 block text-[10px] text-muted-foreground">Ce lien sera inclus dans l’e-mail de confirmation des rendez-vous validés.</span></label>
           <div className="sm:col-span-3">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div><h4 className="text-sm font-semibold">Jours et heures d’ouverture</h4><p className="text-xs text-muted-foreground">Activez les jours travaillés et définissez les plages horaires. Aucun code ni format technique à saisir.</p></div>

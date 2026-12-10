@@ -57,6 +57,7 @@ function MeetingPage() {
     pc.onicecandidate = event => { if (event.candidate) void sendSignal({ type: "ice", from: myId.current, to: peerId, candidate: event.candidate.toJSON() }); };
     pc.ontrack = event => {
       const stream = event.streams[0];
+      if (!stream) return;
       remoteStreams.current.set(peerId, stream);
       setParticipants(list => [...list.filter(p => p.id !== peerId), { id: peerId, name: peerName, stream }]);
     };
@@ -107,7 +108,7 @@ function MeetingPage() {
           setParticipants(list => list.filter(p => p.id !== msg.from));
         }
       });
-      const status = await roomChannel.subscribe();
+      const status = await new Promise<string>(resolve => roomChannel.subscribe(s => resolve(String(s))));
       if (status !== "SUBSCRIBED") throw new Error("Connexion à la salle impossible.");
       channel.current = roomChannel;
       setJoined(true);
@@ -169,6 +170,7 @@ function MeetingPage() {
       if (!sharing) {
         const screen = await navigator.mediaDevices.getDisplayMedia({ video: true });
         const track = screen.getVideoTracks()[0];
+        if (!track) return;
         peers.current.forEach(pc => {
           const sender = pc.getSenders().find(s => s.track?.kind === "video");
           if (sender) void sender.replaceTrack(track);
