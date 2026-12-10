@@ -176,8 +176,8 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
-    font-size: 1.0625rem;
-    line-height: 1.7;
+    font-size: 1rem;
+    line-height: 1.58;
     -webkit-font-smoothing: antialiased;
   }
 
@@ -374,3 +374,220 @@
   }
 }
 
+
+
+/* Direction artistique immersive — surfaces, profondeur et animations mesurées. */
+@keyframes fade-up {
+  from { opacity: 0; transform: translate3d(0, 18px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes hero-glow-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: .7; }
+  50% { transform: translate3d(-2%, 3%, 0) scale(1.08); opacity: 1; }
+}
+@utility animate-fade-up {
+  animation: fade-up 850ms cubic-bezier(.22, 1, .36, 1) both;
+}
+.page-hero-glow {
+  background:
+    radial-gradient(ellipse at 78% 35%, oklch(0.68 0.12 82 / 22%), transparent 38%),
+    radial-gradient(ellipse at 12% 100%, oklch(0.5 0.08 80 / 18%), transparent 42%),
+    linear-gradient(115deg, oklch(0.06 0 0 / 78%) 0%, oklch(0.09 0.008 75 / 62%) 52%, oklch(0.04 0 0 / 76%) 100%);
+  animation: hero-glow-drift 14s ease-in-out infinite;
+}
+.page-hero h1 {
+  text-wrap: pretty;
+  text-shadow: 0 12px 48px oklch(0 0 0 / 28%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-hero-glow, .animate-fade-up { animation: none !important; }
+}
+
+/* Apparition au défilement — sobre : fondu + légère montée. Ajoutée seulement par JS. */
+.reveal {
+  opacity: 0;
+  transform: translate3d(0, 28px, 0);
+  transition: opacity 800ms cubic-bezier(.22,1,.36,1), transform 800ms cubic-bezier(.22,1,.36,1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+.reveal.is-revealed {
+  opacity: 1;
+  transform: none;
+}
+main > section.reveal { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .reveal { opacity: 1 !important; transform: none !important; }
+}
+
+/* Ken Burns — zoom + léger déplacement continu des images de fond. */
+@keyframes kb-0 { from { transform: scale(1.05) translate3d(0,0,0); } to { transform: scale(1.22) translate3d(-3%,-2%,0); } }
+@keyframes kb-1 { from { transform: scale(1.2) translate3d(3%,1%,0); } to { transform: scale(1.06) translate3d(-1%,0,0); } }
+@keyframes kb-2 { from { transform: scale(1.06) translate3d(-2%,2%,0); } to { transform: scale(1.2) translate3d(2%,-2%,0); } }
+@keyframes kb-3 { from { transform: scale(1.18) translate3d(0,-2%,0); } to { transform: scale(1.04) translate3d(2%,2%,0); } }
+.ken-burns { will-change: transform; transform-origin: center; }
+.ken-burns-0 { animation: kb-0 9s ease-out both; }
+.ken-burns-1 { animation: kb-1 18s ease-in-out infinite alternate both; }
+.ken-burns-2 { animation: kb-2 9s ease-out both; }
+.ken-burns-3 { animation: kb-3 9s ease-out both; }
+.page-hero .ken-burns-1 { animation-duration: 22s; }
+
+@keyframes marquee { from { transform: translate3d(0,0,0); } to { transform: translate3d(-50%,0,0); } }
+.marquee-track { animation: marquee 45s linear infinite; }
+.marquee-track:hover { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .marquee-track { animation: none; } }
+
+
+/* Administration LT GROUP — densité maîtrisée et responsive */
+.admin-shell { font-size: 14px; line-height: 1.5; }
+.admin-shell main { padding-top: clamp(.75rem, 1.6vw, 1.35rem); padding-bottom: clamp(1rem, 2vw, 1.75rem); }
+.admin-shell main .rounded-2xl:not([role="dialog"]):not([aria-modal="true"]) { border-radius: 13px; }
+.admin-shell main .shadow-sm { box-shadow: 0 5px 18px -14px rgb(15 23 42 / 28%); }
+.admin-shell main .grid { min-width: 0; }
+.admin-shell main .grid.gap-4 { gap: .7rem; }
+.admin-shell main .grid.gap-5 { gap: .85rem; }
+.admin-shell main .grid.gap-6 { gap: 1rem; }
+.admin-shell main .p-6 { padding: 1rem; }
+.admin-shell main .p-5 { padding: .9rem; }
+.admin-shell main .p-4 { padding: .8rem; }
+.admin-shell main .px-6 { padding-left: 1rem; padding-right: 1rem; }
+.admin-shell main .py-5 { padding-top: .8rem; padding-bottom: .8rem; }
+.admin-shell main .mb-6 { margin-bottom: 1rem; }
+.admin-shell main .mb-5 { margin-bottom: .85rem; }
+.admin-shell main .mt-6 { margin-top: 1rem; }
+.admin-shell main h2 { line-height: 1.2; }
+.admin-shell main h3 { line-height: 1.25; }
+.admin-shell aside nav button { min-height: 38px; padding-top: .55rem; padding-bottom: .55rem; font-size: .82rem; }
+.admin-shell header { box-shadow: 0 4px 18px -18px rgb(0 0 0 / 45%); }
+.admin-shell main table th, .admin-shell main table td { padding: .55rem .7rem; }
+.admin-shell main article { padding: .85rem !important; border-radius: 13px; }
+.admin-shell main article .mt-4 { margin-top: .65rem; }
+.admin-shell main article .space-y-2 > :not([hidden]) ~ :not([hidden]) { margin-top: .35rem; }
+.admin-shell main button { transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease; }
+.admin-shell main button:active { transform: scale(.985); }
+.admin-shell main .text-3xl { font-size: 1.55rem; line-height: 1.2; }
+.admin-shell main .text-2xl { font-size: 1.3rem; line-height: 1.25; }
+.admin-shell main .text-xl { font-size: 1.12rem; line-height: 1.3; }
+.admin-shell main .text-lg { font-size: .98rem; line-height: 1.35; }
+@media (max-width: 640px) {
+  .admin-shell main { padding-left: .65rem; padding-right: .65rem; }
+  .admin-shell main .grid { grid-template-columns: minmax(0,1fr); }
+  .admin-shell main .grid.gap-3 { gap: .5rem; }
+  .admin-shell main .rounded-2xl:not([role="dialog"]):not([aria-modal="true"]) { border-radius: 11px; }
+  .admin-shell main .p-6, .admin-shell main .p-5, .admin-shell main .p-4 { padding: .7rem; }
+  .admin-shell main article { padding: .7rem !important; }
+  .admin-shell main .text-3xl { font-size: 1.35rem; }
+  .admin-shell main .text-2xl { font-size: 1.18rem; }
+  .admin-shell main .text-xl { font-size: 1.04rem; }
+  .admin-shell main button { min-height: 36px; }
+}
+
+
+/* LT GROUP — densité compacte transversale, sans réduire les zones tactiles. */
+@layer base {
+  body { font-size: 1rem; line-height: 1.58; }
+}
+@layer components {
+  .admin-shell { font-size: 13px; line-height: 1.42; }
+  .admin-shell main { min-width: 0; }
+  .admin-shell main h2 { letter-spacing: -.025em; }
+  .admin-shell main input:not([type="checkbox"]):not([type="radio"]),
+  .admin-shell main select,
+  .admin-shell main textarea { min-height: 36px; padding-top: .45rem; padding-bottom: .45rem; }
+  .admin-shell main label { line-height: 1.35; }
+  .admin-shell main .space-y-5 > :not([hidden]) ~ :not([hidden]) { margin-top: .75rem; }
+  .admin-shell main .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: .65rem; }
+  .admin-shell main .space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: .5rem; }
+  .admin-shell main table th, .admin-shell main table td { white-space: nowrap; }
+  .admin-shell main article { min-width: 0; }
+  .admin-shell details > summary::-webkit-details-marker { display: none; }
+  .admin-shell details > summary::after { content: "+"; color: var(--gold-deep); font-size: 1rem; font-weight: 700; }
+  .admin-shell details[open] > summary::after { content: "−"; }
+}
+@media (max-width: 640px) {
+  .admin-shell main { padding-left: .55rem; padding-right: .55rem; }
+  .admin-shell main .grid.grid-cols-3 { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .admin-shell main button { min-height: 34px; }
+  .admin-shell main article p { overflow-wrap: anywhere; }
+  .admin-shell main .overflow-x-auto { overscroll-behavior-x: contain; }
+}
+
+
+/* Pages publiques — réduire les grands vides sans uniformiser les compositions. */
+@layer components {
+  main > section[class*="py-"] {
+    padding-top: clamp(1.75rem, 3.5vw, 3.25rem);
+    padding-bottom: clamp(1.75rem, 3.5vw, 3.25rem);
+  }
+  main > section[class*="py-"] > .mx-auto {
+    min-width: 0;
+  }
+  main section .grid,
+  main section .flex {
+    min-width: 0;
+  }
+  main section article {
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 640px) {
+  main > section[class*="py-"] {
+    padding-top: 1.5rem;
+    padding-bottom: 1.5rem;
+  }
+}
+
+
+/* Admin workspace — formulaires média et panneaux compacts, sans champs débordants. */
+.admin-shell main [role="dialog"] { backdrop-filter: blur(7px); }
+.admin-shell main [role="dialog"] form { scrollbar-gutter: stable; }
+.admin-shell main [role="dialog"] form > div { min-width: 0; }
+.admin-shell main [role="dialog"] form > div > span:first-child { display: inline-block; margin-bottom: .1rem; font-size: .78rem; color: #26352e; }
+.admin-shell main [role="dialog"] textarea { min-height: 58px; line-height: 1.45; }
+.admin-shell main [role="dialog"] input[type="file"] { min-width: 0; max-width: 100%; }
+.admin-shell main [role="dialog"] input[type="file"]::file-selector-button { cursor: pointer; }
+.admin-shell main [role="dialog"] video,
+.admin-shell main [role="dialog"] img { display: block; }
+.admin-shell main [role="dialog"] button { min-height: 30px; }
+.admin-shell main [role="dialog"] .sticky { z-index: 2; }
+.admin-shell main .rounded-xl { min-width: 0; }
+.admin-shell main .overflow-x-auto { max-width: 100%; }
+.admin-shell main table { border-collapse: separate; border-spacing: 0; }
+.admin-shell main table tbody tr { transition: background-color 150ms ease; }
+.admin-shell main table tbody tr:hover { background: rgb(212 175 55 / 5%); }
+@media (min-width: 1024px) {
+  .admin-shell main [role="dialog"] form { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 640px) {
+  .admin-shell main [role="dialog"] { padding: .35rem; }
+  .admin-shell main [role="dialog"] > div { max-height: 96dvh; border-radius: 14px; }
+  .admin-shell main [role="dialog"] form { gap: .55rem; padding: .65rem; }
+  .admin-shell main [role="dialog"] form > div { grid-column: 1 / -1; }
+  .admin-shell main [role="dialog"] input:not([type="checkbox"]):not([type="radio"]),
+  .admin-shell main [role="dialog"] select { min-height: 34px; }
+  .admin-shell main [role="dialog"] textarea { min-height: 54px; }
+  .admin-shell main [role="dialog"] .grid.grid-cols-3 { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-shell main button, .admin-shell main table tbody tr { transition: none; }
+}
+
+/* LT GROUP — contraste structurel renforcé dans les espaces de travail. */
+.ltmail .border, .ltmail [class*="border-b"], .ltmail [class*="border-r"], .ltmail [class*="border-t"], .ltmail [class*="border-l"] {
+  border-color: #aeb8b1 !important;
+}
+.ltmail input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.ltmail textarea, .ltmail select {
+  border: 1.5px solid #87948b !important;
+}
+.ltmail .border-b-\\[3px\\] { border-bottom-width: 3px !important; }
+.admin-shell main .border, .admin-shell main [class*="border-b"], .admin-shell main [class*="border-r"], .admin-shell main [class*="border-t"] {
+  border-color: #aeb8b1;
+}
+.admin-shell main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.admin-shell main select, .admin-shell main textarea {
+  border-color: #87948b !important;
+}
+.admin-shell main button:focus-visible, .ltmail button:focus-visible {
+  outline: 2px solid #293b30;
+  outline-offset: 2px;
+}
