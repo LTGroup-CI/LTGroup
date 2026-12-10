@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { useServerFn } from "@tanstack/react-start";
+import { agendaCreate, agendaDelete, agendaList } from "@/lib/mail.functions";
+import { useEffect } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, Video, CheckCircle2, Clock3, ListTodo, Users, MapPin, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -16,7 +18,10 @@ const fr = (d:Date, opts:Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(
 const isoDay = (d:Date) => [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
 
 function TeamAgenda() {
- const navigate=useNavigate(); const qc=useQueryClient();
+ const qc=useQueryClient();
+ const listAgenda=useServerFn(agendaList); const createAgenda=useServerFn(agendaCreate); const deleteAgenda=useServerFn(agendaDelete);
+ const [token,setToken]=useState("");
+ useEffect(()=>{try{const session=JSON.parse(localStorage.getItem("ltmail-session")||"null");setToken(typeof session?.token==="string"?session.token:"");}catch{setToken("");}},[]);
  const [month,setMonth]=useState(()=>new Date(new Date().getFullYear(),new Date().getMonth(),1));
  const [selectedDay,setSelectedDay]=useState(isoDay(new Date()));
  const [showForm,setShowForm]=useState(false);
@@ -26,16 +31,15 @@ function TeamAgenda() {
  const [time,setTime]=useState("09:00"); const [end,setEnd]=useState("10:00");
  const [assignee,setAssignee]=useState(""); const [location,setLocation]=useState(""); const [description,setDescription]=useState("");
  const [meetingUrl,setMeetingUrl]=useState("");
- const {data:user,isLoading:authLoading}=useQuery({queryKey:["team-agenda-user"],queryFn:async()=>{const {data,error}=await supabase.auth.getUser();if(error||!data.user)throw new Error("Connexion équipe requise");const {data:role}=await supabase.from("user_roles").select("role").eq("user_id",data.user.id).eq("role","admin").maybeSingle();if(!role)throw new Error("Accès réservé à l’équipe autorisée");return data.user;}});
+ const user=token ? {email:"Compte LT GROUP"} : null;
  const rangeStart=new Date(month.getFullYear(),month.getMonth(),1); const rangeEnd=new Date(month.getFullYear(),month.getMonth()+1,1);
- const {data:items=[],isLoading}=useQuery({queryKey:["team-agenda-items",isoDay(rangeStart)],enabled:!!user,queryFn:async()=>{const {data,error}=await supabase.from("team_agenda_items").select("*").gte("starts_at",rangeStart.toISOString()).lt("starts_at",rangeEnd.toISOString()).order("starts_at");if(error)throw error;return (data||[]) as AgendaItem[];}});
+ const {data:items=[],isLoading}=useQuery({queryKey:["team-agenda-items",isoDay(rangeStart)],enabled:!!token,queryFn:async()=>await listAgenda({data:{token,from:rangeStart.toISOString(),to:rangeEnd.toISOString()}}) as AgendaItem[]});
  const days=useMemo(()=>{const offset=(rangeStart.getDay()+6)%7;return Array.from({length:42},(_,i)=>new Date(month.getFullYear(),month.getMonth(),i-offset+1));},[month]);
  const dayItems=items.filter(x=>isoDay(new Date(x.starts_at))===selectedDay);
  const counts={meeting:items.filter(x=>x.item_type==="meeting").length,event:items.filter(x=>x.item_type==="event").length,task:items.filter(x=>x.item_type==="task").length};
- const create=async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);try{const start=new Date(date+"T"+time+":00");const finish=new Date(date+"T"+end+":00");const {error}=await supabase.from("team_agenda_items").insert({title,item_type:type,description,starts_at:start.toISOString(),ends_at:type==="task"?null:finish.toISOString(),location:location||null,meeting_url:type==="meeting"?(meetingUrl||null):null,assigned_to:assignee||null,created_by:user?.id});if(error)throw error;toast.success("Élément ajouté à l’agenda.");setShowForm(false);setTitle("");setDescription("");setLocation("");setAssignee("");setMeetingUrl("");await qc.invalidateQueries({queryKey:["team-agenda-items"]});}catch(err){toast.error(err instanceof Error?err.message:"Enregistrement impossible.");}finally{setBusy(false);}};
- const remove=async(id:string)=>{const {error}=await supabase.from("team_agenda_items").delete().eq("id",id);if(error)toast.error("Suppression impossible.");else{toast.success("Élément supprimé.");void qc.invalidateQueries({queryKey:["team-agenda-items"]});}};
- if(authLoading)return <main className="grid h-dvh place-items-center bg-[#f3f6f3] text-sm text-slate-500">Chargement…</main>;
- if(!user)return <main className="grid h-dvh place-items-center bg-[#f3f6f3] p-4"><section className="w-full max-w-sm rounded-2xl border bg-white p-5 text-center shadow-sm"><CalendarDays className="mx-auto mb-3 h-8 w-8 text-[#b89954]"/><h1 className="text-lg font-semibold">Agenda de l’équipe</h1><p className="mt-2 text-xs text-slate-500">Connectez-vous avec votre compte équipe autorisé.</p><Link to="/me" className="mt-4 inline-flex rounded-lg bg-[#183b2a] px-4 py-2.5 text-xs font-semibold text-white">Connexion équipe</Link></section></main>;
+ const create=async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);try{const start=new Date(date+"T"+time+":00");const finish=new Date(date+"T"+end+":00");await createAgenda({data:{token,title,item_type:type,description,starts_at:start.toISOString(),ends_at:type==="task"?null:finish.toISOString(),location:location||undefined,meeting_url:type==="meeting"?(meetingUrl||null):null,assigned_to:assignee||undefined}});toast.success("Élément ajouté à l’agenda.");setShowForm(false);setTitle("");setDescription("");setLocation("");setAssignee("");setMeetingUrl("");await qc.invalidateQueries({queryKey:["team-agenda-items"]});}catch(err){toast.error(err instanceof Error?err.message:"Enregistrement impossible.");}finally{setBusy(false);}};
+ const remove=async(id:string)=>{try{await deleteAgenda({data:{token,id}});toast.success("Élément supprimé.");void qc.invalidateQueries({queryKey:["team-agenda-items"]});}catch{toast.error("Suppression impossible.");}};
+ if(!token)return <main className="grid h-dvh place-items-center bg-[#f3f6f3] p-4"><section className="w-full max-w-sm rounded-2xl border bg-white p-5 text-center shadow-sm"><CalendarDays className="mx-auto mb-3 h-8 w-8 text-[#b89954]"/><h1 className="text-lg font-semibold">Agenda de l’équipe</h1><p className="mt-2 text-xs text-slate-500">Connectez-vous à LT Mail pour accéder à l’agenda partagé.</p><Link to="/mail" className="mt-4 inline-flex rounded-lg bg-[#183b2a] px-4 py-2.5 text-xs font-semibold text-white">Ouvrir LT Mail</Link></section></main>;
  return <main className="h-dvh overflow-hidden bg-[#f3f6f3] text-[#193126]">
   <header className="flex h-14 items-center justify-between border-b border-slate-200 bg-white px-3 sm:px-5"><Link to="/mail" className="text-sm font-bold tracking-wide">LT GROUP <span className="font-normal text-slate-400">/ Communication</span></Link><nav className="flex items-center gap-1 text-xs"><Link to="/mail" className="rounded-lg px-3 py-2 text-slate-500 hover:bg-slate-100">Mail</Link><span className="rounded-lg bg-[#eaf1eb] px-3 py-2 font-semibold text-[#24543b]">Agenda</span><Link to="/reunion" className="rounded-lg px-3 py-2 text-slate-500 hover:bg-slate-100">Visio</Link></nav></header>
   <div className="mx-auto grid h-[calc(100dvh-56px)] max-w-[1600px] min-h-0 gap-3 p-2.5 sm:p-4 lg:grid-cols-[minmax(300px,.92fr)_minmax(0,1.08fr)]">
