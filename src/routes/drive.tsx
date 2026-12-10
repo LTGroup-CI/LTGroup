@@ -3,7 +3,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { driveDownload, driveUpload, workspaceCreate, workspaceDelete, workspaceList } from "@/lib/workspace.functions";
 import { ArrowLeft, Download, File, FileImage, FileSpreadsheet, FileText, Folder, FolderPlus, HardDrive, LoaderCircle, RefreshCw, Trash2, Upload, X } from "lucide-react";
 
-export const Route = createFileRoute("/drive")({ component: DrivePage });
+
+import { Mail, CalendarDays, Video, BriefcaseBusiness } from "lucide-react";export const Route = createFileRoute("/drive")({ component: DrivePage });
 
 type DriveItem = { id:string; name:string; item_type:"folder"|"file"|"document"|"spreadsheet"|"presentation"; parent_id:string|null; mime_type?:string|null; size_bytes?:number; updated_at?:string; storage_path?:string|null; access?:"owner"|"viewer"|"editor" };
 function sizeLabel(bytes=0){return bytes<1024?bytes+" o":bytes<1024*1024?(bytes/1024).toFixed(1)+" Ko":(bytes/1024/1024).toFixed(1)+" Mo";}
@@ -61,13 +62,11 @@ function DrivePage(){
  return <main className="min-h-screen bg-[#f3f6f3] text-[#193126]">
   <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2 border-b border-[#dce7dd] bg-white/95 px-3 py-2 shadow-sm backdrop-blur sm:px-5">
    <a href="/mail" className="text-sm font-extrabold tracking-wide">LT GROUP <span className="font-normal text-slate-400">/ LT Drive</span></a>
-   <nav aria-label="Modules de communication" className="flex w-full flex-wrap items-center justify-center gap-1 rounded-xl border border-[#dce7dd] bg-[#f7faf7] p-1 sm:w-auto">
-    <a href="/mail" className="rounded-lg px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:bg-white">Mail</a>
-    <a href="/agenda" className="rounded-lg px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:bg-white">Agenda</a>
-    <a href="/reunion" className="rounded-lg px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:bg-white">Visio</a>
-    <a href="/workspace" className="rounded-lg px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:bg-white">Espace de travail</a>
-    <span className="rounded-lg bg-[#193d2b] px-2.5 py-2 text-[11px] font-bold text-white">Drive</span>
-   </nav>
+   <nav aria-label="Modules de communication" className="flex w-full flex-nowrap items-center justify-between gap-0 overflow-hidden rounded-xl border border-[#dce7dd] bg-[#f7faf7] p-1 sm:w-auto sm:justify-center sm:gap-1">    <a href="/mail" title="Mail" aria-label="Mail" className="flex min-w-0 flex-1 items-center justify-center rounded-lg px-1.5 py-2 text-[11px] font-semibold text-slate-600 hover:bg-white sm:flex-none sm:px-3"><Mail className="h-4 w-4 shrink-0"/><span className="hidden sm:inline">Mail</span></a>
+    <a href="/agenda" title="Agenda" aria-label="Agenda" className="flex min-w-0 flex-1 items-center justify-center rounded-lg px-1.5 py-2 text-[11px] font-semibold text-slate-600 hover:bg-white sm:flex-none sm:px-3"><CalendarDays className="h-4 w-4 shrink-0"/><span className="hidden sm:inline">Agenda</span></a>
+    <a href="/reunion" title="Visio" aria-label="Visio" className="flex min-w-0 flex-1 items-center justify-center rounded-lg px-1.5 py-2 text-[11px] font-semibold text-slate-600 hover:bg-white sm:flex-none sm:px-3"><Video className="h-4 w-4 shrink-0"/><span className="hidden sm:inline">Visio</span></a>
+    <a href="/workspace" title="Espace de travail" aria-label="Espace de travail" className="flex min-w-0 flex-1 items-center justify-center rounded-lg px-1.5 py-2 text-[11px] font-semibold text-slate-600 hover:bg-white sm:flex-none sm:px-3"><BriefcaseBusiness className="h-4 w-4 shrink-0"/><span className="hidden sm:inline">Espace de travail</span></a>
+    <span title="Drive" aria-label="Drive" className="flex min-w-0 flex-1 items-center justify-center rounded-lg bg-[#193d2b] px-1.5 py-2 text-[11px] font-bold text-white sm:flex-none sm:px-3"><HardDrive className="h-4 w-4 shrink-0"/><span className="hidden sm:inline">Drive</span></span>
    <span className="hidden text-xs text-slate-500 sm:block">Stockage privé LT GROUP</span>
   </header>
   <div className="mx-auto max-w-[1500px] p-3 sm:p-6">
