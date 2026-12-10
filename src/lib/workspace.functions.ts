@@ -100,7 +100,7 @@ export const workspaceSave = createServerFn({ method: "POST" })
     const session = openWorkspaceSession(data.token);
     const db = workspaceDb(data.token);
     const update: Record<string, unknown> = { content: data.content, updated_at: new Date().toISOString() };
-    if (data.name) update.name = data.name;
+    if (data.name) update["name"] = data.name;
     const { data: item, error } = await db.from("workspace_items").update(update)
       .eq("id", data.id)
       .select("id,name,item_type,parent_id,content,updated_at").single();
