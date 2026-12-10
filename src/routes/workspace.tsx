@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { workspaceCreate, workspaceDelete, workspaceGet, workspaceList, workspaceSave, driveDownload, workspaceVersionList, workspaceVersionRestore, workspaceCommentList, workspaceCommentCreate, workspaceMemberList, workspaceMemberInvite, workspaceMemberRevoke } from "@/lib/workspace.functions";
+import { workspaceCreate, workspaceDelete, workspaceGet, workspaceList, workspaceSave, driveDownload, workspaceVersionList, workspaceVersionRestore, workspaceCommentList, workspaceCommentCreate, workspaceMemberList, workspaceMemberInvite, workspaceMemberRevoke, workspacePresenceHeartbeat, workspacePresenceList } from "@/lib/workspace.functions";
 import { evaluateFormula } from "@/lib/spreadsheet";
 import mammoth from "mammoth/mammoth.browser";
 import ExcelJS from "exceljs";
@@ -20,6 +20,7 @@ type SheetData = { name: string; cells: CellGrid };
 type WorkspaceComment = { id: string; author_email: string; body: string; created_at: string };
 type WorkspaceVersion = { id: string; editor_email: string; name: string; created_at: string };
 type WorkspaceMember = { id: string; member_email: string; permission: "viewer" | "editor"; created_at: string };
+type WorkspacePresence = { user_email: string; is_editing: boolean; last_seen: string };
 
 const emptyGrid = (): CellGrid => Array.from({ length: 18 }, () => Array.from({ length: 10 }, () => ""));
 const initialSlides: Slide[] = [{ title: "Titre de la présentation", body: "Ajoutez votre contenu ici." }];
@@ -72,6 +73,7 @@ function WorkspacePage() {
   const [commentDraft, setCommentDraft] = useState("");
   const [sidePanel, setSidePanel] = useState<"comments" | "history" | "sharing" | null>(null);
   const [members, setMembers] = useState<WorkspaceMember[]>([]);
+  const [activeCollaborators, setActiveCollaborators] = useState<WorkspacePresence[]>([]);
   const [canManageSharing, setCanManageSharing] = useState(false);
   const [shareEmail, setShareEmail] = useState("");
   const [sharePermission, setSharePermission] = useState<"viewer" | "editor">("editor");
@@ -339,6 +341,22 @@ function WorkspacePage() {
   useEffect(() => {
     if (!token || !editor) return;
     const itemId = editor.id;
+    let active = true;
+    const syncPresence = async () => {
+      try {
+        await workspacePresenceHeartbeat({ data: { token, item_id: itemId, is_editing: dirtyRef.current } });
+        const people = await workspacePresenceList({ data: { token, item_id: itemId } }) as WorkspacePresence[];
+        if (active) setActiveCollaborators(people);
+      } catch { /* Presence is advisory and must not interrupt editing. */ }
+    };
+    void syncPresence();
+    const presenceTimer = window.setInterval(() => void syncPresence(), 5000);
+    return () => { active = false; window.clearInterval(presenceTimer); };
+  }, [token, editor?.id, dirty]);
+
+  useEffect(() => {
+    if (!token || !editor) return;
+    const itemId = editor.id;
     const timer = window.setInterval(async () => {
       try {
         const latest = await workspaceGet({ data: { token, id: itemId } }) as WorkspaceItem;
@@ -400,7 +418,7 @@ function WorkspacePage() {
           {loading ? <div className="flex items-center gap-2 p-8 text-sm text-slate-400"><LoaderCircle className="h-4 w-4 animate-spin"/> Chargement…</div> : items.length ? <div className="divide-y divide-slate-100">{items.map(item=><div key={item.id} className="flex items-center gap-3 px-4 py-3 hover:bg-[#fafcf9]"><button onClick={()=>item.item_type==="folder"?setNotice("L'ouverture des sous-dossiers est disponible depuis LT Drive."):openItem(item)} className="flex min-w-0 flex-1 items-center gap-3 text-left">{item.item_type==="folder"?<Folder className="h-5 w-5 shrink-0 text-amber-600"/>:item.item_type==="document"?<FileText className="h-5 w-5 shrink-0 text-blue-600"/>:item.item_type==="spreadsheet"?<FileSpreadsheet className="h-5 w-5 shrink-0 text-emerald-600"/>:item.item_type==="presentation"?<Presentation className="h-5 w-5 shrink-0 text-orange-600"/>:<HardDrive className="h-5 w-5 shrink-0 text-slate-500"/>}<span className="min-w-0"><strong className="block truncate text-sm font-semibold">{item.name}</strong><span className="block text-[11px] capitalize text-slate-400">{item.item_type==="document"?"Document":item.item_type==="spreadsheet"?"Feuille de calcul":item.item_type==="presentation"?"Présentation":item.item_type==="folder"?"Dossier":"Fichier"} · {item.updated_at?new Date(item.updated_at).toLocaleDateString("fr-FR"):""}</span></span></button><button onClick={()=>void removeItem(item)} title="Supprimer" className="rounded-lg p-2 text-slate-300 hover:bg-rose-50 hover:text-rose-600"><X className="h-4 w-4"/></button></div>)}</div> : <div className="p-10 text-center"><FilePlus2 className="mx-auto h-8 w-8 text-slate-300"/><p className="mt-2 text-sm font-semibold">Aucun document pour le moment</p><p className="mt-1 text-xs text-slate-400">Créez votre premier document ou ouvrez LT Drive.</p></div>}
         </section>
       </> : <section className="overflow-hidden rounded-2xl border border-[#dce7dd] bg-white shadow-lg">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2"><div className="flex min-w-0 items-center gap-2"><button onClick={()=>setEditor(null)} className="rounded-lg p-2 hover:bg-slate-100" title="Retour"><ArrowLeft className="h-4 w-4"/></button><input value={rename} onChange={e=>{setRename(e.target.value);markDirty();}} className="h-9 min-w-0 max-w-[min(65vw,420px)] rounded-lg border border-transparent px-2 text-sm font-semibold outline-none focus:border-[#cbd8cc]"/><span className={"hidden text-[10px] sm:inline "+(dirty?"text-amber-700":"text-slate-400")}>{dirty?"Modifications non enregistrées":"Synchronisation active"}</span></div><div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2"><div className="flex min-w-0 items-center gap-2"><button onClick={()=>setEditor(null)} className="rounded-lg p-2 hover:bg-slate-100" title="Retour"><ArrowLeft className="h-4 w-4"/></button><input value={rename} onChange={e=>{setRename(e.target.value);markDirty();}} className="h-9 min-w-0 max-w-[min(65vw,420px)] rounded-lg border border-transparent px-2 text-sm font-semibold outline-none focus:border-[#cbd8cc]"/><span className="inline-flex items-center gap-1 rounded-lg bg-[#f3f7f3] px-2 py-1.5 text-[10px] font-semibold text-[#315d42]" title={activeCollaborators.map(person=>person.user_email).join(", ")}><Users className="h-3.5 w-3.5"/>{activeCollaborators.length} actif(s){activeCollaborators.some(person=>person.is_editing)?" · édition":""}</span><span className={"hidden text-[10px] sm:inline "+(dirty?"text-amber-700":"text-slate-400")}>{dirty?"Modifications non enregistrées":"Synchronisation active"}</span></div><div className="flex flex-wrap items-center gap-1.5">
           {canManageSharing && <button onClick={()=>setSidePanel(sidePanel==="sharing"?null:"sharing")} className={"inline-flex items-center gap-1 rounded-lg border px-2.5 py-2 text-[11px] font-semibold "+(sidePanel==="sharing"?"border-[#b0924e] bg-[#faf6e9] text-[#6f5827]":"border-slate-200 text-slate-600 hover:bg-slate-50")}><Share2 className="h-3.5 w-3.5"/> Partager</button>}
           {remoteUpdate && <button onClick={()=>{openItem(remoteUpdate);setNotice("Dernière version chargée.");}} className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 text-[11px] font-semibold text-amber-800"><RefreshCw className="h-3.5 w-3.5"/> Charger la version récente</button>}
           <button onClick={()=>setSidePanel(sidePanel==="comments"?null:"comments")}  className={"rounded-lg border px-2.5 py-2 text-[11px] font-semibold "+(sidePanel==="comments"?"border-[#b0924e] bg-[#faf6e9] text-[#6f5827]":"border-slate-200 text-slate-600 hover:bg-slate-50")}>Commentaires</button>
