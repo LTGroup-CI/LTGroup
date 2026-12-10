@@ -31,7 +31,6 @@ function TeamAgenda() {
  const [time,setTime]=useState("09:00"); const [end,setEnd]=useState("10:00");
  const [assignee,setAssignee]=useState(""); const [location,setLocation]=useState(""); const [description,setDescription]=useState("");
  const [meetingUrl,setMeetingUrl]=useState("");
- const user=token ? {email:"Compte LT GROUP"} : null;
  const rangeStart=new Date(month.getFullYear(),month.getMonth(),1); const rangeEnd=new Date(month.getFullYear(),month.getMonth()+1,1);
  const {data:items=[],isLoading}=useQuery({queryKey:["team-agenda-items",isoDay(rangeStart)],enabled:!!token,queryFn:async()=>await listAgenda({data:{token,from:rangeStart.toISOString(),to:rangeEnd.toISOString()}}) as AgendaItem[]});
  const days=useMemo(()=>{const offset=(rangeStart.getDay()+6)%7;return Array.from({length:42},(_,i)=>new Date(month.getFullYear(),month.getMonth(),i-offset+1));},[month]);
