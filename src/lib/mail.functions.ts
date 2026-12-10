@@ -141,7 +141,7 @@ function folderFor(label: string, folders: FolderInfo[]) {
       : label === "Corbeille" ? /trash|deleted|corbeille|bin/.test(candidate)
       : label === "Archives" ? /archive/.test(candidate) : false;
   });
-  return candidates.length === 1 ? candidates[0].path : "";
+  return candidates.length === 1 ? (candidates[0]?.path || "") : "";
 }
 
 function safeAddress(address?: { name?: string; address?: string } | null) {
