@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
-import { mailSend, turnIceServers, meetingRoomCreate, meetingRoomList, meetingParticipantAdd, meetingParticipantStatus } from "@/lib/mail.functions";
+import { mailSend, meetingRoomCreate, meetingRoomList, meetingParticipantAdd, meetingParticipantStatus } from "@/lib/mail.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { Video, Copy, Plus, Users, Mic, MicOff, Video as Camera, VideoOff, PhoneOff, MonitorUp, Send, X, CalendarDays, Mail, Link2, Check } from "lucide-react";
 
@@ -16,12 +16,11 @@ export const Route = createFileRoute("/reunion")({
 
 function MeetingPage() {
   const inviteMail = useServerFn(mailSend);
-  const loadTurnIceServers = useServerFn(turnIceServers);
   const saveMeetingRoom = useServerFn(meetingRoomCreate);
   const fetchMeetingRooms = useServerFn(meetingRoomList);
   const saveParticipant = useServerFn(meetingParticipantAdd);
   const updateParticipantStatus = useServerFn(meetingParticipantStatus);
-  const iceServersRef = useRef<RTCIceServer[]>([{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun.cloudflare.com:3478" }]);
+  const iceServersRef = useRef<RTCIceServer[]>([{ urls: "stun:stun.l.google.com:19302" }]);
   const [room, setRoom] = useState(() => new URLSearchParams(typeof window === "undefined" ? "" : location.search).get("room") || "");
   const [name, setName] = useState("");
   const [meetingTitle, setMeetingTitle] = useState("Réunion LT GROUP");
@@ -96,14 +95,6 @@ function MeetingPage() {
   const join = async () => {
     if (!room.trim() || !name.trim()) return;
     try {
-      let relayWarning = "";
-      try {
-        const relay = await loadTurnIceServers({ data: {} });
-        iceServersRef.current = relay.iceServers;
-        if (!relay.turnConfigured) relayWarning = "Relais TURN non configuré : connexion directe/STUN disponible.";
-      } catch {
-        relayWarning = "Relais vidéo indisponible : tentative de connexion directe.";
-      }
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
       localStream.current = stream;
       if (localVideo.current) localVideo.current.srcObject = stream;
@@ -155,7 +146,7 @@ function MeetingPage() {
       channel.current = roomChannel;
       setJoined(true);
       await sendSignal({ type: "join", from: myId.current, name: name.trim() });
-      setNotice(relayWarning);
+      setNotice("");
     } catch {
       setNotice("Impossible de démarrer la réunion. Vérifiez les autorisations du navigateur et réessayez.");
       localStream.current?.getTracks().forEach(t => t.stop());
@@ -260,9 +251,9 @@ function MeetingPage() {
   };
 
   return <main className="min-h-dvh bg-[#0e1913] text-white">
-    <header className="flex h-16 items-center justify-between border-b border-white/10 px-4 sm:px-7">
+    <header className="flex min-h-16 flex-wrap items-center justify-between gap-2 border-b border-white/10 px-3 py-2 sm:px-7">
       <a href="/mail" className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#c5aa66] text-[#132219]"><Video className="h-5 w-5"/></span><span className="font-semibold tracking-wide">LT GROUP <span className="font-normal text-white/45">· Communication</span></span></a>
-      <nav className="flex items-center gap-2 text-xs"><a href="/mail" className="rounded-lg px-3 py-2 text-white/80 transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#c5aa66]/20 hover:text-[#e5d29b]"><Mail className="mr-1 inline h-4 w-4"/> Mail</a><a href="/agenda" className="rounded-lg px-3 py-2 text-white/65 hover:bg-white/10"><CalendarDays className="mr-1 inline h-4 w-4"/> Agenda</a><span className="rounded-lg border border-[#c5aa66]/40 bg-[#c5aa66]/15 px-3 py-2 font-semibold text-[#e5d29b] shadow-[0_0_18px_rgba(197,170,102,.12)]">Visio</span></nav>
+      <nav aria-label="Modules de communication" className="flex w-full items-center justify-center gap-1.5 text-[11px] sm:w-auto sm:gap-2 sm:text-xs"><a href="/mail" className="rounded-lg px-3 py-2 text-white/80 transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#c5aa66]/20 hover:text-[#e5d29b]"><Mail className="mr-1 inline h-4 w-4"/> Mail</a><a href="/agenda" className="rounded-lg px-3 py-2 text-white/65 hover:bg-white/10"><CalendarDays className="mr-1 inline h-4 w-4"/> Agenda</a><span className="rounded-lg border border-[#c5aa66]/40 bg-[#c5aa66]/15 px-3 py-2 font-semibold text-[#e5d29b] shadow-[0_0_18px_rgba(197,170,102,.12)]">Visio</span></nav>
     </header>
     <div className="mx-auto grid max-w-[1500px] gap-4 p-3 sm:p-5 lg:grid-cols-[320px_minmax(0,1fr)]">
       <aside className="space-y-4 rounded-2xl border border-white/10 bg-[#17251c] p-4">
