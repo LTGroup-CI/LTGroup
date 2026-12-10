@@ -14,9 +14,9 @@ import { Route as AProposRouteImport } from './routes/a-propos'
 import { Route as ActivitesRouteImport } from './routes/activites'
 import { Route as ActualitesRouteImport } from './routes/actualites'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AgendaRouteImport } from './routes/agenda'
 import { Route as ConfidentialiteRouteImport } from './routes/confidentialite'
 import { Route as ContactRouteImport } from './routes/contact'
-import { Route as RendezVousRouteImport } from './routes/rendez-vous'
 import { Route as CpanelRouteImport } from './routes/cpanel'
 import { Route as DesabonnementRouteImport } from './routes/desabonnement'
 import { Route as FaqRouteImport } from './routes/faq'
@@ -24,6 +24,8 @@ import { Route as MailRouteImport } from './routes/mail'
 import { Route as MeRouteImport } from './routes/me'
 import { Route as MentionsLegalesRouteImport } from './routes/mentions-legales'
 import { Route as ProjetsRouteImport } from './routes/projets'
+import { Route as RendezVousRouteImport } from './routes/rendez-vous'
+import { Route as ReunionRouteImport } from './routes/reunion'
 import { Route as ServicesRouteImport } from './routes/services'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TemoignagesRouteImport } from './routes/temoignages'
@@ -57,6 +59,11 @@ const AdminRoute = AdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AgendaRoute = AgendaRouteImport.update({
+  id: '/agenda',
+  path: '/agenda',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ConfidentialiteRoute = ConfidentialiteRouteImport.update({
   id: '/confidentialite',
   path: '/confidentialite',
@@ -65,11 +72,6 @@ const ConfidentialiteRoute = ConfidentialiteRouteImport.update({
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RendezVousRoute = RendezVousRouteImport.update({
-  id: '/rendez-vous',
-  path: '/rendez-vous',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CpanelRoute = CpanelRouteImport.update({
@@ -105,6 +107,16 @@ const MentionsLegalesRoute = MentionsLegalesRouteImport.update({
 const ProjetsRoute = ProjetsRouteImport.update({
   id: '/projets',
   path: '/projets',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RendezVousRoute = RendezVousRouteImport.update({
+  id: '/rendez-vous',
+  path: '/rendez-vous',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReunionRoute = ReunionRouteImport.update({
+  id: '/reunion',
+  path: '/reunion',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ServicesRoute = ServicesRouteImport.update({
@@ -149,9 +161,9 @@ export interface FileRoutesByFullPath {
   '/activites': typeof ActivitesRoute
   '/actualites': typeof ActualitesRoute
   '/admin': typeof AdminRoute
+  '/agenda': typeof AgendaRoute
   '/confidentialite': typeof ConfidentialiteRoute
   '/contact': typeof ContactRoute
-  '/rendez-vous': typeof RendezVousRoute
   '/cpanel': typeof CpanelRoute
   '/desabonnement': typeof DesabonnementRoute
   '/faq': typeof FaqRoute
@@ -159,6 +171,8 @@ export interface FileRoutesByFullPath {
   '/me': typeof MeRoute
   '/mentions-legales': typeof MentionsLegalesRoute
   '/projets': typeof ProjetsRoute
+  '/rendez-vous': typeof RendezVousRoute
+  '/reunion': typeof ReunionRoute
   '/services': typeof ServicesRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/temoignages': typeof TemoignagesRoute
@@ -173,9 +187,9 @@ export interface FileRoutesByTo {
   '/activites': typeof ActivitesRoute
   '/actualites': typeof ActualitesRoute
   '/admin': typeof AdminRoute
+  '/agenda': typeof AgendaRoute
   '/confidentialite': typeof ConfidentialiteRoute
   '/contact': typeof ContactRoute
-  '/rendez-vous': typeof RendezVousRoute
   '/cpanel': typeof CpanelRoute
   '/desabonnement': typeof DesabonnementRoute
   '/faq': typeof FaqRoute
@@ -183,6 +197,8 @@ export interface FileRoutesByTo {
   '/me': typeof MeRoute
   '/mentions-legales': typeof MentionsLegalesRoute
   '/projets': typeof ProjetsRoute
+  '/rendez-vous': typeof RendezVousRoute
+  '/reunion': typeof ReunionRoute
   '/services': typeof ServicesRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/temoignages': typeof TemoignagesRoute
@@ -198,9 +214,9 @@ export interface FileRoutesById {
   '/activites': typeof ActivitesRoute
   '/actualites': typeof ActualitesRoute
   '/admin': typeof AdminRoute
+  '/agenda': typeof AgendaRoute
   '/confidentialite': typeof ConfidentialiteRoute
   '/contact': typeof ContactRoute
-  '/rendez-vous': typeof RendezVousRoute
   '/cpanel': typeof CpanelRoute
   '/desabonnement': typeof DesabonnementRoute
   '/faq': typeof FaqRoute
@@ -208,6 +224,8 @@ export interface FileRoutesById {
   '/me': typeof MeRoute
   '/mentions-legales': typeof MentionsLegalesRoute
   '/projets': typeof ProjetsRoute
+  '/rendez-vous': typeof RendezVousRoute
+  '/reunion': typeof ReunionRoute
   '/services': typeof ServicesRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/temoignages': typeof TemoignagesRoute
@@ -224,10 +242,9 @@ export interface FileRouteTypes {
     | '/activites'
     | '/actualites'
     | '/admin'
+    | '/agenda'
     | '/confidentialite'
     | '/contact'
-    | '/rendez-vous'
-    | '/rendez-vous'
     | '/cpanel'
     | '/desabonnement'
     | '/faq'
@@ -235,6 +252,8 @@ export interface FileRouteTypes {
     | '/me'
     | '/mentions-legales'
     | '/projets'
+    | '/rendez-vous'
+    | '/reunion'
     | '/services'
     | '/sitemap.xml'
     | '/temoignages'
@@ -249,9 +268,9 @@ export interface FileRouteTypes {
     | '/activites'
     | '/actualites'
     | '/admin'
+    | '/agenda'
     | '/confidentialite'
     | '/contact'
-    | '/rendez-vous'
     | '/cpanel'
     | '/desabonnement'
     | '/faq'
@@ -259,6 +278,8 @@ export interface FileRouteTypes {
     | '/me'
     | '/mentions-legales'
     | '/projets'
+    | '/rendez-vous'
+    | '/reunion'
     | '/services'
     | '/sitemap.xml'
     | '/temoignages'
@@ -273,9 +294,9 @@ export interface FileRouteTypes {
     | '/activites'
     | '/actualites'
     | '/admin'
+    | '/agenda'
     | '/confidentialite'
     | '/contact'
-    | '/rendez-vous'
     | '/cpanel'
     | '/desabonnement'
     | '/faq'
@@ -283,6 +304,8 @@ export interface FileRouteTypes {
     | '/me'
     | '/mentions-legales'
     | '/projets'
+    | '/rendez-vous'
+    | '/reunion'
     | '/services'
     | '/sitemap.xml'
     | '/temoignages'
@@ -298,9 +321,9 @@ export interface RootRouteChildren {
   ActivitesRoute: typeof ActivitesRoute
   ActualitesRoute: typeof ActualitesRoute
   AdminRoute: typeof AdminRoute
+  AgendaRoute: typeof AgendaRoute
   ConfidentialiteRoute: typeof ConfidentialiteRoute
   ContactRoute: typeof ContactRoute
-  RendezVousRoute: typeof RendezVousRoute
   CpanelRoute: typeof CpanelRoute
   DesabonnementRoute: typeof DesabonnementRoute
   FaqRoute: typeof FaqRoute
@@ -308,6 +331,8 @@ export interface RootRouteChildren {
   MeRoute: typeof MeRoute
   MentionsLegalesRoute: typeof MentionsLegalesRoute
   ProjetsRoute: typeof ProjetsRoute
+  RendezVousRoute: typeof RendezVousRoute
+  ReunionRoute: typeof ReunionRoute
   ServicesRoute: typeof ServicesRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TemoignagesRoute: typeof TemoignagesRoute
@@ -354,6 +379,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/agenda': {
+      id: '/agenda'
+      path: '/agenda'
+      fullPath: '/agenda'
+      preLoaderRoute: typeof AgendaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/confidentialite': {
       id: '/confidentialite'
       path: '/confidentialite'
@@ -366,13 +398,6 @@ declare module '@tanstack/react-router' {
       path: '/contact'
       fullPath: '/contact'
       preLoaderRoute: typeof ContactRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/rendez-vous': {
-      id: '/rendez-vous'
-      path: '/rendez-vous'
-      fullPath: '/rendez-vous'
-      preLoaderRoute: typeof RendezVousRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/cpanel': {
@@ -422,6 +447,20 @@ declare module '@tanstack/react-router' {
       path: '/projets'
       fullPath: '/projets'
       preLoaderRoute: typeof ProjetsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rendez-vous': {
+      id: '/rendez-vous'
+      path: '/rendez-vous'
+      fullPath: '/rendez-vous'
+      preLoaderRoute: typeof RendezVousRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reunion': {
+      id: '/reunion'
+      path: '/reunion'
+      fullPath: '/reunion'
+      preLoaderRoute: typeof ReunionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/services': {
@@ -482,9 +521,9 @@ const rootRouteChildren: RootRouteChildren = {
   ActivitesRoute: ActivitesRoute,
   ActualitesRoute: ActualitesRoute,
   AdminRoute: AdminRoute,
+  AgendaRoute: AgendaRoute,
   ConfidentialiteRoute: ConfidentialiteRoute,
   ContactRoute: ContactRoute,
-  RendezVousRoute: RendezVousRoute,
   CpanelRoute: CpanelRoute,
   DesabonnementRoute: DesabonnementRoute,
   FaqRoute: FaqRoute,
@@ -492,6 +531,8 @@ const rootRouteChildren: RootRouteChildren = {
   MeRoute: MeRoute,
   MentionsLegalesRoute: MentionsLegalesRoute,
   ProjetsRoute: ProjetsRoute,
+  RendezVousRoute: RendezVousRoute,
+  ReunionRoute: ReunionRoute,
   ServicesRoute: ServicesRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TemoignagesRoute: TemoignagesRoute,
