@@ -56,6 +56,29 @@ function flatten(values: unknown[]): unknown[] {
   return values.flatMap((value) => Array.isArray(value) ? flatten(value) : [value]);
 }
 
+
+function matchesCriterion(value: unknown, criterion: unknown): boolean {
+  const rule = String(criterion ?? "");
+  const operator = rule.match(/^(>=|<=|<>|!=|=|>|<)(.*)$/);
+  const expected = operator ? operator[2]!.trim() : rule;
+  const actualText = String(value ?? "");
+  const expectedNumber = Number(expected.replace(",", "."));
+  const actualNumber = Number(actualText.replace(",", "."));
+  if (operator && Number.isFinite(expectedNumber) && Number.isFinite(actualNumber)) {
+    switch (operator[1]) {
+      case ">": return actualNumber > expectedNumber;
+      case "<": return actualNumber < expectedNumber;
+      case ">=": return actualNumber >= expectedNumber;
+      case "<=": return actualNumber <= expectedNumber;
+      case "<>": case "!=": return actualNumber !== expectedNumber;
+      default: return actualNumber === expectedNumber;
+    }
+  }
+  const pattern = expected.replace(/[.*+?^${}()|[\]\\]/g, "\\function evaluateExpression(source: string, grid: CellGrid): unknown {").replace(/\*/g, ".*").replace(/\?/g, ".");
+  const equal = new RegExp("^" + pattern + "$", "i").test(actualText);
+  return operator?.[1] === "<>" || operator?.[1] === "!=" ? !equal : equal;
+}
+
 function evaluateExpression(source: string, grid: CellGrid): unknown {
   const input = source.trim();
   if (!input) return 0;
@@ -133,6 +156,51 @@ function evaluateExpression(source: string, grid: CellGrid): unknown {
       case "MAX": return numbers.length ? Math.max(...numbers) : 0;
       case "COUNT": return numbers.length;
       case "COUNTA": return values.filter((value) => value !== "" && value !== null && value !== undefined).length;
+      case "MEDIAN": {
+        const sorted = [...numbers].sort((a, b) => a - b);
+        if (!sorted.length) return 0;
+        const middle = Math.floor(sorted.length / 2);
+        return sorted.length % 2 ? sorted[middle] : ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2;
+      }
+      case "STDEV": case "STDEV.S": case "VAR": case "VAR.S": {
+        if (numbers.length < 2) return "#NOMBRE!";
+        const mean = numbers.reduce((sum, value) => sum + value, 0) / numbers.length;
+        const variance = numbers.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (numbers.length - 1);
+        return name.startsWith("STDEV") ? Math.sqrt(variance) : variance;
+      }
+      case "STDEVP": case "STDEV.P": case "VARP": case "VAR.P": {
+        if (!numbers.length) return 0;
+        const mean = numbers.reduce((sum, value) => sum + value, 0) / numbers.length;
+        const variance = numbers.reduce((sum, value) => sum + (value - mean) ** 2, 0) / numbers.length;
+        return name.startsWith("STDEV") ? Math.sqrt(variance) : variance;
+      }
+      case "COUNTIF": case "SUMIF": case "AVERAGEIF": {
+        const criteriaRange = Array.isArray(args[0]) ? args[0] : [args[0]];
+        const criterion = values[1] ?? "";
+        const targetRange = Array.isArray(args[2]) ? args[2] : criteriaRange;
+        const selected = criteriaRange.map((value, index) => ({ value, target: targetRange[index] }))
+          .filter((entry) => matchesCriterion(entry.value, criterion));
+        if (name === "COUNTIF") return selected.length;
+        const selectedNumbers = selected.map((entry) => asNumber(entry.target));
+        if (name === "SUMIF") return selectedNumbers.reduce((sum, value) => sum + value, 0);
+        return selectedNumbers.length ? selectedNumbers.reduce((sum, value) => sum + value, 0) / selectedNumbers.length : "#DIV/0!";
+      }
+      case "IFERROR": {
+        const first = args[0] ?? "";
+        return typeof first === "string" && first.startsWith("#") ? args[1] ?? "" : first;
+      }
+      case "ISNUMBER": return values[0] !== "" && values[0] !== null && Number.isFinite(Number(values[0]));
+      case "ISBLANK": return values[0] === "" || values[0] === null || values[0] === undefined;
+      case "TRIM": return String(values[0] ?? "").trim().replace(/\\s+/g, " ");
+      case "PROPER": return String(values[0] ?? "").toLowerCase().replace(/\\b[a-zà-ÿ]/g, (letter) => letter.toUpperCase());
+      case "MID": return String(values[0] ?? "").slice(Math.max(0, asNumber(values[1]) - 1), Math.max(0, asNumber(values[1]) - 1) + Math.max(0, asNumber(values[2])));
+      case "SUBSTITUTE": return String(values[0] ?? "").split(String(values[1] ?? "")).join(String(values[2] ?? ""));
+      case "FIND": case "SEARCH": {
+        const haystack = String(values[1] ?? "");
+        const needle = String(values[0] ?? "");
+        const position = name === "SEARCH" ? haystack.toLowerCase().indexOf(needle.toLowerCase()) : haystack.indexOf(needle);
+        return position < 0 ? "#VALEUR!" : position + 1;
+      }
       case "PRODUCT": return numbers.reduce((product, value) => product * value, 1);
       case "ABS": return Math.abs(asNumber(values[0]));
       case "SQRT": return asNumber(values[0]) < 0 ? "#NOMBRE!" : Math.sqrt(asNumber(values[0]));
