@@ -11,7 +11,7 @@ const SMTP_HOST = process.env["LTMAIL_SMTP_HOST"] || "mail.ltgroup-ci.com";
 const FALLBACK_HOST = "diablo.hostns.io";
 const IMAP_PORT = 993;
 const SMTP_PORT = 465;
-const SESSION_TTL = 12 * 60 * 60 * 1000;
+const SESSION_TTL = 365 * 24 * 60 * 60 * 1000;
 
 type Session = { email: string; password: string; exp: number };
 type FolderInfo = { path: string; name: string; specialUse?: string };
@@ -186,7 +186,7 @@ async function readMessages(session: Session, folderLabel: string) {
 }
 
 const loginSchema = z.object({
-  email: z.string().trim().email().max(255).refine((value) => value.toLowerCase().endsWith("@ltgroup-ci.com"), "Utilisez votre adresse professionnelle @ltgroup-ci.com."),
+  email: z.string().trim().email().max(255).refine((value) => value.toLowerCase().endsWith("@ltgroup-ci.com"), "Adresse e-mail professionnelle invalide."),
   password: z.string().min(1).max(512),
 });
 const tokenSchema = z.object({ token: z.string().min(30).max(4096) });
