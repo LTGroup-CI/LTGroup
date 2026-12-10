@@ -352,6 +352,15 @@ function MailWorkspace() {
       pushNotification(destination === "Archives" ? "Message archivé." : "Message déplacé dans la corbeille.");
     } catch (error) { pushNotification(error instanceof Error ? error.message : "Déplacement impossible."); }
   };
+  const startNewMessage = () => {
+    setComposeMode("new");
+    setComposeTo(""); setComposeCc(""); setComposeBcc("");
+    setComposeSubject(""); setComposeBody("");
+    setComposeInReplyTo(""); setComposeReferences("");
+    setShowCcBcc(false); setAttachments([]);
+    setCompose(true);
+  };
+
   const submitMessage = async () => {
     if (!composeTo.trim()) { pushNotification("Indiquez au moins un destinataire."); return; }
     if (attachments.reduce((sum, file) => sum + file.size, 0) > 3 * 1024 * 1024) { pushNotification("Les pièces jointes ne doivent pas dépasser 3 Mo au total."); return; }
@@ -365,6 +374,8 @@ function MailWorkspace() {
       const result = await sendMail({ data: { token: sessionToken, to: composeTo, cc: composeCc, bcc: composeBcc, subject: composeSubject, inReplyTo: composeInReplyTo || undefined, references: composeReferences || undefined, body: composeBody, signature: signatureText, signaturePhoto: profile.photo.startsWith("data:image/") ? profile.photo : undefined, attachments: files } });
       pushNotification(result.message); setCompose(false); setComposeMode("new"); setSelected(null); setMessages([]); previousUids.current = []; setComposeTo(""); setComposeCc(""); setComposeBcc(""); setComposeInReplyTo(""); setComposeReferences(""); setComposeSubject(""); setComposeBody(""); setAttachments([]);
       setFolder("Messages envoyés");
+      const sentResult = await listMail({ data: { token: sessionToken, folder: "Messages envoyés" } });
+      setMessages(sentResult.messages.map((item) => ({ ...item, id: `${item.folder}:${item.id}`, uid: item.id, date: new Date(item.date).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }), initials: (item.from || "?").split(/\\s+/).slice(0, 2).map((value) => value[0] || "").join("").toUpperCase(), color: "bg-[#e8efe9] text-[#315b40]" })) as MailItem[]);
     } catch (error) { pushNotification(error instanceof Error ? error.message : "L’envoi du message a échoué."); }
     finally { setMailLoading(false); }
   };
@@ -497,7 +508,7 @@ function MailWorkspace() {
 
       <div className="mx-auto flex h-[calc(100dvh-6.5rem)] min-h-0 max-w-[1700px] overflow-hidden sm:h-[calc(100dvh-4rem)]">
         <aside ref={sidebarRef} className={(sidebarOpen ? "fixed inset-x-0 top-[6.5rem] bottom-0 left-0 z-30 flex shadow-2xl " : "hidden ") + "w-[250px] shrink-0 flex-col border-r border-[#e7ebe7] bg-[#fbfcfb] p-4 lg:static lg:flex lg:shadow-none"}>
-          <button onClick={() => { setCompose(true); setSidebarOpen(false); }} className="mb-6 flex h-11 items-center justify-center gap-2 rounded-xl bg-[#173b2b] text-xs font-semibold text-white shadow-md shadow-[#173b2b]/15 transition hover:bg-[#24543b]"><MailPlus className="h-4 w-4" /> Nouveau message</button>
+          <button onClick={() => { startNewMessage(); setSidebarOpen(false); }} className="mb-6 flex h-11 items-center justify-center gap-2 rounded-xl bg-[#173b2b] text-xs font-semibold text-white shadow-md shadow-[#173b2b]/15 transition hover:bg-[#24543b]"><MailPlus className="h-4 w-4" /> Nouveau message</button>
           <p className="mb-2 px-2 text-[9px] font-bold uppercase tracking-[.16em] text-slate-400">MESSAGERIE</p>
           <nav className="space-y-1">
             {folders.map(({ label, icon: Icon, count }) => <button key={label} onClick={() => { setFolder(label); setSelected(null); previousUids.current = []; setSidebarOpen(false); }} className={"flex h-10 w-full items-center justify-between rounded-lg px-3 text-xs transition " + (folder === label ? "bg-[#eaf1eb] font-semibold text-[#24543b]" : "text-slate-600 hover:bg-slate-100")}><span className="flex items-center gap-3"><span className={"grid h-7 w-7 place-items-center rounded-lg " + (folder === label ? "bg-white text-[#24543b] shadow-sm" : "bg-[#f0f3f0] text-slate-500")}><Icon className="h-4 w-4" /></span>{label}</span>{count ? <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-[#39744e]">{count}</span> : null}</button>)}
@@ -544,7 +555,7 @@ function MailWorkspace() {
                     
                   </div>
                 </article>
-              </> : <div className="flex flex-1 flex-col items-center justify-center p-8 text-center"><div className="grid h-16 w-16 place-items-center rounded-2xl bg-[#eef3ee] text-[#427454]"><Mail className="h-7 w-7" /></div><h2 className="mt-5 text-base font-semibold">Votre espace de messagerie</h2><p className="mt-2 max-w-xs text-xs leading-6 text-slate-400">Sélectionnez un message pour le lire ou rédigez une nouvelle communication.</p><button onClick={() => setCompose(true)} className="mt-5 flex h-10 items-center gap-2 rounded-lg bg-[#173b2b] px-4 text-xs font-semibold text-white"><PenLine className="h-4 w-4" /> Rédiger un message</button></div>}
+              </> : <div className="flex flex-1 flex-col items-center justify-center p-8 text-center"><div className="grid h-16 w-16 place-items-center rounded-2xl bg-[#eef3ee] text-[#427454]"><Mail className="h-7 w-7" /></div><h2 className="mt-5 text-base font-semibold">Votre espace de messagerie</h2><p className="mt-2 max-w-xs text-xs leading-6 text-slate-400">Sélectionnez un message pour le lire ou rédigez une nouvelle communication.</p><button onClick={startNewMessage} className="mt-5 flex h-10 items-center gap-2 rounded-lg bg-[#173b2b] px-4 text-xs font-semibold text-white"><PenLine className="h-4 w-4" /> Rédiger un message</button></div>}
             </div>
           </div>
           
