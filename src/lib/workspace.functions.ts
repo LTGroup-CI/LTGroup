@@ -52,7 +52,6 @@ export const workspaceList = createServerFn({ method: "POST" })
     const db = workspaceDb(data.token);
     let query = db.from("workspace_items")
       .select("id,name,item_type,parent_id,content,storage_path,mime_type,size_bytes,created_at,updated_at")
-      .eq("owner_email", session.email.toLowerCase())
       .order("updated_at", { ascending: false });
     query = data.parent_id ? query.eq("parent_id", data.parent_id) : query.is("parent_id", null);
     const { data: items, error } = await query.limit(500);
@@ -65,6 +64,10 @@ export const workspaceCreate = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const session = openWorkspaceSession(data.token);
     const db = workspaceDb(data.token);
+    if (data.parent_id) {
+      const { data: parent, error: parentError } = await db.from("workspace_items").select("id,item_type").eq("id", data.parent_id).eq("item_type", "folder").single();
+      if (parentError || !parent) throw new Error("Dossier de destination introuvable.");
+    }
     const { data: item, error } = await db.from("workspace_items").insert({
       owner_email: session.email.toLowerCase(),
       name: data.name,
@@ -88,7 +91,7 @@ export const workspaceSave = createServerFn({ method: "POST" })
     const update: Record<string, unknown> = { content: data.content, updated_at: new Date().toISOString() };
     if (data.name) update.name = data.name;
     const { data: item, error } = await db.from("workspace_items").update(update)
-      .eq("id", data.id).eq("owner_email", session.email.toLowerCase())
+      .eq("id", data.id)
       .select("id,name,item_type,parent_id,content,updated_at").single();
     if (error || !item) throw new Error("Impossible d'enregistrer les modifications : " + (error?.message || "document introuvable"));
     return item;
@@ -100,7 +103,7 @@ export const workspaceRename = createServerFn({ method: "POST" })
     const session = openWorkspaceSession(data.token);
     const db = workspaceDb(data.token);
     const { data: item, error } = await db.from("workspace_items").update({ name: data.name, updated_at: new Date().toISOString() })
-      .eq("id", data.id).eq("owner_email", session.email.toLowerCase()).select("id,name,item_type").single();
+      .eq("id", data.id).select("id,name,item_type").single();
     if (error || !item) throw new Error("Impossible de renommer cet élément.");
     return item;
   });
@@ -111,7 +114,7 @@ export const workspaceDelete = createServerFn({ method: "POST" })
     const session = openWorkspaceSession(data.token);
     const db = workspaceDb(data.token);
     const { data: item, error: readError } = await db.from("workspace_items")
-      .select("id,item_type,storage_path").eq("id", data.id).eq("owner_email", session.email.toLowerCase()).single();
+      .select("id,item_type,storage_path").eq("id", data.id).single();
     if (readError || !item) throw new Error("Élément introuvable ou accès refusé.");
     if (item.item_type === "folder") {
       const { count, error } = await db.from("workspace_items").select("id", { count: "exact", head: true }).eq("parent_id", data.id);
@@ -122,7 +125,7 @@ export const workspaceDelete = createServerFn({ method: "POST" })
       const { error } = await db.storage.from("lt-drive").remove([item.storage_path]);
       if (error) throw new Error("Impossible de supprimer le fichier du Drive : " + error.message);
     }
-    const { error } = await db.from("workspace_items").delete().eq("id", data.id).eq("owner_email", session.email.toLowerCase());
+    const { error } = await db.from("workspace_items").delete().eq("id", data.id);
     if (error) throw new Error("Impossible de supprimer cet élément : " + error.message);
     return { ok: true as const };
   });
@@ -137,6 +140,10 @@ export const driveUpload = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const session = openWorkspaceSession(data.token);
     const db = workspaceDb(data.token);
+    if (data.parent_id) {
+      const { data: parent, error: parentError } = await db.from("workspace_items").select("id,item_type").eq("id", data.parent_id).eq("item_type", "folder").single();
+      if (parentError || !parent) throw new Error("Dossier de destination introuvable.");
+    }
     const bytes = Buffer.from(data.base64, "base64");
     if (!bytes.length || bytes.length > 4 * 1024 * 1024) throw new Error("Fichier trop volumineux. Limite actuelle : 4 Mo par envoi.");
     const path = session.email.toLowerCase().replace(/[^a-z0-9@._-]/g, "_") + "/" + crypto.randomUUID() + "-" + data.name.replace(/[^a-zA-Z0-9._-]/g, "_");
@@ -159,7 +166,7 @@ export const driveDownload = createServerFn({ method: "POST" })
     const session = openWorkspaceSession(data.token);
     const db = workspaceDb(data.token);
     const { data: item, error: readError } = await db.from("workspace_items")
-      .select("name,storage_path,mime_type").eq("id", data.id).eq("owner_email", session.email.toLowerCase()).eq("item_type", "file").single();
+      .select("name,storage_path,mime_type").eq("id", data.id).eq("item_type", "file").single();
     if (readError || !item?.storage_path) throw new Error("Fichier introuvable ou accès refusé.");
     const { data: signed, error } = await db.storage.from("lt-drive").createSignedUrl(item.storage_path, 90);
     if (error || !signed?.signedUrl) throw new Error("Impossible de préparer le téléchargement : " + (error?.message || "erreur inconnue"));
