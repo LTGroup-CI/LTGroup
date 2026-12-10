@@ -133,6 +133,7 @@ export const workspaceSave = createServerFn({ method: "POST" })
     id: z.string().uuid(),
     name: z.string().trim().min(1).max(180).optional(),
     content: z.record(z.string(), z.unknown()),
+    expected_updated_at: z.string().datetime().optional(),
   }).parse(data))
   .handler(async ({ data }) => {
     const session = openWorkspaceSession(data.token);
@@ -141,6 +142,9 @@ export const workspaceSave = createServerFn({ method: "POST" })
     if (access.permission === "viewer") throw new Error("Vous disposez d'un accès en lecture seule.");
     const ownerEmail = access.ownerEmail;
     const previous = access.item;
+    if (data.expected_updated_at && String(previous.updated_at) !== data.expected_updated_at) {
+      throw new Error("CONFLICT: ce document vient d’être modifié par un autre collaborateur. Rechargez la dernière version avant de réenregistrer.");
+    }
     const nextName = data.name || String(previous.name);
     if (JSON.stringify(previous.content ?? {}) !== JSON.stringify(data.content) || previous.name !== nextName) {
       const { error: versionError } = await db.from("workspace_versions").insert({
