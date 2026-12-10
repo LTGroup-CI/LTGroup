@@ -248,7 +248,7 @@ function MailWorkspace() {
         setSessionCheckComplete(true);
         void listMail({ data: { token: saved.token, folder: "Boîte de réception" } }).then((result) => {
           if (!active) return;
-          setMessages(result.messages.map((item) => ({ ...item, id: `${item.folder}:${item.id}`, uid: item.id, date: new Date(item.date).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }), initials: (item.from || "?").split(/\\s+/).slice(0,2).map((v) => v[0] || "").join("").toUpperCase(), color: "bg-[#e8efe9] text-[#315b40]" })) as MailItem[]);
+          setMessages(result.messages.map((item) => ({ ...item, id: `${item.folder}:${item.id}`, uid: item.id, date: new Date(item.date).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }), initials: (item.from || "?").split(/\s+/).slice(0,2).map((v) => v[0] || "").join("").toUpperCase(), color: "bg-[#e8efe9] text-[#315b40]" })) as MailItem[]);
           setScreen("workspace");
           void loadMailContacts({ data: { token: saved.token } }).then((data) => setMailContactsList(data.contacts)).catch(() => undefined);
         }).catch((error) => {
@@ -375,7 +375,7 @@ function MailWorkspace() {
       pushNotification(result.message); setCompose(false); setComposeMode("new"); setSelected(null); setMessages([]); previousUids.current = []; setComposeTo(""); setComposeCc(""); setComposeBcc(""); setComposeInReplyTo(""); setComposeReferences(""); setComposeSubject(""); setComposeBody(""); setAttachments([]);
       setFolder("Messages envoyés");
       const sentResult = await listMail({ data: { token: sessionToken, folder: "Messages envoyés" } });
-      setMessages(sentResult.messages.map((item) => ({ ...item, id: `${item.folder}:${item.id}`, uid: item.id, date: new Date(item.date).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }), initials: (item.from || "?").split(/\\s+/).slice(0, 2).map((value) => value[0] || "").join("").toUpperCase(), color: "bg-[#e8efe9] text-[#315b40]" })) as MailItem[]);
+      setMessages(sentResult.messages.map((item) => ({ ...item, id: `${item.folder}:${item.id}`, uid: item.id, date: new Date(item.date).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }), initials: (item.from || "?").split(/\s+/).slice(0, 2).map((value) => value[0] || "").join("").toUpperCase(), color: "bg-[#e8efe9] text-[#315b40]" })) as MailItem[]);
     } catch (error) { pushNotification(error instanceof Error ? error.message : "L’envoi du message a échoué."); }
     finally { setMailLoading(false); }
   };
