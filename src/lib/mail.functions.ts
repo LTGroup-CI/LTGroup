@@ -162,6 +162,9 @@ async function readMessages(session: Session, folderLabel: string) {
         }
         return { filename: a.filename || "piece-jointe", contentType: a.contentType, size: a.size, content };
       });
+      const html = typeof parsed?.html === "string" ? parsed.html : "";
+      const parsedText = parsed?.text || "";
+      const text = parsedText && !/<\\/?[a-z][\\s\\S]*>/i.test(parsedText) ? parsedText : htmlToPlainText(html);
       return {
         id: Number(item.uid),
         folder: folderLabel,
@@ -170,9 +173,9 @@ async function readMessages(session: Session, folderLabel: string) {
         to,
         cc,
         subject: parsed?.subject || item.envelope?.subject || "(Sans objet)",
-        preview: (parsed?.text || "").replace(/\s+/g, " ").slice(0, 220),
-        text: parsed?.text || "",
-        html: typeof parsed?.html === "string" ? parsed.html : "",
+        preview: (text || "").replace(/\s+/g, " ").slice(0, 220),
+        text,
+        html,
         date: new Date(parsed?.date || item.internalDate || Date.now()).toISOString(),
         unread: !item.flags?.has("\\Seen"),
         starred: item.flags?.has("\\Flagged") || false,
@@ -261,6 +264,20 @@ const sendSchema = tokenSchema.extend({
     content: z.string().max(5 * 1024 * 1024),
   })).max(10).optional().refine((files) => (files || []).reduce((sum, file) => sum + file.content.length, 0) <= 4 * 1024 * 1024, "Les pièces jointes ne doivent pas dépasser 3 Mo au total."),
 });
+function htmlToPlainText(value: string) {
+  return value
+    .replace(/<(script|style)\\b[^>]*>[\\s\\S]*?<\\/\\1>/gi, " ")
+    .replace(/<br\\s*\\/?\\s*>/gi, "\\n")
+    .replace(/<\\/(p|div|h[1-6]|li|tr|table|blockquote)>/gi, "\\n")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&amp;/gi, "&").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#(\\d+);/g, (_match, code: string) => String.fromCodePoint(Number(code)))
+    .replace(/&#x([\\da-f]+);/gi, (_match, code: string) => String.fromCodePoint(parseInt(code, 16)))
+    .split("\\n").map((line) => line.replace(/[ \\t]+/g, " ").trim()).filter(Boolean).join("\\n").trim();
+}
+
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] || char);
 }
@@ -299,7 +316,7 @@ export const mailSend = createServerFn({ method: "POST" })
         subject: data.subject || "(Sans objet)",
         ...(data.inReplyTo ? { inReplyTo: data.inReplyTo } : {}),
         ...(data.references ? { references: data.references } : {}),
-        text: data.body + (data.signature ? "\n\n" + data.signature : ""),
+        text: htmlToPlainText(data.body) + (data.signature ? "\n\n" + data.signature : ""),
         html: bodyHtml + signatureHtml,
         attachments,
       };
