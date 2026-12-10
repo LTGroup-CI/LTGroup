@@ -84,11 +84,9 @@ export const workspaceList = createServerFn({ method: "POST" })
     const sharedIds = [...new Set((sharedResult.data ?? []).map((row) => row.item_id))];
     let sharedItems: typeof ownedResult.data = [];
     if (sharedIds.length) {
-      let sharedQuery = db.from("workspace_items")
+      const result = await db.from("workspace_items")
         .select("id,name,item_type,parent_id,content,storage_path,mime_type,size_bytes,created_at,updated_at")
         .in("id", sharedIds).order("updated_at", { ascending: false }).limit(500);
-      sharedQuery = data.parent_id ? sharedQuery.eq("parent_id", data.parent_id) : sharedQuery.is("parent_id", null);
-      const result = await sharedQuery;
       if (result.error) throw new Error("Impossible de charger les documents partagés : " + result.error.message);
       sharedItems = result.data ?? [];
     }
