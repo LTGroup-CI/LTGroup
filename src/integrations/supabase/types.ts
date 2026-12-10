@@ -1061,6 +1061,57 @@ export type Database = {
         }
         Relationships: []
       }
+      workspace_items: {
+        Row: {
+          content: NonNullable<Json>
+          created_at: string
+          id: string
+          item_type: string
+          mime_type: string | null
+          name: string
+          owner_email: string
+          parent_id: string | null
+          size_bytes: number
+          storage_path: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          content?: NonNullable<Json>
+          created_at?: string
+          id?: string
+          item_type: string
+          mime_type?: string | null
+          name: string
+          owner_email: string
+          parent_id?: string | null
+          size_bytes?: number
+          storage_path?: string | null
+          updated_at?: string
+        }
+        Update: {
+          content?: NonNullable<Json>
+          created_at?: string
+          id?: string
+          item_type?: string
+          mime_type?: string | null
+          name?: string
+          owner_email?: string
+          parent_id?: string | null
+          size_bytes?: number
+          storage_path?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workspace_items_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "workspace_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
