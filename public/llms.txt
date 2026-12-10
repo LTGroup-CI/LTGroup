@@ -1,0 +1,25 @@
+# LT GROUP — AI-readable website and product references
+
+> LIGHT TERRA GROUP SARL (Côte d’Ivoire). Official website: https://www.ltgroup-ci.com/
+
+This is the public entry point for AI assistants, coding agents, website analyzers and developers who need to understand the LT GROUP website and its integrated professional tools.
+
+## Start here
+- [Complete AI architecture reference](https://www.ltgroup-ci.com/ai-reference.md): functional architecture, page roles, navigation, interaction patterns, responsive behavior and implementation guidance.
+- [Website](https://www.ltgroup-ci.com/): corporate website and public content.
+- [LT Mail](https://www.ltgroup-ci.com/mail): integrated professional email interface.
+- [Team Agenda](https://www.ltgroup-ci.com/agenda): internal team calendar and task management.
+- [LT Visio](https://www.ltgroup-ci.com/reunion): integrated meeting and video-conference entry point.
+- [LT Drive](https://www.ltgroup-ci.com/drive): professional file storage.
+- [LT Workspace](https://www.ltgroup-ci.com/workspace): document, spreadsheet and presentation workspace.
+
+## Access and crawling notes
+- The productivity applications are interactive web applications. Operational data and authenticated screens require a valid LT Mail session.
+- A crawler or AI browser without an authenticated session may receive a login screen, an empty client-rendered shell, or a session-restoration message. This does not mean the application route is missing.
+- Private mail, calendar entries, documents, files, member lists, comments, presence and account data must never be exposed to public crawlers.
+- The AI architecture reference is intentionally public and contains product/interface descriptions only. It is the safe reference for understanding and reproducing the UX without access to private user data.
+- Do not remove authentication, authorization, noindex directives or storage protections to make private workspaces crawlable.
+- Use the exact route URLs above as product references and read the complete AI architecture reference before proposing an implementation.
+
+## Reproduction guidance
+When reproducing these experiences in another product (including AgriCapital 360), prioritize full-page application screens, responsive layouts, persistent application navigation, clear page hierarchy and dedicated routes for sub-pages. Avoid putting entire sub-pages or primary workflows inside cramped modal dialogs. Modals should be reserved for short confirmations or compact actions.
