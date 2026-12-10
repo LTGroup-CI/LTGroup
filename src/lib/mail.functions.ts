@@ -142,7 +142,7 @@ async function readMessages(session: Session, folderLabel: string) {
     if (!path) return { messages: [], folders };
     await client.mailboxOpen(path);
     const uids = await client.search({ all: true }, { uid: true });
-    const recent = uids.slice(-100).reverse();
+    const recent = uids.slice(-30).reverse();
     const fetched = recent.length
       ? await client.fetchAll(recent, { envelope: true, flags: true, internalDate: true, source: true }, { uid: true })
       : [];
@@ -150,6 +150,15 @@ async function readMessages(session: Session, folderLabel: string) {
       const parsed = item.source ? await simpleParser(item.source) : null;
       const from = safeAddress(item.envelope?.from?.[0] ?? null);
       const to = item.envelope?.to?.map((x) => safeAddress(x)) ?? [];
+      let attachmentBudget = 0;
+      const attachments = (parsed?.attachments || []).slice(0, 10).map((a) => {
+        let content = "";
+        if (a.size <= 1024 * 1024 && attachmentBudget + a.size <= 2 * 1024 * 1024) {
+          content = a.content.toString("base64");
+          attachmentBudget += a.size;
+        }
+        return { filename: a.filename || "piece-jointe", contentType: a.contentType, size: a.size, content };
+      });
       return {
         id: Number(item.uid),
         folder: folderLabel,
@@ -164,12 +173,7 @@ async function readMessages(session: Session, folderLabel: string) {
         unread: !item.flags?.has("\\Seen"),
         starred: item.flags?.has("\\Flagged") || false,
         messageId: parsed?.messageId || "",
-        attachments: (parsed?.attachments || []).map((a) => ({
-          filename: a.filename || "piece-jointe",
-          contentType: a.contentType,
-          size: a.size,
-          content: a.size <= 8 * 1024 * 1024 ? a.content.toString("base64") : "",
-        })),
+        attachments,
       };
     }));
     return { messages, folders };
