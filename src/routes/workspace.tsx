@@ -374,6 +374,7 @@ function WorkspacePage() {
         <a href="/reunion" title="Visio" aria-label="Visio" className="flex min-w-0 flex-1 items-center justify-center rounded-lg px-1.5 py-2 text-[11px] font-semibold text-slate-600 hover:bg-white sm:flex-none sm:px-3"><Video className="h-4 w-4 shrink-0"/><span className="hidden sm:inline">Visio</span></a>
         <span title="Espace de travail" aria-label="Espace de travail" className="flex min-w-0 flex-1 items-center justify-center rounded-lg bg-[#193d2b] px-1.5 py-2 text-[11px] font-bold text-white sm:flex-none sm:px-3"><BriefcaseBusiness className="h-4 w-4 shrink-0"/><span className="hidden sm:inline">Espace de travail</span></span>
         <a href="/drive" title="Drive" aria-label="Drive" className="flex min-w-0 flex-1 items-center justify-center rounded-lg px-1.5 py-2 text-[11px] font-semibold text-slate-600 hover:bg-white sm:flex-none sm:px-3"><HardDrive className="h-4 w-4 shrink-0"/><span className="hidden sm:inline">Drive</span></a>
+      </nav>
       <div className="flex items-center gap-2">
         <input ref={importInputRef} type="file" accept=".docx,.xlsx,.xlsm" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void importOfficeFile(file); }} />
         <button onClick={() => importInputRef.current?.click()} className="inline-flex rounded-lg border border-[#d5e0d6] bg-white px-2.5 py-2 text-[11px] font-semibold text-[#315d42] hover:bg-[#f8faf8] sm:px-3 sm:text-xs">Importer Word / Excel</button>
