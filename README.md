@@ -61,12 +61,12 @@ Répartition des contenus :
 - [ ] Vérifier les écrans admin CRUD, messages, médias et paramètres sur petits écrans et hauteurs d'écran courtes.
 \n\n### Refonte administration — 9 décembre 2026\n- [x] Réduire la hauteur des champs et des zones de texte dans les formulaires admin.\n- [x] Compacter la fenêtre d’édition, conserver ses actions accessibles et limiter les débordements sur mobile.\n- [x] Uniformiser les aperçus des photos et vidéos en vignettes compactes ; conserver les champs de téléversement plutôt que demander des URL de médias.\n- [ ] Vérifier visuellement chaque rubrique admin sur desktop, tablette et mobile après déploiement.\n
 
-### Portail de messagerie — 9 décembre 2026
-- [x] Créer le portail responsive `/mail` pour ouvrir le webmail cPanel/TPEcloud.
-- [x] Ajouter les boîtes professionnelles connues avec copie rapide de l’adresse.
-- [x] Ajouter un raccourci Messagerie professionnelle dans la navigation admin.
-- [x] Ne jamais collecter ni stocker les mots de passe des boîtes dans LT GROUP.
-- [ ] Confirmer avec TPEcloud le DNS, le certificat TLS et le service webmail ; tester chaque boîte avec son titulaire.
+### LT Mail intégré — 10 décembre 2026
+- [x] `/mail` est une application de messagerie intégrée au site LT GROUP, sans redirection vers un webmail externe.
+- [x] Connexion aux boîtes professionnelles via les services IMAP/SMTP TPEcloud ; dossiers, liste des messages, lecture dédiée, rédaction et actions de messagerie.
+- [x] Carte de connexion et navigation des dossiers harmonisées avec la charte LT GROUP.
+- [x] Le mot de passe est transmis au serveur pour authentifier la boîte ; il n'est pas conservé en clair dans le navigateur. La session chiffrée repose sur `LTMAIL_SESSION_SECRET`, qui doit rester stable entre les déploiements.
+- [ ] Tester en conditions réelles chaque boîte, les envois SMTP, les réponses/transferts, les pièces jointes et les limites du serveur IMAP/SMTP TPEcloud.
 
 
 ## Workflow Git et synchronisation Lovable
