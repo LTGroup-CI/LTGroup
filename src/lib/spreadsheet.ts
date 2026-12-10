@@ -191,8 +191,8 @@ function evaluateExpression(source: string, grid: CellGrid): unknown {
       }
       case "ISNUMBER": return values[0] !== "" && values[0] !== null && Number.isFinite(Number(values[0]));
       case "ISBLANK": return values[0] === "" || values[0] === null || values[0] === undefined;
-      case "TRIM": return String(values[0] ?? "").trim().replace(/\\s+/g, " ");
-      case "PROPER": return String(values[0] ?? "").toLowerCase().replace(/\\b[a-zà-ÿ]/g, (letter) => letter.toUpperCase());
+      case "TRIM": return String(values[0] ?? "").trim().replace(/\s+/g, " ");
+      case "PROPER": return String(values[0] ?? "").toLowerCase().replace(/\b[a-zà-ÿ]/g, (letter) => letter.toUpperCase());
       case "MID": return String(values[0] ?? "").slice(Math.max(0, asNumber(values[1]) - 1), Math.max(0, asNumber(values[1]) - 1) + Math.max(0, asNumber(values[2])));
       case "SUBSTITUTE": return String(values[0] ?? "").split(String(values[1] ?? "")).join(String(values[2] ?? ""));
       case "FIND": case "SEARCH": {
