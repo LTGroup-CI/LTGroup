@@ -200,7 +200,7 @@ function MeetingPage() {
   return <main className="min-h-dvh bg-[#0e1913] text-white">
     <header className="flex h-16 items-center justify-between border-b border-white/10 px-4 sm:px-7">
       <a href="/mail" className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#c5aa66] text-[#132219]"><Video className="h-5 w-5"/></span><span className="font-semibold tracking-wide">LT GROUP <span className="font-normal text-white/45">· Communication</span></span></a>
-      <nav className="flex items-center gap-2 text-xs"><a href="/mail" className="rounded-lg px-3 py-2 text-white/65 hover:bg-white/10"><Mail className="mr-1 inline h-4 w-4"/> Mail</a><a href="/admin" className="rounded-lg px-3 py-2 text-white/65 hover:bg-white/10"><CalendarDays className="mr-1 inline h-4 w-4"/> Agenda</a><span className="rounded-lg bg-white/10 px-3 py-2">Visio</span></nav>
+      <nav className="flex items-center gap-2 text-xs"><a href="/mail" className="rounded-lg px-3 py-2 text-white/65 hover:bg-white/10"><Mail className="mr-1 inline h-4 w-4"/> Mail</a><a href="/agenda" className="rounded-lg px-3 py-2 text-white/65 hover:bg-white/10"><CalendarDays className="mr-1 inline h-4 w-4"/> Agenda</a><span className="rounded-lg bg-white/10 px-3 py-2">Visio</span></nav>
     </header>
     <div className="mx-auto grid max-w-[1500px] gap-4 p-3 sm:p-5 lg:grid-cols-[320px_minmax(0,1fr)]">
       <aside className="space-y-4 rounded-2xl border border-white/10 bg-[#17251c] p-4">
