@@ -18,6 +18,7 @@ type Session = { email: string; password: string; exp: number };
 type FolderInfo = { path: string; name: string; specialUse?: string };
 
 function sessionKey() {
+  // Cette clé doit rester identique entre les déploiements : la modifier invalide les sessions chiffrées déjà enregistrées sur les appareils.
   const secret = process.env["LTMAIL_SESSION_SECRET"];
   if (!secret) throw new Error("Le service de messagerie n'est pas encore configuré.");
   return createHash("sha256").update(secret).digest();
@@ -289,7 +290,7 @@ export const mailSend = createServerFn({ method: "POST" })
         content: Buffer.from(file.content, "base64"),
         contentType: file.contentType,
       }));
-      if (photoMatch) attachments.push({ filename: "signature-photo." + (photoMatch[1] === "jpeg" ? "jpg" : photoMatch[1]), content: Buffer.from(photoMatch[2] || "", "base64"), contentType: "image/" + photoMatch[1], cid: "ltmail-signature-photo" } as any);
+      if (photoMatch) attachments.push({ filename: "signature-photo." + (photoMatch[1] === "jpeg" ? "jpg" : photoMatch[1]), content: Buffer.from(photoMatch[2] || "", "base64"), contentType: "image/" + photoMatch[1], cid: "ltmail-signature-photo" } as unknown as (typeof attachments)[number]);
       const options = {
         from: { name: "LIGHT TERRA GROUP SARL", address: session.email },
         to: recipients,
@@ -439,8 +440,8 @@ export const agendaCreate = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const session = openSession(data.token);
     const db = getAgendaClient(data.token);
-    const { token: _token, attendees: rawAttendees, ...item } = data;
-    const attendeeList: string[] = (rawAttendees || []).map((email: string) => email.toLowerCase());
+    const { token: _token, ...item } = data;
+    const attendeeList = (item.attendees || []).map((email) => email.trim().toLowerCase());
     let meetingCode: string | null = null;
     let meetingUrl = item.meeting_url || null;
     if (item.item_type === "meeting" && !meetingUrl) {
@@ -459,7 +460,7 @@ export const agendaCreate = createServerFn({ method: "POST" })
       if (roomError || !createdRoom) throw new Error("Impossible de préparer la salle de visioconférence.");
       const inviteEmails = attendeeList;
       if (inviteEmails.length) {
-        const { error: participantError } = await db.from("meeting_participants").upsert(inviteEmails.map((email: string) => ({ room_id: createdRoom.id, email, invitation_status: "pending" })), { onConflict: "room_id,email" });
+        const { error: participantError } = await db.from("meeting_participants").upsert(inviteEmails.map((email) => ({ room_id: createdRoom.id, email, invitation_status: "pending" })), { onConflict: "room_id,email" });
         if (participantError) throw new Error("La salle est créée, mais les participants n'ont pas pu être enregistrés.");
       }
     }
@@ -472,14 +473,18 @@ export const agendaCreate = createServerFn({ method: "POST" })
       let transport: Awaited<ReturnType<typeof connectSmtp>> | null = null;
       try {
         transport = await connectSmtp(session);
-        const link = meetingUrl ? "\\nLien de visioconférence : " + meetingUrl : "";
+        const link = meetingUrl ? "\nLien de visioconférence : " + meetingUrl : "";
         const info = await transport.sendMail({
           from: { name: "LIGHT TERRA GROUP SARL", address: session.email },
           to: attendees,
           subject: (item.item_type === "meeting" ? "Invitation à une réunion — " : "Invitation — ") + item.title,
-          text: "Bonjour,\\n\\nVous êtes invité(e) à : " + item.title + "\\nDate : " + new Date(item.starts_at).toLocaleString("fr-FR") + link + "\\n\\nCordialement,\\nLIGHT TERRA GROUP SARL",
+          text: "Bonjour,\n\nVous êtes invité(e) à : " + item.title + "\nDate : " + new Date(item.starts_at).toLocaleString("fr-FR") + link + "\n\nCordialement,\nLIGHT TERRA GROUP SARL",
         });
         invitationsSent = info.accepted?.length ?? attendees.length;
+        if (meetingCode && invitationsSent > 0) {
+          const { data: roomRow } = await db.from("meeting_rooms").select("id").eq("room_code", meetingCode).single();
+          if (roomRow) await db.from("meeting_participants").update({ invitation_status: "sent", invited_at: new Date().toISOString() }).eq("room_id", roomRow.id).in("email", attendees);
+        }
       } catch (error) {
         invitationError = error instanceof Error ? error.message : "Envoi des invitations impossible.";
       } finally { transport?.close(); }
@@ -493,29 +498,6 @@ export const agendaDelete = createServerFn({ method: "POST" })
     const { error } = await db.from("team_agenda_items").delete().eq("id", data.id);
     if (error) throw new Error("Impossible de supprimer cet élément.");
     return { ok: true as const };
-  });
-
-
-const turnCredentialsSchema = z.object({});
-export const turnIceServers = createServerFn({ method: "POST" })
-  .validator((data: unknown) => turnCredentialsSchema.parse(data))
-  .handler(async () => {
-    const keyId = process.env["CLOUDFLARE_TURN_KEY_ID"];
-    const apiToken = process.env["CLOUDFLARE_TURN_API_TOKEN"];
-    const fallback: RTCIceServer[] = [
-      { urls: "stun:stun.l.google.com:19302" },
-      { urls: "stun:stun.cloudflare.com:3478" },
-    ];
-    if (!keyId || !apiToken) return { iceServers: fallback, turnConfigured: false };
-    const response = await fetch("https://rtc.live.cloudflare.com/v1/turn/keys/" + encodeURIComponent(keyId) + "/credentials/generate-ice-servers", {
-      method: "POST",
-      headers: { Authorization: "Bearer " + apiToken, "Content-Type": "application/json" },
-      body: JSON.stringify({ ttl: 86400 }),
-    });
-    if (!response.ok) throw new Error("Le service de relais vidéo n'a pas pu délivrer de credentials.");
-    const payload = await response.json() as { iceServers?: RTCIceServer[] };
-    if (!Array.isArray(payload.iceServers) || !payload.iceServers.length) throw new Error("Réponse invalide du service de relais vidéo.");
-    return { iceServers: payload.iceServers, turnConfigured: true };
   });
 
 
@@ -544,9 +526,31 @@ export const meetingRoomList = createServerFn({ method: "POST" })
     const session = openSession(data.token);
     if (!session.email.toLowerCase().endsWith("@ltgroup-ci.com")) throw new Error("Accès réservé aux comptes LT GROUP.");
     const db = getAgendaClient(data.token);
-    const { data: rooms, error } = await db.from("meeting_rooms").select("*,meeting_participants(id,email,display_name,invitation_status,invited_at,joined_at)").order("created_at", { ascending: false }).limit(100);
-    if (error) throw new Error("Impossible de charger les réunions enregistrées.");
-    return rooms ?? [];
+    // Deux requêtes explicites évitent de dépendre du cache de relations PostgREST
+    // pour l'embed meeting_participants, qui peut être obsolète après une migration.
+    const { data: rooms, error: roomsError } = await db.from("meeting_rooms")
+      .select("id,room_code,title,description,created_by_email,starts_at,ends_at,meeting_url,status,created_at,updated_at")
+      .order("created_at", { ascending: false }).limit(100);
+    if (roomsError) {
+      console.error("LT Visio meeting_rooms list:", roomsError.code, roomsError.message, roomsError.details, roomsError.hint);
+      throw new Error("Chargement des salles impossible (" + (roomsError.code || "DB") + ") : " + roomsError.message);
+    }
+    if (!rooms?.length) return [];
+    const roomIds = rooms.map((room) => room.id);
+    const { data: participants, error: participantsError } = await db.from("meeting_participants")
+      .select("id,room_id,email,display_name,invitation_status,invited_at,joined_at")
+      .in("room_id", roomIds);
+    if (participantsError) {
+      console.error("LT Visio meeting_participants list:", participantsError.code, participantsError.message, participantsError.details, participantsError.hint);
+      throw new Error("Chargement des participants impossible (" + (participantsError.code || "DB") + ") : " + participantsError.message);
+    }
+    const byRoom = new Map<string, typeof participants>();
+    for (const participant of participants || []) {
+      const current = byRoom.get(participant.room_id) || [];
+      current.push(participant);
+      byRoom.set(participant.room_id, current);
+    }
+    return rooms.map((room) => ({ ...room, meeting_participants: byRoom.get(room.id) || [] }));
   });
 export const meetingParticipantAdd = createServerFn({ method: "POST" })
   .validator((data: unknown) => tokenSchema.extend({ room_code: z.string().min(6).max(40), email: z.string().email().max(255), display_name: z.string().max(180).optional() }).parse(data))
