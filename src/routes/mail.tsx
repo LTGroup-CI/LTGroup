@@ -95,7 +95,9 @@ function MailWorkspace() {
   const sendMail = useServerFn(mailSend);
   const setMailFlags = useServerFn(mailSetFlags);
   const moveMail = useServerFn(mailMove);
-  const saveMailDraft = useServerFn(mailSaveDraft);\n  const loadMailContacts = useServerFn(mailContacts);\n  const [mailContactsList, setMailContactsList] = useState<MailContact[]>([]);
+  const saveMailDraft = useServerFn(mailSaveDraft);
+  const loadMailContacts = useServerFn(mailContacts);
+  const [mailContactsList, setMailContactsList] = useState<MailContact[]>([]);
   const previousUids = useRef<number[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   const [query, setQuery] = useState("");
