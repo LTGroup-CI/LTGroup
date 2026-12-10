@@ -216,7 +216,7 @@ function WorkspacePage() {
       if (editor.item_type === "spreadsheet") content = { cells: grid };
       if (editor.item_type === "presentation") content = { slides };
       const saved = await workspaceSave({ data: { token, id: editor.id, name: rename, content, expected_updated_at: editor.updated_at } }) as WorkspaceItem;
-      setEditor({ ...editor, name: saved.name, content, updated_at: saved.updated_at }); clearDirty(); setNotice("Modifications enregistrées."); await load(); await loadReviewData(editor.id);
+      setEditor({ ...editor, name: saved.name, content, updated_at: saved.updated_at || new Date().toISOString() }); clearDirty(); setNotice("Modifications enregistrées."); await load(); await loadReviewData(editor.id);
     } catch (e) { setNotice(e instanceof Error ? e.message : "Enregistrement impossible."); }
     finally { setBusy(false); }
   };
