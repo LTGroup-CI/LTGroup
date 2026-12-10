@@ -240,11 +240,11 @@ function MailWorkspace() {
           setMessages(result.messages.map((item) => ({ ...item, date: new Date(item.date).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }), initials: (item.from || "?").split(/\\s+/).slice(0,2).map((v) => v[0] || "").join("").toUpperCase(), color: "bg-[#e8efe9] text-[#315b40]" })) as MailItem[]);
           setScreen("workspace");
           void loadMailContacts({ data: { token: saved.token } }).then((data) => setMailContactsList(data.contacts)).catch(() => undefined);
-        }).catch(() => {
+        }).catch((error) => {
           if (!active) return;
-          localStorage.removeItem("ltmail-session");
-          setSessionToken("");
-          setScreen("login");
+          // Keep the authenticated session: transient IMAP/network failures must not sign the user out.
+          setScreen("workspace");
+          pushNotification(error instanceof Error ? error.message : "Boîte momentanément inaccessible. Votre session reste active.");
         }).finally(() => { if (active) setMailLoading(false); });
       }
     } catch { try { localStorage.removeItem("ltmail-session"); } catch {} }
@@ -394,11 +394,15 @@ function MailWorkspace() {
         <section className="flex h-full min-h-0 items-center justify-center overflow-hidden px-4 py-3 sm:px-8">
           <div className="w-full max-w-md">
             <a href="/" className="mb-4 flex items-center gap-2 text-xs font-semibold text-slate-500 lg:hidden"><img src="/favicon.png" className="h-8 w-8 rounded-lg object-contain" alt="LT GROUP" /> LT GROUP <span className="font-normal">/ LT Mail</span></a>
-            <div className="mb-4">
-              
-              <p className="mb-2 text-[10px] font-bold uppercase tracking-[.2em] text-[#9b7d35]">LT MAIL · ESPACE PRIVÉ</p>
-              <h2 className="text-2xl font-semibold tracking-tight">Bon retour parmi nous.</h2>
-              <p className="mt-1 text-xs leading-5 text-slate-500">Connectez-vous avec votre adresse professionnelle LT GROUP.</p><div className="mb-3 mt-3 grid h-10 w-10 place-items-center rounded-2xl bg-[#e6eee8] text-[#1d5b3c]"><Mail className="h-5 w-5" /></div>
+            <div className="relative mb-4 isolate">
+              <div aria-hidden="true" className="pointer-events-none absolute -right-2 -top-7 z-0 grid h-28 w-28 place-items-center rounded-full bg-[#e6eee8]/75 text-[#1d5b3c]/35">
+                <Mail className="h-14 w-14" />
+              </div>
+              <div className="relative z-10">
+                <p className="mb-2 text-[10px] font-bold uppercase tracking-[.2em] text-[#9b7d35]">LT MAIL · ESPACE PRIVÉ</p>
+                <h2 className="text-2xl font-semibold tracking-tight">Bon retour parmi nous.</h2>
+                <p className="mt-1 max-w-[85%] text-xs leading-5 text-slate-600">Connectez-vous avec votre adresse professionnelle LT GROUP.</p>
+              </div>
             </div>
             <form onSubmit={(e) => { e.preventDefault(); void openWorkspace(); }} className="space-y-3">
               <label className="block"><span className="mb-1.5 block text-xs font-semibold text-slate-700">Adresse e-mail</span><span className="relative block"><AtSign className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="prenom.nom@ltgroup-ci.com" className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm outline-none transition focus:border-[#427b58] focus:ring-4 focus:ring-[#427b58]/10" /></span></label>
@@ -433,7 +437,7 @@ function MailWorkspace() {
           <button onClick={() => setNotificationSettingsOpen(true)} className="flex items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:bg-slate-50" title="Réglages des notifications"><Bell className="h-4 w-4" /><span className="hidden lg:inline">Notifications</span></button>
           <button onClick={() => setSignatureOpen(true)} className="hidden items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 md:flex"><Signature className="h-4 w-4" /> Ma signature</button>
           <button onClick={() => setShowProfile(!showProfile)} className="flex items-center gap-2 rounded-full p-1 hover:bg-slate-100"><span className="grid h-8 w-8 place-items-center overflow-hidden rounded-full bg-[#dce9df] text-[11px] font-bold text-[#24543b]">{profile.photo ? <img src={profile.photo} className="h-full w-full object-cover" /> : (profile.firstName[0] || email[0] || "L").toUpperCase()}</span><ChevronDown className="hidden h-3.5 w-3.5 text-slate-400 sm:block" /></button>
-          {showProfile && <div className="absolute right-4 top-14 z-40 w-64 rounded-xl border border-slate-200 bg-white p-3 shadow-xl"><p className="text-xs font-semibold">{[profile.firstName, profile.lastName].filter(Boolean).join(" ") || "Votre espace LT GROUP"}</p><p className="mt-1 truncate text-[11px] text-slate-500">{email || "Adresse non renseignée"}</p><button onClick={() => { setShowProfile(false); setProfileOpen(true); }} className="mt-3 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs hover:bg-slate-50"><UserRound className="h-4 w-4" /> Mon profil</button><button onClick={() => { setShowProfile(false); setSignatureOpen(true); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs hover:bg-slate-50"><Signature className="h-4 w-4" /> Ma signature</button><button onClick={() => { setScreen("login"); setSessionToken(""); setMessages([]); previousUids.current = []; setProfile({ firstName: "", lastName: "", role: "", phone: "", email: "", photo: "" }); setSignatureText(""); setShowProfile(false); setEmail(""); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs text-rose-600 hover:bg-rose-50"><LogOut className="h-4 w-4" /> Déconnexion</button></div>}
+          {showProfile && <div className="absolute right-4 top-14 z-40 w-64 rounded-xl border border-slate-200 bg-white p-3 shadow-xl"><p className="text-xs font-semibold">{[profile.firstName, profile.lastName].filter(Boolean).join(" ") || "Votre espace LT GROUP"}</p><p className="mt-1 truncate text-[11px] text-slate-500">{email || "Adresse non renseignée"}</p><button onClick={() => { setShowProfile(false); setProfileOpen(true); }} className="mt-3 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs hover:bg-slate-50"><UserRound className="h-4 w-4" /> Mon profil</button><button onClick={() => { setShowProfile(false); setSignatureOpen(true); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs hover:bg-slate-50"><Signature className="h-4 w-4" /> Ma signature</button><button onClick={() => { try { localStorage.removeItem("ltmail-session"); } catch {} setScreen("login"); setSessionToken(""); setMessages([]); previousUids.current = []; setProfile({ firstName: "", lastName: "", role: "", phone: "", email: "", photo: "" }); setSignatureText(""); setShowProfile(false); setEmail(""); setPassword(""); setSelected(null); setCompose(false); pushNotification("Vous êtes déconnecté de LT Mail."); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs text-rose-600 hover:bg-rose-50"><LogOut className="h-4 w-4" /> Déconnexion</button></div>}
         </div>
       </header>
 
