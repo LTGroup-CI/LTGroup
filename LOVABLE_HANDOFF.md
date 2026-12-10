@@ -121,3 +121,34 @@ Changements publiés dans `main` :
 
 
 Complément du 9 décembre 2026 : la densification admin couvre aussi les filtres et cartes de demandes reçues, les tableaux/listes CRUD et les formulaires de modification. Les tableaux desktop et listes mobiles ont des espacements plus courts ; les longues tables disposent d'un défilement interne. Les pages publiques utilisent désormais un espacement vertical maximal plus contenu sur les sections standard. Cette étape reste une première passe de densification : une vérification visuelle réelle sur plusieurs tailles d'écran est encore requise.
+
+
+## 12. Mise à jour — LT Mail, Drive et Workspace (10 décembre 2026)
+
+Dépôt officiel : LTGroup-CI/LTGroup, branche unique main.
+
+### Réalisé dans le code
+
+- /mail est la messagerie LT Mail intégrée au site, pas une redirection TPCloud. La carte de connexion a été reprise dans la charte vert profond/or, les dossiers sont plus identifiables et la lecture des messages s'effectue dans le panneau intégré (liste + détail, adapté au mobile).
+- Workspace dispose d'une barre d'accès aux modules, d'un menu « Créer » (document, feuille de calcul, présentation), d'un bouton d'import et d'un écran de progression.
+- Import Word .docx via Mammoth et import Excel .xlsx/.xlsm via ExcelJS. Depuis LT Drive, l'ouverture d'un fichier Office redirige vers son import dans Workspace. Pour Excel, la première feuille est importée ; les macros ne sont pas exécutées. Les anciens formats .doc et .xls ne sont pas pris en charge par ce parcours.
+- Le moteur de formules src/lib/spreadsheet.ts prend en charge les opérations arithmétiques, références/plages, fonctions statistiques, conditionnelles et de texte (voir les tests src/lib/spreadsheet.test.ts). Ce n'est pas encore un moteur Excel complet.
+- Commentaires et historique de versions/restauration sont disponibles pour les documents du compte propriétaire.
+- Migration Supabase lt_workspace_collaboration appliquée au projet LTGroup DB le 10/12/2026 ; les tables workspace_comments et workspace_versions ont été vérifiées. La migration est conservée dans supabase/migrations/20261210153959_lt_workspace_collaboration.sql.
+- Les accès serveur Workspace/Drive sont filtrés par le compte LT Mail propriétaire. La base existante et les fichiers Drive n'ont pas été supprimés.
+- La CI exécute désormais bun run test en plus du typecheck, du lint et du build.
+
+### Limites restantes — ne pas annoncer comme terminées
+
+- La coédition simultanée (CRDT/OT), la présence en direct et le partage sécurisé à plusieurs collaborateurs ne sont pas encore implémentés. Les commentaires et l'historique ne remplacent pas cette fonction.
+- Le moteur bureautique actuel n'atteint pas la parité Google Docs/Sheets/Slides. Pour la fidélité DOCX/XLSX/PPTX et la coédition avancée, prévoir un moteur dédié (OnlyOffice/Collabora ou solution équivalente), son hébergement et son modèle d'authentification/permissions.
+- Les imports Word/Excel et les actions commentaires/restauration doivent encore être testés avec des fichiers réels et sur un environnement de préproduction.
+- Le déploiement Vercel et la recette sur https://ltgroup-ci.com ne sont pas considérés comme validés tant qu'un déploiement READY sur le dernier commit et les parcours réels n'ont pas été contrôlés.
+
+### Reprise Lovable
+
+1. Synchroniser uniquement la branche main du dépôt officiel.
+2. Ne pas restaurer un ancien snapshot de branche Lovable par-dessus main.
+3. Ne pas supprimer les données Supabase ni les objets du bucket lt-drive.
+4. Avant toute évolution de collaboration, définir l'identité des collaborateurs et le contrôle d'accès ; ne pas exposer le service role ni le mot de passe de messagerie au navigateur.
+5. Vérifier bun run test, bunx tsc --noEmit, bun run lint, bun run build, puis déployer et tester sur preview avant production.
