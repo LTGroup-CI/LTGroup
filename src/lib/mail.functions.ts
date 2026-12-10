@@ -175,6 +175,7 @@ async function readMessages(session: Session, folderLabel: string) {
         unread: !item.flags?.has("\\Seen"),
         starred: item.flags?.has("\\Flagged") || false,
         messageId: parsed?.messageId || "",
+        references: Array.isArray(parsed?.references) ? parsed.references.join(" ") : (parsed?.references || ""),
         attachments,
       };
     }));
@@ -247,6 +248,8 @@ const sendSchema = tokenSchema.extend({
   cc: z.string().max(2000).optional(),
   bcc: z.string().max(2000).optional(),
   subject: z.string().max(998),
+  inReplyTo: z.string().max(998).optional(),
+  references: z.string().max(8000).optional(),
   body: z.string().max(100000),
   signature: z.string().max(10000).optional(),
   signaturePhoto: z.string().max(2 * 1024 * 1024).optional(),
@@ -288,6 +291,8 @@ export const mailSend = createServerFn({ method: "POST" })
         ...(cc.length ? { cc } : {}),
         ...(bcc.length ? { bcc } : {}),
         subject: data.subject || "(Sans objet)",
+        ...(data.inReplyTo ? { inReplyTo: data.inReplyTo } : {}),
+        ...(data.references ? { references: data.references } : {}),
         text: data.body + (data.signature ? "\n\n" + data.signature : ""),
         html: bodyHtml + signatureHtml,
         attachments,
