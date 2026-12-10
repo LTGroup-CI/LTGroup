@@ -200,12 +200,14 @@ export const mailList = createServerFn({ method: "POST" })
   .handler(async ({ data }) => readMessages(openSession(data.token), data.folder));
 
 export const mailSetFlags = createServerFn({ method: "POST" })
-  .validator((data: unknown) => tokenSchema.extend({ uid: z.number().int().positive(), action: z.enum(["read", "unread", "star", "unstar"]) }).parse(data))
+  .validator((data: unknown) => tokenSchema.extend({ folder: z.string().max(120).default("Boîte de réception"), uid: z.number().int().positive(), action: z.enum(["read", "unread", "star", "unstar"]) }).parse(data))
   .handler(async ({ data }) => {
     const session = openSession(data.token);
     const client = await connectImap(session);
     try {
-      await client.mailboxOpen("INBOX");
+      const folders = await listFolders(client);
+      const path = folderFor(data.folder, folders) || "INBOX";
+      await client.mailboxOpen(path);
       const flag = data.action === "star" || data.action === "unstar" ? "\\Flagged" : "\\Seen";
       if (data.action === "unread" || data.action === "unstar") await client.messageFlagsRemove(data.uid, [flag], { uid: true });
       else await client.messageFlagsAdd(data.uid, [flag], { uid: true });
@@ -214,7 +216,7 @@ export const mailSetFlags = createServerFn({ method: "POST" })
   });
 
 export const mailMove = createServerFn({ method: "POST" })
-  .validator((data: unknown) => tokenSchema.extend({ uid: z.number().int().positive(), destination: z.string().max(120) }).parse(data))
+  .validator((data: unknown) => tokenSchema.extend({ folder: z.string().max(120).default("Boîte de réception"), uid: z.number().int().positive(), destination: z.string().max(120) }).parse(data))
   .handler(async ({ data }) => {
     const session = openSession(data.token);
     const client = await connectImap(session);
@@ -222,7 +224,8 @@ export const mailMove = createServerFn({ method: "POST" })
       const folders = await listFolders(client);
       const destination = folderFor(data.destination, folders);
       if (!destination) throw new Error("Le dossier demandé n'existe pas sur le serveur.");
-      await client.mailboxOpen("INBOX");
+      const source = folderFor(data.folder, folders) || "INBOX";
+      await client.mailboxOpen(source);
       await client.messageMove(data.uid, destination, { uid: true });
       return { ok: true as const };
     } finally { await client.logout().catch(() => undefined); }
