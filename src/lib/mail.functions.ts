@@ -77,18 +77,20 @@ async function connectImap(session: Session) {
 async function connectSmtp(session: Session) {
   let lastError: unknown;
   for (const host of [...new Set([SMTP_HOST, FALLBACK_HOST])]) {
-    const transport = nodemailer.createTransport({
-      host, port: SMTP_PORT, secure: true,
-      auth: { user: session.email, pass: session.password },
-      connectionTimeout: 15_000, greetingTimeout: 15_000, socketTimeout: 30_000,
-      tls: { servername: host, rejectUnauthorized: true },
-    });
-    try {
-      await transport.verify();
-      return transport;
-    } catch (error) {
-      lastError = error;
-      transport.close();
+    for (const endpoint of [{ port: SMTP_PORT, secure: true }, { port: 587, secure: false }]) {
+      const transport = nodemailer.createTransport({
+        host, port: endpoint.port, secure: endpoint.secure, requireTLS: !endpoint.secure,
+        auth: { user: session.email, pass: session.password },
+        connectionTimeout: 15_000, greetingTimeout: 15_000, socketTimeout: 30_000,
+        tls: { servername: host, rejectUnauthorized: true },
+      });
+      try {
+        await transport.verify();
+        return transport;
+      } catch (error) {
+        lastError = error;
+        transport.close();
+      }
     }
   }
   const message = lastError instanceof Error ? lastError.message : "Serveur SMTP inaccessible";
