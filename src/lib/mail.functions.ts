@@ -1,0 +1,275 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { ImapFlow } from "imapflow";
+import nodemailer from "nodemailer";
+import { simpleParser } from "mailparser";
+
+const IMAP_HOST = process.env["LTMAIL_IMAP_HOST"] || "mail.ltgroup-ci.com";
+const SMTP_HOST = process.env["LTMAIL_SMTP_HOST"] || "mail.ltgroup-ci.com";
+const FALLBACK_HOST = "diablo.hostns.io";
+const IMAP_PORT = 993;
+const SMTP_PORT = 465;
+const SESSION_TTL = 12 * 60 * 60 * 1000;
+
+type Session = { email: string; password: string; exp: number };
+type FolderInfo = { path: string; name: string; specialUse?: string };
+
+function sessionKey() {
+  const secret = process.env["LTMAIL_SESSION_SECRET"];
+  if (!secret) throw new Error("Le service de messagerie n'est pas encore configuré.");
+  return createHash("sha256").update(secret).digest();
+}
+
+function sealSession(session: Session) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", sessionKey(), iv);
+  const encrypted = Buffer.concat([cipher.update(JSON.stringify(session), "utf8"), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString("base64url");
+}
+
+function openSession(token: string): Session {
+  try {
+    const raw = Buffer.from(token, "base64url");
+    if (raw.length < 30) throw new Error("Session invalide");
+    const decipher = createDecipheriv("aes-256-gcm", sessionKey(), raw.subarray(0, 12));
+    decipher.setAuthTag(raw.subarray(12, 28));
+    const clear = Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString("utf8");
+    const session = JSON.parse(clear) as Session;
+    if (!session.email || !session.password || session.exp < Date.now()) throw new Error("Session expirée");
+    return session;
+  } catch {
+    throw new Error("Session expirée. Veuillez vous reconnecter.");
+  }
+}
+
+function makeImap(session: Session, host: string) {
+  return new ImapFlow({
+    host,
+    port: IMAP_PORT,
+    secure: true,
+    auth: { user: session.email, pass: session.password },
+    logger: false,
+    socketTimeout: 30_000,
+    tls: { servername: host, rejectUnauthorized: true },
+  });
+}
+
+async function connectImap(session: Session) {
+  let lastError: unknown;
+  for (const host of [...new Set([IMAP_HOST, FALLBACK_HOST])]) {
+    const client = makeImap(session, host);
+    try {
+      await client.connect();
+      return client;
+    } catch (error) {
+      lastError = error;
+      try { await client.logout(); } catch { /* socket may not have opened */ }
+    }
+  }
+  const message = lastError instanceof Error ? lastError.message : "Serveur IMAP inaccessible";
+  throw new Error(/auth|login|password|credentials|authentication/i.test(message)
+    ? "Adresse e-mail ou mot de passe incorrect."
+    : "Connexion IMAP impossible. Vérifiez le DNS et le certificat du serveur de messagerie.");
+}
+
+async function connectSmtp(session: Session) {
+  let lastError: unknown;
+  for (const host of [...new Set([SMTP_HOST, FALLBACK_HOST])]) {
+    const transport = nodemailer.createTransport({
+      host, port: SMTP_PORT, secure: true,
+      auth: { user: session.email, pass: session.password },
+      connectionTimeout: 15_000, greetingTimeout: 15_000, socketTimeout: 30_000,
+      tls: { servername: host, rejectUnauthorized: true },
+    });
+    try {
+      await transport.verify();
+      return transport;
+    } catch (error) {
+      lastError = error;
+      transport.close();
+    }
+  }
+  const message = lastError instanceof Error ? lastError.message : "Serveur SMTP inaccessible";
+  throw new Error(/auth|login|password|credentials|authentication/i.test(message)
+    ? "Authentification SMTP refusée pour cette boîte."
+    : "Connexion SMTP impossible. Vérifiez le DNS et le certificat du serveur de messagerie.");
+}
+
+async function listFolders(client: ImapFlow): Promise<FolderInfo[]> {
+  const folders = await client.list();
+  return folders.map((folder) => ({
+    path: folder.path,
+    name: folder.name,
+    ...(folder.specialUse ? { specialUse: folder.specialUse } : {}),
+  }));
+}
+
+function folderFor(label: string, folders: FolderInfo[]) {
+  const lower = label.toLowerCase();
+  const byUse: Record<string, string[]> = {
+    "Boîte de réception": ["\\Inbox"],
+    "Messages envoyés": ["\\Sent"],
+    "Brouillons": ["\\Drafts"],
+    "Corbeille": ["\\Trash"],
+    "Archives": ["\\Archive"],
+  };
+  const special = folders.find((f) => byUse[label]?.includes(f.specialUse || ""));
+  if (special) return special.path;
+  const patterns: Record<string, RegExp> = {
+    "Boîte de réception": /^inbox$/i,
+    "Messages envoyés": /sent|envoy/i,
+    "Brouillons": /draft|brouillon/i,
+    "Corbeille": /trash|deleted|corbeille|bin/i,
+    "Archives": /archive/i,
+  };
+  return folders.find((f) => patterns[label]?.test(f.name) || patterns[label]?.test(f.path))?.path
+    ?? (label === "Boîte de réception" ? "INBOX" : "");
+}
+
+function safeAddress(address?: { name?: string; address?: string } | null) {
+  return { name: address?.name || address?.address || "Inconnu", email: address?.address || "" };
+}
+
+async function readMessages(session: Session, folderLabel: string) {
+  const client = await connectImap(session);
+  try {
+    const folders = await listFolders(client);
+    const path = folderFor(folderLabel, folders);
+    if (!path) return { messages: [], folders };
+    await client.mailboxOpen(path);
+    const uids = await client.search({ all: true }, { uid: true });
+    const recent = uids.slice(-100).reverse();
+    const fetched = recent.length
+      ? await client.fetchAll(recent, { uid: true, envelope: true, flags: true, internalDate: true, source: true }, { uid: true })
+      : [];
+    const messages = await Promise.all(fetched.map(async (item) => {
+      const parsed = item.source ? await simpleParser(item.source) : null;
+      const from = safeAddress(item.envelope?.from?.[0] ?? null);
+      const to = item.envelope?.to?.map((x) => safeAddress(x)) ?? [];
+      return {
+        id: Number(item.uid),
+        folder: folderLabel,
+        from: from.name,
+        email: from.email,
+        to,
+        subject: parsed?.subject || item.envelope?.subject || "(Sans objet)",
+        preview: (parsed?.text || "").replace(/\s+/g, " ").slice(0, 220),
+        text: parsed?.text || "",
+        html: typeof parsed?.html === "string" ? parsed.html : "",
+        date: (parsed?.date || item.internalDate || new Date()).toISOString(),
+        unread: !item.flags?.has("\\Seen"),
+        starred: item.flags?.has("\\Flagged") || false,
+        messageId: parsed?.messageId || "",
+        attachments: (parsed?.attachments || []).map((a) => ({
+          filename: a.filename || "piece-jointe",
+          contentType: a.contentType,
+          size: a.size,
+          content: a.size <= 8 * 1024 * 1024 ? a.content.toString("base64") : "",
+        })),
+      };
+    }));
+    return { messages, folders };
+  } finally {
+    await client.logout().catch(() => undefined);
+  }
+}
+
+const loginSchema = z.object({
+  email: z.string().trim().email().max(255).refine((value) => value.toLowerCase().endsWith("@ltgroup-ci.com"), "Utilisez votre adresse professionnelle @ltgroup-ci.com."),
+  password: z.string().min(1).max(512),
+});
+const tokenSchema = z.object({ token: z.string().min(30).max(4096) });
+
+export const mailLogin = createServerFn({ method: "POST" })
+  .validator((data: unknown) => loginSchema.parse(data))
+  .handler(async ({ data }) => {
+    const session = { email: data.email.toLowerCase(), password: data.password, exp: Date.now() + SESSION_TTL };
+    const client = await connectImap(session);
+    try {
+      await client.mailboxOpen("INBOX");
+      const folders = await listFolders(client);
+      return { ok: true as const, token: sealSession(session), email: session.email, folders };
+    } finally {
+      await client.logout().catch(() => undefined);
+    }
+  });
+
+export const mailList = createServerFn({ method: "POST" })
+  .validator((data: unknown) => tokenSchema.extend({ folder: z.string().max(120) }).parse(data))
+  .handler(async ({ data }) => readMessages(openSession(data.token), data.folder));
+
+export const mailSetFlags = createServerFn({ method: "POST" })
+  .validator((data: unknown) => tokenSchema.extend({ uid: z.number().int().positive(), action: z.enum(["read", "unread", "star", "unstar"]) }).parse(data))
+  .handler(async ({ data }) => {
+    const session = openSession(data.token);
+    const client = await connectImap(session);
+    try {
+      await client.mailboxOpen("INBOX");
+      const flag = data.action === "star" || data.action === "unstar" ? "\\Flagged" : "\\Seen";
+      if (data.action === "unread" || data.action === "unstar") await client.messageFlagsRemove(data.uid, [flag], { uid: true });
+      else await client.messageFlagsAdd(data.uid, [flag], { uid: true });
+      return { ok: true as const };
+    } finally { await client.logout().catch(() => undefined); }
+  });
+
+export const mailMove = createServerFn({ method: "POST" })
+  .validator((data: unknown) => tokenSchema.extend({ uid: z.number().int().positive(), destination: z.string().max(120) }).parse(data))
+  .handler(async ({ data }) => {
+    const session = openSession(data.token);
+    const client = await connectImap(session);
+    try {
+      const folders = await listFolders(client);
+      const destination = folderFor(data.destination, folders);
+      if (!destination) throw new Error("Le dossier demandé n'existe pas sur le serveur.");
+      await client.mailboxOpen("INBOX");
+      await client.messageMove(data.uid, destination, { uid: true });
+      return { ok: true as const };
+    } finally { await client.logout().catch(() => undefined); }
+  });
+
+const sendSchema = tokenSchema.extend({
+  to: z.string().trim().min(3).max(2000),
+  subject: z.string().max(998),
+  body: z.string().max(100000),
+  signature: z.string().max(10000).optional(),
+  attachments: z.array(z.object({
+    filename: z.string().max(255),
+    contentType: z.string().max(150),
+    content: z.string().max(12 * 1024 * 1024),
+  })).max(10).optional(),
+});
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] || char);
+}
+
+export const mailSend = createServerFn({ method: "POST" })
+  .validator((data: unknown) => sendSchema.parse(data))
+  .handler(async ({ data }) => {
+    const session = openSession(data.token);
+    const transport = await connectSmtp(session);
+    try {
+      const bodyHtml = "<div style=\"font-family:Arial,sans-serif;font-size:14px;line-height:1.7;color:#24352b;white-space:pre-wrap\">" + escapeHtml(data.body) + "</div>";
+      const signatureHtml = data.signature?.trim()
+        ? "<div style=\"margin-top:22px;padding-top:14px;border-top:1px solid #e4e9e4;font-family:Arial,sans-serif;font-size:12px;line-height:1.7;color:#42564a;white-space:pre-wrap\">" + escapeHtml(data.signature) + "</div>"
+        : "";
+      const attachments = (data.attachments || []).map((file) => ({
+        filename: file.filename,
+        content: Buffer.from(file.content, "base64"),
+        contentType: file.contentType,
+      }));
+      const info = await transport.sendMail({
+        from: { name: "LIGHT TERRA GROUP SARL", address: session.email },
+        to: data.to.split(/[;,]+/).map((x) => x.trim()).filter(Boolean),
+        subject: data.subject || "(Sans objet)",
+        text: data.body + (data.signature ? "\n\n" + data.signature : ""),
+        html: bodyHtml + signatureHtml,
+        attachments,
+      });
+      return { ok: true as const, messageId: info.messageId, message: "E-mail envoyé avec succès." };
+    } finally { transport.close(); }
+  });
+
+export const mailLogout = createServerFn({ method: "POST" })
+  .validator((data: unknown) => tokenSchema.parse(data))
+  .handler(async () => ({ ok: true as const }));
