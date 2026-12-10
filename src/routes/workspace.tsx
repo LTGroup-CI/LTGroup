@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { workspaceCreate, workspaceDelete, workspaceGet, workspaceList, workspaceSave } from "@/lib/workspace.functions";
 import { ArrowLeft, Bold, FilePlus2, FileSpreadsheet, FileText, Folder, FolderPlus, HardDrive, Italic, List, LoaderCircle, Plus, Presentation, Save, Strikethrough, Underline, X } from "lucide-react";
 
-export const Route = createFileRoute("/workspace")({ validateSearch: (search: Record<string, unknown>) => ({ item: typeof search.item === "string" ? search.item : undefined }), component: WorkspacePage });
+export const Route = createFileRoute("/workspace")({ validateSearch: (search: Record<string, unknown>) => ({ item: typeof search["item"] === "string" ? search["item"] : undefined }), component: WorkspacePage });
 
 type ItemType = "folder" | "document" | "spreadsheet" | "presentation" | "file";
 type WorkspaceItem = {
@@ -39,22 +39,22 @@ function cellValue(raw: string, grid: CellGrid): string {
   const range = raw.match(/^=(SUM|AVERAGE|MIN|MAX|COUNT)\(([A-Z]+\d+):([A-Z]+\d+)\)$/i);
   const get = (ref: string) => {
     const m = ref.match(/^([A-Z]+)(\d+)$/i); if (!m) return 0;
-    let col = 0; for (const ch of m[1].toUpperCase()) col = col * 26 + ch.charCodeAt(0) - 64;
-    return Number(grid[Number(m[2]) - 1]?.[col - 1] || 0) || 0;
+    let col = 0; for (const ch of m[1]!.toUpperCase()) col = col * 26 + ch.charCodeAt(0) - 64;
+    return Number(grid[Number(m[2]!) - 1]?.[col - 1] || 0) || 0;
   };
   if (range) {
-    const parse = (ref: string) => { const m = ref.match(/^([A-Z]+)(\d+)$/i)!; let col = 0; for (const ch of m[1].toUpperCase()) col = col * 26 + ch.charCodeAt(0) - 64; return { row: Number(m[2]) - 1, col: col - 1 }; };
-    const a = parse(range[2]), b = parse(range[3]), values: number[] = [];
+    const parse = (ref: string) => { const m = ref.match(/^([A-Z]+)(\d+)$/i)!; let col = 0; for (const ch of m[1]!.toUpperCase()) col = col * 26 + ch.charCodeAt(0) - 64; return { row: Number(m[2]!) - 1, col: col - 1 }; };
+    const a = parse(range[2]!), b = parse(range[3]!), values: number[] = [];
     for (let row = Math.min(a.row,b.row); row <= Math.max(a.row,b.row); row++) for (let col = Math.min(a.col,b.col); col <= Math.max(a.col,b.col); col++) values.push(Number(grid[row]?.[col] || 0) || 0);
     const nums = values.filter((v) => Number.isFinite(v));
-    if (range[1].toUpperCase() === "SUM") return String(nums.reduce((s,v)=>s+v,0));
-    if (range[1].toUpperCase() === "AVERAGE") return String(nums.length ? nums.reduce((s,v)=>s+v,0)/nums.length : 0);
-    if (range[1].toUpperCase() === "MIN") return String(Math.min(...nums));
-    if (range[1].toUpperCase() === "MAX") return String(Math.max(...nums));
+    if (range[1]!.toUpperCase() === "SUM") return String(nums.reduce((s,v)=>s+v,0));
+    if (range[1]!.toUpperCase() === "AVERAGE") return String(nums.length ? nums.reduce((s,v)=>s+v,0)/nums.length : 0);
+    if (range[1]!.toUpperCase() === "MIN") return String(Math.min(...nums));
+    if (range[1]!.toUpperCase() === "MAX") return String(Math.max(...nums));
     return String(nums.filter((v)=>v!==0).length);
   }
   const arithmetic = raw.match(/^=([A-Z]+\d+)([+\-*/])([A-Z]+\d+)$/i);
-  if (arithmetic) { const a=get(arithmetic[1]), b=get(arithmetic[3]); const result = arithmetic[2] === "+" ? a+b : arithmetic[2] === "-" ? a-b : arithmetic[2] === "*" ? a*b : b ? a/b : 0; return String(result); }
+  if (arithmetic) { const a=get(arithmetic[1]!), b=get(arithmetic[3]!); const result = arithmetic[2]! === "+" ? a+b : arithmetic[2]! === "-" ? a-b : arithmetic[2]! === "*" ? a*b : b ? a/b : 0; return String(result); }
   return "#FORMULE?";
 }
 
@@ -96,9 +96,9 @@ function WorkspacePage() {
 
   const openItem = (item: WorkspaceItem) => {
     setEditor(item); setRename(item.name);
-    if (item.item_type === "document") setDocHtml(String(item.content?.html || "<p></p>"));
-    if (item.item_type === "spreadsheet") setGrid(Array.isArray(item.content?.cells) ? item.content.cells as CellGrid : emptyGrid());
-    if (item.item_type === "presentation") { const data = Array.isArray(item.content?.slides) ? item.content.slides as Slide[] : initialSlides; setSlides(data); setActiveSlide(0); }
+    if (item.item_type === "document") setDocHtml(String(item.content?.["html"] || "<p></p>"));
+    if (item.item_type === "spreadsheet") setGrid(Array.isArray(item.content?.["cells"]) ? item.content.cells as CellGrid : emptyGrid());
+    if (item.item_type === "presentation") { const data = Array.isArray(item.content?.["slides"]) ? item.content.slides as Slide[] : initialSlides; setSlides(data); setActiveSlide(0); }
     setNotice("");
   };
 
@@ -141,8 +141,8 @@ function WorkspacePage() {
 
   const selectedCell = useMemo(() => {
     const match = activeCell.match(/^([A-Z]+)(\d+)$/); if (!match) return { row: 0, col: 0 };
-    let col = 0; for (const ch of match[1]) col = col * 26 + ch.charCodeAt(0) - 64;
-    return { row: Number(match[2])-1, col: col-1 };
+    let col = 0; for (const ch of match[1]!) col = col * 26 + ch.charCodeAt(0) - 64;
+    return { row: Number(match[2]!)-1, col: col-1 };
   }, [activeCell]);
 
   if (!token) return <main className="grid min-h-screen place-items-center bg-[#f3f6f3] p-5 text-center text-[#193126]"><div className="max-w-md rounded-3xl border border-[#dce7dd] bg-white p-8 shadow-xl"><HardDrive className="mx-auto h-10 w-10 text-[#b0924e]"/><h1 className="mt-4 text-2xl font-bold">Espace de travail LT GROUP</h1><p className="mt-2 text-sm text-slate-500">Connectez-vous à votre messagerie professionnelle LT Mail pour accéder à vos documents et à LT Drive.</p><a href="/mail" className="mt-5 inline-flex rounded-xl bg-[#193d2b] px-5 py-3 text-sm font-semibold text-white">Se connecter à LT Mail</a></div></main>;
