@@ -22,7 +22,7 @@ export const Route = createFileRoute("/mail")({
 
 type MailFolder = "Boîte de réception" | "Messages envoyés" | "Brouillons" | "Favoris" | "Archives" | "Corbeille";
 type InboxCategory = "Principal" | "Promotions" | "Réseaux sociaux" | "Notifications" | "Forums";
-type MailItem = { id: number; from: string; email: string; subject: string; preview: string; text: string; html?: string; date: string; unread?: boolean; starred?: boolean; folder: MailFolder; initials: string; color: string; to?: { name: string; email: string }[]; cc?: { name: string; email: string }[]; messageId?: string; references?: string; attachments: { filename: string; contentType: string; size: number; content: string }[] };
+type MailItem = { id: string; uid: number; from: string; email: string; subject: string; preview: string; text: string; html?: string; date: string; unread?: boolean; starred?: boolean; folder: MailFolder; initials: string; color: string; to?: { name: string; email: string }[]; cc?: { name: string; email: string }[]; messageId?: string; references?: string; attachments: { filename: string; contentType: string; size: number; content: string }[] };
 
 const classifyInboxMessage = (mail: MailItem): InboxCategory => {
   const from = (mail.email + " " + mail.from).toLowerCase();
@@ -35,6 +35,10 @@ const classifyInboxMessage = (mail: MailItem): InboxCategory => {
 };
 const inboxCategories: InboxCategory[] = ["Principal", "Promotions", "Réseaux sociaux", "Notifications", "Forums"];
 const initialMessages: MailItem[] = [];
+const escapeReplyHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] || char);
+const quoteReplyHtml = (value: string) => escapeReplyHtml(value).replace(/\r?\n/g, "<br>");
+
+
 
 const folders: { label: MailFolder; icon: typeof Inbox; count?: number }[] = [
   { label: "Boîte de réception", icon: Inbox },
@@ -101,8 +105,8 @@ function MailWorkspace() {
   const saveMailDraft = useServerFn(mailSaveDraft);
   const loadMailContacts = useServerFn(mailContacts);
   const [mailContactsList, setMailContactsList] = useState<MailContact[]>([]);
-  const previousUids = useRef<number[]>([]);
-  const [selected, setSelected] = useState<number | null>(null);
+  const previousUids = useRef<string[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [compose, setCompose] = useState(false);
   const [composeTo, setComposeTo] = useState("");
@@ -244,7 +248,7 @@ function MailWorkspace() {
         setSessionCheckComplete(true);
         void listMail({ data: { token: saved.token, folder: "Boîte de réception" } }).then((result) => {
           if (!active) return;
-          setMessages(result.messages.map((item) => ({ ...item, date: new Date(item.date).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }), initials: (item.from || "?").split(/\\s+/).slice(0,2).map((v) => v[0] || "").join("").toUpperCase(), color: "bg-[#e8efe9] text-[#315b40]" })) as MailItem[]);
+          setMessages(result.messages.map((item) => ({ ...item, id: `${item.folder}:${item.id}`, uid: item.id, date: new Date(item.date).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }), initials: (item.from || "?").split(/\\s+/).slice(0,2).map((v) => v[0] || "").join("").toUpperCase(), color: "bg-[#e8efe9] text-[#315b40]" })) as MailItem[]);
           setScreen("workspace");
           void loadMailContacts({ data: { token: saved.token } }).then((data) => setMailContactsList(data.contacts)).catch(() => undefined);
         }).catch((error) => {
@@ -292,6 +296,7 @@ function MailWorkspace() {
         if (!active) return;
         const next = result.messages.map((m) => ({
           ...m,
+          id: `${m.folder}:${m.id}`, uid: m.id,
           date: new Date(m.date).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }),
           initials: (m.from || "?").split(/\s+/).slice(0, 2).map((v) => v[0] || "").join("").toUpperCase(),
           color: "bg-[#e8efe9] text-[#315b40]",
@@ -328,7 +333,7 @@ function MailWorkspace() {
   const toggleStar = async (id: number) => {
     const item = messages.find((m) => m.id === id); if (!item) return;
     try {
-      await setMailFlags({ data: { token: sessionToken, folder: item.folder, uid: id, action: item.starred ? "unstar" : "star" } });
+      await setMailFlags({ data: { token: sessionToken, folder: item.folder, uid: item.uid, action: item.starred ? "unstar" : "star" } });
       setMessages((list) => list.map((m) => m.id === id ? { ...m, starred: !m.starred } : m));
     } catch (error) { pushNotification(error instanceof Error ? error.message : "Action impossible."); }
   };
@@ -342,7 +347,7 @@ function MailWorkspace() {
   const moveTo = async (id: number, destination: MailFolder) => {
     const item = messages.find((m) => m.id === id); if (!item) return;
     try {
-      await moveMail({ data: { token: sessionToken, folder: item.folder, uid: id, destination } });
+      await moveMail({ data: { token: sessionToken, folder: item.folder, uid: item.uid, destination } });
       setMessages((list) => list.filter((m) => m.id !== id)); setSelected(null);
       pushNotification(destination === "Archives" ? "Message archivé." : "Message déplacé dans la corbeille.");
     } catch (error) { pushNotification(error instanceof Error ? error.message : "Déplacement impossible."); }
@@ -368,14 +373,27 @@ function MailWorkspace() {
 
   const startReply = (forward = false, replyAll = false) => {
     if (!activeMail) return;
+    const ownAddress = email.toLowerCase();
+    const senderIsMe = activeMail.email.toLowerCase() === ownAddress;
+    const originalTo = (activeMail.to || []).map((recipient) => recipient.email).filter((address) => address && address.toLowerCase() !== ownAddress);
+    const originalCc = (activeMail.cc || []).map((recipient) => recipient.email).filter((address) => address && address.toLowerCase() !== ownAddress);
+    const unique = (items: string[]) => [...new Map(items.filter(Boolean).map((item) => [item.toLowerCase(), item])).values()];
+    const replyTo = senderIsMe ? originalTo : [activeMail.email];
+    const replyCc = replyAll ? unique([...(senderIsMe ? [] : originalTo), ...originalCc]).filter((address) => !replyTo.some((to) => to.toLowerCase() === address.toLowerCase())) : [];
+    const originalBody = activeMail.text || activeMail.preview || "Contenu du message indisponible.";
+    const quotedHeader = "Le " + activeMail.date + ", " + activeMail.from + " <" + activeMail.email + "> a écrit :";
+    const forwardHeader = "<p><strong>Message transféré</strong></p><p>De : " + escapeReplyHtml(activeMail.from) + " &lt;" + escapeReplyHtml(activeMail.email) + "&gt;<br>À : " + escapeReplyHtml((activeMail.to || []).map((r) => r.email).join(", ")) + "<br>Date : " + escapeReplyHtml(activeMail.date) + "<br>Objet : " + escapeReplyHtml(activeMail.subject) + "</p>";
     setComposeMode(forward ? "forward" : "reply");
     setComposeInReplyTo(forward ? "" : (activeMail.messageId || ""));
     setComposeReferences(forward ? "" : [activeMail.references, activeMail.messageId].filter(Boolean).join(" "));
-    const otherRecipients = (activeMail.to || []).map((recipient) => recipient.email).filter((address) => address && address.toLowerCase() !== email.toLowerCase() && address.toLowerCase() !== activeMail.email.toLowerCase());
-    setComposeTo(forward ? "" : [activeMail.email, ...(replyAll ? otherRecipients : [])].filter(Boolean).join(", "));
-    setComposeCc(""); setComposeBcc(""); setShowCcBcc(false);
-    setComposeSubject((forward ? "Tr : " : "Re : ") + activeMail.subject);
-    setComposeBody(forward ? "\\n\\n---------- Message transféré ----------\\nDe : " + activeMail.from + " <" + activeMail.email + ">\\nObjet : " + activeMail.subject + "\\n\\n" + activeMail.text : "\\n\\nLe " + activeMail.date + ", " + activeMail.from + " a écrit :\\n" + (activeMail.text || activeMail.preview).split("\\n").map((line) => "> " + line).join("\\n"));
+    setComposeTo(forward ? "" : unique(replyTo).join(", "));
+    setComposeCc(forward ? "" : replyCc.join(", "));
+    setComposeBcc("");
+    setShowCcBcc(Boolean(replyAll && replyCc.length));
+    setComposeSubject((forward ? "Tr : " : "Re : ") + activeMail.subject.replace(/^(re|tr|fw|fwd)\s*:\s*/i, ""));
+    setComposeBody(forward
+      ? "<p><br></p>" + forwardHeader + "<blockquote style='border-left:3px solid #cbd8ce;margin:12px 0;padding-left:14px'>" + quoteReplyHtml(originalBody) + "</blockquote>"
+      : "<p><br></p><p>" + escapeReplyHtml(quotedHeader) + "</p><blockquote style='border-left:3px solid #cbd8ce;margin:8px 0;padding-left:14px;color:#53645a'>" + quoteReplyHtml(originalBody) + "</blockquote>");
     setCompose(true);
   };
 
@@ -482,7 +500,7 @@ function MailWorkspace() {
           <button onClick={() => { setCompose(true); setSidebarOpen(false); }} className="mb-6 flex h-11 items-center justify-center gap-2 rounded-xl bg-[#173b2b] text-xs font-semibold text-white shadow-md shadow-[#173b2b]/15 transition hover:bg-[#24543b]"><MailPlus className="h-4 w-4" /> Nouveau message</button>
           <p className="mb-2 px-2 text-[9px] font-bold uppercase tracking-[.16em] text-slate-400">MESSAGERIE</p>
           <nav className="space-y-1">
-            {folders.map(({ label, icon: Icon, count }) => <button key={label} onClick={() => { setFolder(label); setSelected(null); setSidebarOpen(false); }} className={"flex h-10 w-full items-center justify-between rounded-lg px-3 text-xs transition " + (folder === label ? "bg-[#eaf1eb] font-semibold text-[#24543b]" : "text-slate-600 hover:bg-slate-100")}><span className="flex items-center gap-3"><span className={"grid h-7 w-7 place-items-center rounded-lg " + (folder === label ? "bg-white text-[#24543b] shadow-sm" : "bg-[#f0f3f0] text-slate-500")}><Icon className="h-4 w-4" /></span>{label}</span>{count ? <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-[#39744e]">{count}</span> : null}</button>)}
+            {folders.map(({ label, icon: Icon, count }) => <button key={label} onClick={() => { setFolder(label); setSelected(null); previousUids.current = []; setSidebarOpen(false); }} className={"flex h-10 w-full items-center justify-between rounded-lg px-3 text-xs transition " + (folder === label ? "bg-[#eaf1eb] font-semibold text-[#24543b]" : "text-slate-600 hover:bg-slate-100")}><span className="flex items-center gap-3"><span className={"grid h-7 w-7 place-items-center rounded-lg " + (folder === label ? "bg-white text-[#24543b] shadow-sm" : "bg-[#f0f3f0] text-slate-500")}><Icon className="h-4 w-4" /></span>{label}</span>{count ? <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-[#39744e]">{count}</span> : null}</button>)}
           </nav>
           <div className="my-5 border-t border-slate-200" />
           <div className="flex items-center justify-between px-2"><p className="text-[9px] font-bold uppercase tracking-[.16em] text-slate-400">VOTRE ESPACE</p><button onClick={() => setSignatureOpen(true)} className="rounded p-1 text-slate-400 hover:bg-slate-100"><Settings2 className="h-3.5 w-3.5" /></button></div>
@@ -494,9 +512,9 @@ function MailWorkspace() {
           {notice && <div role="status" aria-live="polite" className="fixed bottom-5 right-5 z-[80] flex max-w-[min(92vw,360px)] items-start gap-2.5 rounded-xl border border-[#dce7de] bg-white px-4 py-3 text-xs text-[#244b34] shadow-xl shadow-[#173b2b]/10"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#39744e]" /><span className="flex-1 leading-5">{notice}</span><button onClick={() => setNotice("")} aria-label="Fermer la notification" className="grid h-7 w-7 place-items-center rounded-full bg-rose-50 text-rose-600 transition hover:bg-rose-100"><X className="h-3.5 w-3.5" /></button></div>}
           <div className="mb-2 flex shrink-0 items-center justify-between gap-2">
             <div><p className="text-[10px] font-semibold uppercase tracking-[.15em] text-[#9a7b36]">ESPACE DE TRAVAIL</p><h1 className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">{folder}</h1></div>
-            <div className="flex items-center gap-1.5"><button onClick={() => { setMailLoading(true); void listMail({ data: { token: sessionToken, folder: folder === "Favoris" ? "Boîte de réception" : folder } }).then((r) => setMessages(r.messages.map((m) => ({ ...m, date: new Date(m.date).toLocaleString("fr-FR"), initials: (m.from || "?").slice(0, 2).toUpperCase(), color: "bg-[#e8efe9] text-[#315b40]" })) as MailItem[])).catch((e) => pushNotification(e instanceof Error ? e.message : "Actualisation impossible.")).finally(() => setMailLoading(false)); }} className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50" title="Actualiser"><RefreshCw className="h-4 w-4" /></button><button onClick={() => setSignatureOpen(true)} className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 md:hidden" title="Signature"><Signature className="h-4 w-4" /></button></div>
+            <div className="flex items-center gap-1.5"><button onClick={() => { setMailLoading(true); void listMail({ data: { token: sessionToken, folder: folder === "Favoris" ? "Boîte de réception" : folder } }).then((r) => setMessages(r.messages.map((m) => ({ ...m, id: `${m.folder}:${m.id}`, uid: m.id, date: new Date(m.date).toLocaleString("fr-FR"), initials: (m.from || "?").slice(0, 2).toUpperCase(), color: "bg-[#e8efe9] text-[#315b40]" })) as MailItem[])).catch((e) => pushNotification(e instanceof Error ? e.message : "Actualisation impossible.")).finally(() => setMailLoading(false)); }} className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50" title="Actualiser"><RefreshCw className="h-4 w-4" /></button><button onClick={() => setSignatureOpen(true)} className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 md:hidden" title="Signature"><Signature className="h-4 w-4" /></button></div>
           </div>
-          <div className="grid min-h-0 flex-1 overflow-hidden rounded-xl border border-[#d8e1da] bg-white shadow-sm xl:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]">
+          <div className={"grid min-h-0 flex-1 overflow-hidden rounded-xl border border-[#d8e1da] bg-white shadow-sm " + (selected ? "xl:grid-cols-1" : "xl:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]")}>
             <div className={(selected ? "hidden " : "flex ") + "min-h-0 min-w-0 flex-col border-r border-[#dfe6e0]"}>
               <div className="flex items-center justify-between border-b border-[#edf0ed] px-4 py-3"><div className="flex items-center gap-2"><input type="checkbox" aria-label="Sélectionner tous les messages" className="accent-[#285b3d]" /><span className="text-[10px] font-medium text-slate-500">Sélectionner</span></div><button onClick={() => setNotice("")} className="flex items-center gap-1 text-[10px] text-slate-500">Plus récents <ChevronDown className="h-3 w-3" /></button></div>
               <div className="border-b border-[#edf0ed] px-3 py-2 md:hidden"><div className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Rechercher…" className="h-9 w-full rounded-lg bg-slate-50 pl-9 pr-3 text-xs outline-none" /></div></div>
