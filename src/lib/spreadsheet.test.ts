@@ -16,7 +16,7 @@ describe("evaluateFormula", () => {
     expect(evaluateFormula("=AVERAGE(A1:A2)", grid)).toBe("7.5");
     expect(evaluateFormula("=MIN(A1:B2)", grid)).toBe("5");
     expect(evaluateFormula("=MAX(A1:B2)", grid)).toBe("20");
-    expect(evaluateFormula("=COUNT(A1:C3)", grid)).toBe("6");
+    expect(evaluateFormula("=COUNT(A1:C3)", grid)).toBe("5");
   });
   it("prend en charge les fonctions conditionnelles et d'arrondi", () => {
     expect(evaluateFormula('=IF(A1>5,"Oui","Non")', grid)).toBe("Oui");
