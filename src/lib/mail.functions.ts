@@ -18,6 +18,7 @@ type Session = { email: string; password: string; exp: number };
 type FolderInfo = { path: string; name: string; specialUse?: string };
 
 function sessionKey() {
+  // Cette clé doit rester identique entre les déploiements : la modifier invalide les sessions chiffrées déjà enregistrées sur les appareils.
   const secret = process.env["LTMAIL_SESSION_SECRET"];
   if (!secret) throw new Error("Le service de messagerie n'est pas encore configuré.");
   return createHash("sha256").update(secret).digest();
