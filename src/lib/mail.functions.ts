@@ -479,6 +479,10 @@ export const agendaCreate = createServerFn({ method: "POST" })
           text: "Bonjour,\n\nVous êtes invité(e) à : " + item.title + "\nDate : " + new Date(item.starts_at).toLocaleString("fr-FR") + link + "\n\nCordialement,\nLIGHT TERRA GROUP SARL",
         });
         invitationsSent = info.accepted?.length ?? attendees.length;
+        if (meetingCode && invitationsSent > 0) {
+          const { data: roomRow } = await db.from("meeting_rooms").select("id").eq("room_code", meetingCode).single();
+          if (roomRow) await db.from("meeting_participants").update({ invitation_status: "sent", invited_at: new Date().toISOString() }).eq("room_id", roomRow.id).in("email", attendees);
+        }
       } catch (error) {
         invitationError = error instanceof Error ? error.message : "Envoi des invitations impossible.";
       } finally { transport?.close(); }
