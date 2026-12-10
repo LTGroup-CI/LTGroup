@@ -289,7 +289,7 @@ export const mailSend = createServerFn({ method: "POST" })
         content: Buffer.from(file.content, "base64"),
         contentType: file.contentType,
       }));
-      if (photoMatch) attachments.push({ filename: "signature-photo." + (photoMatch[1] === "jpeg" ? "jpg" : photoMatch[1]), content: Buffer.from(photoMatch[2] || "", "base64"), contentType: "image/" + photoMatch[1], cid: "ltmail-signature-photo" } as any);
+      if (photoMatch) attachments.push({ filename: "signature-photo." + (photoMatch[1] === "jpeg" ? "jpg" : photoMatch[1]), content: Buffer.from(photoMatch[2] || "", "base64"), contentType: "image/" + photoMatch[1], cid: "ltmail-signature-photo" } as unknown as (typeof attachments)[number]);
       const options = {
         from: { name: "LIGHT TERRA GROUP SARL", address: session.email },
         to: recipients,
