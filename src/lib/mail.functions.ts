@@ -457,7 +457,7 @@ export const agendaCreate = createServerFn({ method: "POST" })
         status: "scheduled",
       }).select("id").single();
       if (roomError || !createdRoom) throw new Error("Impossible de préparer la salle de visioconférence.");
-      const inviteEmails = (item.attendees || []).map((email) => email.toLowerCase());
+      const inviteEmails = attendeeList;
       if (inviteEmails.length) {
         const { error: participantError } = await db.from("meeting_participants").upsert(inviteEmails.map((email: string) => ({ room_id: createdRoom.id, email, invitation_status: "pending" })), { onConflict: "room_id,email" });
         if (participantError) throw new Error("La salle est créée, mais les participants n'ont pas pu être enregistrés.");
