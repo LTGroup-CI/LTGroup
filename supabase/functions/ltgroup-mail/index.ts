@@ -125,15 +125,28 @@ async function sendToNotifyList(input: {
     NOTIFY_LIST.map((to) => sendResend({ ...input, to })),
   );
   const delivered = results.filter((result) => result.status === "fulfilled").length;
-  const failed = results.length - delivered;
+  const failures = results.flatMap((result, index) =>
+    result.status === "rejected"
+      ? [{
+          recipient: NOTIFY_LIST[index],
+          error: result.reason instanceof Error ? result.reason.message : String(result.reason),
+        }]
+      : []
+  );
 
-  if (delivered === 0) {
-    throw new Error("Aucune notification interne n'a été acceptée par le service e-mail.");
+  if (failures.length > 0) {
+    console.error("Internal notification delivery report", {
+      totalRecipients: NOTIFY_LIST.length,
+      accepted: delivered,
+      failed: failures.length,
+      failures,
+    });
+    throw new Error(
+      `Notification interne incomplète : ${delivered}/${NOTIFY_LIST.length} acceptées. Échecs : ${failures.map((item) => item.recipient).join(", ")}.`
+    );
   }
-  if (failed > 0) {
-    console.error("Internal mail notification partial failure", { delivered, failed });
-  }
-  return { delivered, failed };
+
+  return { delivered, failed: 0 };
 }
 
 export default {
@@ -237,13 +250,17 @@ export default {
         }
 
         const confirmationSent = emailResults[1].status === "fulfilled";
+        const teamNotified = emailResults[0].status === "fulfilled";
         return Response.json({
           ok: true,
           saved: true,
           confirmationSent,
-          message: confirmationSent
-            ? "Votre demande de devis a bien été enregistrée. Un e-mail de confirmation vous a été adressé."
-            : "Votre demande de devis a bien été enregistrée. Notre équipe vous recontactera.",
+          teamNotified,
+          message: !teamNotified
+            ? "Votre demande a bien été enregistrée, mais l'alerte interne n'a pas pu être envoyée. L'équipe technique a été avertie."
+            : confirmationSent
+              ? "Votre demande de devis a bien été enregistrée. Un e-mail de confirmation vous a été adressé."
+              : "Votre demande de devis a bien été enregistrée. Notre équipe vous recontactera.",
         });
       }
 
@@ -398,7 +415,7 @@ export default {
         }
         const when = new Intl.DateTimeFormat("fr-FR", { dateStyle: "full", timeStyle: "short", timeZone: "Africa/Abidjan" }).format(start);
         const details = `Nom : ${fullName}\\nE-mail : ${email}\\nTéléphone : ${phone}\\nMotif : ${subject}\\nDate : ${when}\\n${message}`;
-        await Promise.allSettled([
+        const appointmentEmails = await Promise.allSettled([
           sendToNotifyList({
             replyTo: email,
             subject: `Nouvelle demande de rendez-vous — ${fullName}`,
@@ -412,7 +429,19 @@ export default {
             html: emailLayout(`<div style="padding:30px"><h1>Bonjour ${escapeHtml(fullName)},</h1><p>Votre demande de rendez-vous a bien été reçue.</p><p><strong>${escapeHtml(when)}</strong></p><p>Notre équipe vous confirmera le créneau par e-mail.</p></div>`),
           }),
         ]);
-        return Response.json({ ok: true, appointment_id: booking.id, message: "Votre demande de rendez-vous a été enregistrée." });
+        const teamNotified = appointmentEmails[0].status === "fulfilled";
+        const visitorConfirmationSent = appointmentEmails[1].status === "fulfilled";
+        if (!teamNotified) console.error("Appointment saved but team notification failed", appointmentEmails[0].reason);
+        if (!visitorConfirmationSent) console.error("Appointment saved but visitor confirmation failed", appointmentEmails[1].reason);
+        return Response.json({
+          ok: true,
+          appointment_id: booking.id,
+          teamNotified,
+          visitorConfirmationSent,
+          message: !teamNotified
+            ? "Votre rendez-vous est enregistré, mais l'équipe n'a pas encore reçu l'alerte interne."
+            : "Votre demande de rendez-vous a été enregistrée.",
+        });
       }
 
       if (action === "appointment_reminders") {
@@ -534,7 +563,7 @@ export default {
           return Response.json({ ok: false, message: "Réponse ou e-mail invalide." }, { status: 400 });
         }
 
-        await sendResend({
+        const clientEmail = {
           to: email,
           replyTo: "contact@ltgroup-ci.com",
           subject: `Réponse à votre demande — ${subject}`,
@@ -545,8 +574,23 @@ export default {
             <div style="font-size:16px;line-height:1.8;color:#59635e;white-space:pre-line">${escapeHtml(reply)}</div>
             <div style="margin-top:28px;padding:18px;background:#f5f7f5;border-radius:12px"><strong>LT GROUP — Light Terra Group</strong><br><span style="color:#59635e">Bâtir la terre, éclairer l'avenir</span><br><span style="color:#8a938e;font-size:12px">contact@ltgroup-ci.com</span></div></div>`
           ),
+        };
+        await sendResend(clientEmail);
+        const teamNotified = await sendToNotifyList({
+          subject: `Copie interne — réponse client — ${fullName}`,
+          text: `Une réponse a été envoyée à un client.\\n\\nClient : ${fullName}\\nE-mail : ${email}\\nObjet : ${subject}\\n\\nRéponse :\\n${reply}`,
+          html: emailLayout(`<div style="padding:34px"><h1>Copie interne — réponse client</h1><p><strong>Client :</strong> ${escapeHtml(fullName)}<br><strong>E-mail :</strong> ${escapeHtml(email)}<br><strong>Objet :</strong> ${escapeHtml(subject)}</p><div style="white-space:pre-line;line-height:1.8">${escapeHtml(reply)}</div></div>`),
+        }).then(() => true).catch((error) => {
+          console.error("Client reply sent but internal notification failed", error);
+          return false;
         });
-        return Response.json({ ok: true, message: "Réponse envoyée par e-mail." });
+        return Response.json({
+          ok: true,
+          teamNotified,
+          message: teamNotified
+            ? "Réponse envoyée au client et copie transmise à l'équipe."
+            : "Réponse envoyée au client, mais la copie interne n'a pas pu être transmise.",
+        });
       }
 
       if (action === "assistant_confirmation") {
