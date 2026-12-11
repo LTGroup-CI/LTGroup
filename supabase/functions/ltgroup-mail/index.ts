@@ -80,6 +80,36 @@ async function sendResend(input: {
 
   if (!response.ok) {
     const detail = await response.text();
+    if (response.status === 403 && detail.includes("domain is not verified")) {
+      try {
+        const senderAddress = from.match(/<([^>]+)>/)?.[1] || from;
+        const senderDomain = senderAddress.split("@").pop()?.toLowerCase() || "";
+        const domainsResponse = await fetch("https://api.resend.com/domains", {
+          headers: { Authorization: `Bearer ${key}` },
+        });
+        const domainsPayload = await domainsResponse.json();
+        const domains = Array.isArray(domainsPayload?.data) ? domainsPayload.data : [];
+        const matching = domains.find((item: Record<string, unknown>) =>
+          String(item.name || "").toLowerCase() === senderDomain
+        );
+        console.error("Resend domain verification diagnostics", {
+          senderDomain,
+          apiStatus: domainsResponse.status,
+          matchingDomain: matching ? {
+            id: matching.id,
+            name: matching.name,
+            status: matching.status,
+            records: matching.records,
+          } : null,
+          domainsVisibleToThisApiKey: domains.map((item: Record<string, unknown>) => ({
+            name: item.name,
+            status: item.status,
+          })),
+        });
+      } catch (diagnosticError) {
+        console.error("Unable to retrieve Resend domain diagnostics", diagnosticError);
+      }
+    }
     throw new Error(`Resend ${response.status}: ${detail.slice(0, 800)}`);
   }
 
