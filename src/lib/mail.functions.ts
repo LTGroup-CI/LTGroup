@@ -326,9 +326,13 @@ export const mailSend = createServerFn({ method: "POST" })
         : escapeHtml(data.body).replace(/\n/g, "<br>");
       const bodyHtml = `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.45;color:#24352b">${safeBody}</div>`;
       const photoMatch = data.signaturePhoto?.match(/^data:image[/](png|jpeg|jpg|gif|webp);base64,([A-Za-z0-9+/=]+)$/);
-      const photoHtml = photoMatch ? "<img src=\"cid:ltmail-signature-photo\" alt=\"Signature\" width=\"64\" style=\"display:block;width:64px;height:64px;object-fit:cover;border-radius:8px;margin-bottom:8px\" />" : "";
+      const signatureLines = (data.signature || "").split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
+      const signatureName = signatureLines[0] || "";
+      const signatureRole = signatureLines[1] || "";
+      const signatureDetails = signatureLines.slice(2);
+      const photoHtml = photoMatch ? "<img src=\"cid:ltmail-signature-photo\" alt=\"Photo de profil\" width=\"64\" height=\"64\" style=\"display:block;width:64px;height:64px;object-fit:cover;border-radius:9px\" />" : "";
       const signatureHtml = data.signature?.trim() || photoMatch
-        ? "<div style=\"margin-top:22px;padding-top:14px;border-top:1px solid #e4e9e4;font-family:Arial,sans-serif;font-size:12px;line-height:1.7;color:#42564a;white-space:pre-wrap\">" + photoHtml + escapeHtml(data.signature || "") + "</div>"
+        ? "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin-top:20px;border-collapse:collapse;font-family:Arial,sans-serif;color:#34483a\"><tr><td style=\"padding:0 14px 0 0;vertical-align:top\">" + photoHtml + "</td><td style=\"padding:0;vertical-align:top\"><div style=\"font-size:14px;font-weight:700;line-height:1.35;color:#203d2b\">" + escapeHtml(signatureName) + "</div>" + (signatureRole ? "<div style=\"margin-top:2px;font-size:11px;font-weight:600;color:#64806a\">" + escapeHtml(signatureRole) + "</div>" : "") + "<div style=\"margin-top:6px;font-size:11px;line-height:1.55;color:#526257\">" + signatureDetails.map((line) => "<div style=\"margin:1px 0\">" + escapeHtml(line) + "</div>").join("") + "</div></td></tr></table>"
         : "";
       const attachments = (data.attachments || []).map((file) => ({
         filename: file.filename,
