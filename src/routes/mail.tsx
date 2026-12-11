@@ -667,9 +667,8 @@ function MailWorkspace() {
                             };
                             const isSignature = (node: Element) => {
                               const text = (node.textContent || "").trim();
-                              const hasPhoto = Boolean(node.querySelector("img"));
-                              const hasContact = Boolean(node.querySelector('a[href^="mailto:"],a[href^="tel:"],a[href*="wa.me"],a[href*="facebook"],a[href*="linkedin"]')) || /[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}|(?:\\+?\\d[\\d ()-]{7,}\\d)/.test(text);
-                              return hasPhoto && hasContact && text.length < 2200;
+                              const hasContact = Boolean(node.querySelector('a[href^="mailto:"],a[href^="tel:"],a[href*="wa.me"],a[href*="facebook"],a[href*="linkedin"],a[href*="instagram"],a[href*="http"]')) || /[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}|(?:\\+?\\d[\\d ()-]{7,}\\d)/.test(text);
+                              return hasContact && text.length < 2200;
                             };
                             const signatureCandidates = Array.from(doc.querySelectorAll("table,div,section")).filter(isSignature);
                             const signature = signatureCandidates
