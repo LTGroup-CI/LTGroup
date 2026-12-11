@@ -729,10 +729,19 @@ function MailWorkspace() {
                                 table.style.maxWidth = "100%";
                                 table.style.tableLayout = "fixed";
                                 table.style.borderCollapse = "collapse";
+                                const equalRow = sectionTable.cells[0]?.parentElement as HTMLElement | null;
+                                if (equalRow) {
+                                  equalRow.style.display = "grid";
+                                  equalRow.style.gridTemplateColumns = "repeat(" + sectionTable.cells.length + ",minmax(0,1fr))";
+                                  equalRow.style.width = "100%";
+                                  equalRow.style.alignItems = "start";
+                                  equalRow.style.columnGap = "12px";
+                                }
                                 sectionTable.cells.forEach((cell, index) => {
                                   const item = cell as HTMLElement;
-                                  item.style.width = (100 / sectionTable.cells.length) + "%";
-                                  item.style.maxWidth = (100 / sectionTable.cells.length) + "%";
+                                  item.style.width = "100%";
+                                  item.style.maxWidth = "100%";
+                                  item.style.boxSizing = "border-box";
                                   item.style.minWidth = "0";
                                   item.style.padding = "0 8px 0 0";
                                   item.style.verticalAlign = "top";
@@ -778,17 +787,36 @@ function MailWorkspace() {
                       <div className="mb-4 flex items-center gap-2 text-xs font-semibold text-slate-700"><Paperclip className="h-4 w-4 text-slate-400" /> Pièces jointes <span className="font-normal text-slate-400">({activeMail.attachments.length} fichier(s))</span></div>
                       <div className="flex flex-col gap-3">
                         {activeMail.attachments.map((file, index) => {
-                          const mime = (file.contentType || "").toLowerCase();
-                          const href = file.content ? `data:${mime || "application/octet-stream"};base64,${file.content}` : "";
+                          const mime = (file.contentType || "application/octet-stream").toLowerCase();
                           const imageFile = mime.startsWith("image/");
                           const sizeLabel = file.size < 1024 * 1024 ? Math.max(1, Math.ceil(file.size / 1024)) + " Ko" : (file.size / (1024 * 1024)).toFixed(1) + " Mo";
-                          return imageFile && href ? <figure key={index} className="my-2 flex flex-col items-start gap-2">
+                          const officeFile = /\\.(docx?|xlsx?|xlsm|pptx?)$/i.test(file.filename);
+                          const openAttachment = (downloadOnly = false) => {
+                            if (!file.content) return;
+                            try {
+                              const binary = atob(file.content);
+                              const bytes = new Uint8Array(binary.length);
+                              for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+                              const blob = new Blob([bytes], { type: mime });
+                              const url = URL.createObjectURL(blob);
+                              const link = document.createElement("a");
+                              link.href = url;
+                              if (downloadOnly || officeFile) link.download = file.filename;
+                              else { link.target = "_blank"; link.rel = "noopener noreferrer"; }
+                              document.body.appendChild(link);
+                              link.click();
+                              link.remove();
+                              window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+                            } catch { pushNotification("Impossible de préparer ce fichier. Réessayez le téléchargement."); }
+                          };
+                          const href = file.content ? `data:${mime};base64,${file.content}` : "";
+                          return imageFile && href ? <figure key={index} className="my-1 flex flex-col items-start gap-1">
                             <a href={href} target="_blank" rel="noreferrer" className="block max-w-full"><img src={href} alt={file.filename} loading="lazy" className="h-auto max-h-[560px] max-w-full rounded-lg border border-[#e3e9e4] object-contain" /></a>
                             <figcaption className="text-[10px] text-slate-400">{file.filename} · {sizeLabel}</figcaption>
-                          </figure> : <div key={index} className="flex min-h-9 min-w-0 flex-wrap items-center gap-2 border-b border-[#edf0ed] py-1">
-                            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-[#eef4ef] text-[#315b40]"><Paperclip className="h-4 w-4" /></span>
-                            <div className="min-w-0 flex-1"><p className="break-all text-xs font-semibold text-slate-700">{file.filename}</p><p className="mt-0.5 text-[10px] text-slate-400">{sizeLabel} · {mime.split("/").pop()?.toUpperCase() || "FICHIER"}</p></div>
-                            {href ? <><a href={href} target="_blank" rel="noreferrer" className="rounded-md border border-[#cbd8ce] px-2 py-1 text-[10px] font-semibold text-[#315b40] hover:bg-[#eef4ef]">Ouvrir</a><a href={href} download={file.filename} aria-label={"Télécharger " + file.filename} className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-slate-200 text-[#315b40] transition hover:bg-[#eef4ef]"><Download className="h-4 w-4" /></a></> : <span className="text-[10px] text-slate-400">Aperçu indisponible</span>}
+                          </figure> : <div key={index} className="flex min-h-8 min-w-0 items-center gap-2 border-b border-[#edf0ed] py-1">
+                            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-[#eef4ef] text-[#315b40]"><Paperclip className="h-3.5 w-3.5" /></span>
+                            <div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-slate-700" title={file.filename}>{file.filename}</p><p className="text-[10px] text-slate-400">{sizeLabel} · {mime.split("/").pop()?.toUpperCase() || "FICHIER"}</p></div>
+                            {file.content ? <><button type="button" onClick={() => openAttachment(officeFile)} className="shrink-0 rounded-md border border-[#cbd8ce] px-2 py-1 text-[10px] font-semibold text-[#315b40] hover:bg-[#eef4ef]">{officeFile ? "Télécharger pour lire" : mime === "application/pdf" ? "Lire" : "Ouvrir"}</button><button type="button" onClick={() => openAttachment(true)} aria-label={"Télécharger " + file.filename} className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-slate-200 text-[#315b40] transition hover:bg-[#eef4ef]"><Download className="h-3.5 w-3.5" /></button></> : <span className="text-[10px] text-slate-400">Fichier indisponible</span>}
                           </div>;
                         })}
                       </div>
