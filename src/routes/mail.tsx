@@ -653,7 +653,128 @@ function MailWorkspace() {
                        <span className="min-w-0 break-all"><span className="font-semibold text-slate-600">À :</span> {activeMail.email.toLowerCase() === email.toLowerCase() ? (activeMail.to || []).map((recipient) => recipient.email).join(", ") || "Destinataire non renseigné" : email || "contact@ltgroup-ci.com"}</span>
                        {activeMail.email.toLowerCase() === email.toLowerCase() && Boolean(activeMail.cc?.length) && <span className="min-w-0 break-all"><span className="font-semibold text-slate-600">Cc :</span> {activeMail.cc?.map((recipient) => recipient.email).join(", ")}</span>}
                      </div>
-                    <div className="min-h-[120px] w-full py-3 text-sm leading-7 text-slate-700">{activeMail.html ? <iframe title={"Corps du message : " + activeMail.subject} sandbox="allow-same-origin" referrerPolicy="no-referrer" srcDoc={`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https:; style-src 'unsafe-inline'; font-src data: https:; form-action 'none'; base-uri 'none'; object-src 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box;max-width:100%!important}html,body{width:100%!important;max-width:100%!important;min-width:0!important;margin:0;padding:0;overflow-x:hidden}body{font-family:Arial,sans-serif;font-size:14px;line-height:1.55;color:#26382d;overflow-wrap:anywhere;word-break:normal;padding:8px 10px;text-align:justify;text-justify:inter-word;hyphens:auto}p{margin:0 0 10px;line-height:1.55;text-align:justify;overflow-wrap:anywhere;word-break:normal}p:last-child{margin-bottom:0}div,section,article{max-width:100%!important;min-width:0!important;line-height:1.5;overflow-wrap:anywhere}h1,h2,h3,h4{margin:14px 0 7px;line-height:1.3;text-align:left;color:#183b2a;overflow-wrap:anywhere}ul,ol{margin:8px 0;padding-left:22px;text-align:left}li{margin:3px 0;line-height:1.45;overflow-wrap:anywhere}img,svg{max-width:100%!important;height:auto!important;object-fit:contain}table{width:auto!important;max-width:100%!important;border-collapse:collapse;table-layout:auto!important;margin:0!important}tbody,tr{max-width:100%!important}tr{height:auto!important}th,td{width:auto!important;max-width:100%!important;min-width:0!important;padding:3px 5px;border:0;text-align:left;vertical-align:top;overflow-wrap:anywhere!important;word-break:break-word!important}td:empty,th:empty{display:none!important}table:has(td:empty) td:empty{display:none!important}img{max-width:160px!important}body>table{width:auto!important;max-width:100%!important}body>table>tbody>tr>td{padding:2px 4px!important}a{color:#28613f;overflow-wrap:anywhere!important;word-break:break-word!important}blockquote{max-width:100%!important;margin:10px 0;padding:8px 12px;border-left:3px solid #d9bf78;background:#f7faf7;overflow-wrap:anywhere}pre,code{white-space:pre-wrap!important;overflow-wrap:anywhere!important;word-break:break-word!important;max-width:100%!important}*[style*="width"]{max-width:100%!important}*[style*="min-width"]{min-width:0!important}</style></head><body>${activeMail.html}</body></html>`} onLoad={(event) => { const frame = event.currentTarget; try { const doc = frame.contentDocument; if (doc) { const candidates = Array.from(doc.querySelectorAll("table,div,section")).filter((node) => { const el = node as HTMLElement; const text = (el.innerText || "").trim(); const hasPhoto = Boolean(el.querySelector("img")); const hasContact = Boolean(el.querySelector('a[href^="mailto:"],a[href^="tel:"]')) || /[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}|(?:\\+?\\d[\\d ()-]{7,}\\d)/.test(text); return hasPhoto && hasContact && text.length < 1800; }); const signature = candidates.sort((a,b) => b.querySelectorAll("*").length - a.querySelectorAll("*").length)[0]; if (signature && signature !== doc.body) { const wrapper = doc.createElement("div"); wrapper.setAttribute("data-lt-signature","true"); wrapper.style.cssText = "display:block;width:100%;max-width:100%;margin:18px 0 0;padding:0;"; signature.parentNode?.insertBefore(wrapper, signature); wrapper.appendChild(signature); doc.body.appendChild(wrapper); } doc.querySelectorAll("td,th").forEach((cell) => { if (!(cell.textContent || "").replace(/[\\s\\u00a0]/g,"") && !cell.querySelector("img,svg,a,table")) cell.remove(); }); doc.querySelectorAll("table").forEach((table) => { table.style.width = "100%"; table.style.maxWidth = "100%"; table.style.tableLayout = "auto"; table.style.borderCollapse = "collapse"; }); doc.querySelectorAll("[data-lt-signature] tr").forEach((row) => { const cells = Array.from(row.children).filter((cell) => (cell.textContent || "").trim() || cell.querySelector("img,svg,a,table")); if (cells.length >= 2 && cells.length <= 4) { const grid = row as HTMLElement; grid.style.display = "grid"; grid.style.gridTemplateColumns = "repeat(" + cells.length + ",minmax(0,1fr))"; grid.style.alignItems = "start"; grid.style.gap = "12px"; cells.forEach((cell) => { const item = cell as HTMLElement; item.style.width = "auto"; item.style.minWidth = "0"; item.style.maxWidth = "100%"; item.style.padding = "0"; item.style.overflowWrap = "anywhere"; }); } }); doc.querySelectorAll("[data-lt-signature] img").forEach((image) => { const img = image as HTMLImageElement; img.style.maxWidth = "100%"; img.style.height = "auto"; }); } const height = doc?.documentElement.scrollHeight || doc?.body?.scrollHeight || 320; frame.style.height = Math.max(220, Math.min(height + 12, 4000)) + "px"; } catch { frame.style.height = "min(72vh, 900px)"; } }} className="block min-h-[220px] w-full max-w-full rounded-lg border border-[#e4eae5] bg-white" style={{ height: "min(72vh, 900px)" }} /> : <div className="max-w-full break-words whitespace-pre-wrap text-justify text-sm leading-7 [overflow-wrap:anywhere] [hyphens:auto]">{activeMail.text || activeMail.preview || "Ce message ne contient pas de texte lisible."}</div>}{activeMail.attachments?.length > 0 && <section className="mt-7 border-t border-[#e3e9e4] pt-5">
+                    <div className="min-h-[120px] w-full py-3 text-sm leading-7 text-slate-700">{activeMail.html ? <iframe title={"Corps du message : " + activeMail.subject} sandbox="allow-same-origin" referrerPolicy="no-referrer" srcDoc={`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https:; style-src 'unsafe-inline'; font-src data: https:; form-action 'none'; base-uri 'none'; object-src 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box;max-width:100%!important}html,body{width:100%!important;max-width:100%!important;min-width:0!important;margin:0;padding:0;overflow-x:hidden}body{font-family:Arial,sans-serif;font-size:14px;line-height:1.55;color:#26382d;overflow-wrap:anywhere;word-break:normal;padding:8px 10px;text-align:justify;text-justify:inter-word;hyphens:auto}p{margin:0 0 10px;line-height:1.55;text-align:justify;overflow-wrap:anywhere;word-break:normal}p:last-child{margin-bottom:0}div,section,article{max-width:100%!important;min-width:0!important;line-height:1.5;overflow-wrap:anywhere}h1,h2,h3,h4{margin:14px 0 7px;line-height:1.3;text-align:left;color:#183b2a;overflow-wrap:anywhere}ul,ol{margin:8px 0;padding-left:22px;text-align:left}li{margin:3px 0;line-height:1.45;overflow-wrap:anywhere}img,svg{max-width:100%!important;height:auto!important;object-fit:contain}table{width:auto!important;max-width:100%!important;border-collapse:collapse;table-layout:auto!important;margin:0!important}tbody,tr{max-width:100%!important}tr{height:auto!important}th,td{width:auto!important;max-width:100%!important;min-width:0!important;padding:3px 5px;border:0;text-align:left;vertical-align:top;overflow-wrap:anywhere!important;word-break:break-word!important}td:empty,th:empty{display:none!important}table:has(td:empty) td:empty{display:none!important}img{max-width:160px!important}body>table{width:auto!important;max-width:100%!important}body>table>tbody>tr>td{padding:2px 4px!important}a{color:#28613f;overflow-wrap:anywhere!important;word-break:break-word!important}blockquote{max-width:100%!important;margin:10px 0;padding:8px 12px;border-left:3px solid #d9bf78;background:#f7faf7;overflow-wrap:anywhere}pre,code{white-space:pre-wrap!important;overflow-wrap:anywhere!important;word-break:break-word!important;max-width:100%!important}*[style*="width"]{max-width:100%!important}*[style*="min-width"]{min-width:0!important}</style></head><body>${activeMail.html}</body></html>`} onLoad={(event) => {
+                        const frame = event.currentTarget;
+                        try {
+                          const doc = frame.contentDocument;
+                          if (doc) {
+                            const hasUsefulContent = (node: Element) => {
+                              const text = (node.textContent || "").replace(/\\s+/g, " ").trim();
+                              return Boolean(node.querySelector("img,svg,a[href]")) || text.length > 0;
+                            };
+                            const isSignature = (node: Element) => {
+                              const text = (node.textContent || "").trim();
+                              const hasPhoto = Boolean(node.querySelector("img"));
+                              const hasContact = Boolean(node.querySelector('a[href^="mailto:"],a[href^="tel:"],a[href*="wa.me"],a[href*="facebook"],a[href*="linkedin"]')) || /[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}|(?:\\+?\\d[\\d ()-]{7,}\\d)/.test(text);
+                              return hasPhoto && hasContact && text.length < 2200;
+                            };
+                            const signatureCandidates = Array.from(doc.querySelectorAll("table,div,section")).filter(isSignature);
+                            const signature = signatureCandidates
+                              .filter((candidate) => !Array.from(candidate.children).some((child) => isSignature(child)))
+                              .sort((a, b) => b.querySelectorAll("img,a[href]").length - a.querySelectorAll("img,a[href]").length)[0];
+                            if (signature && signature !== doc.body) {
+                              let root: Element = signature;
+                              while (root.parentElement && root.parentElement !== doc.body && root.parentElement.querySelector("img") && isSignature(root.parentElement)) root = root.parentElement;
+                              const wrapper = doc.createElement("div");
+                              wrapper.setAttribute("data-lt-signature", "true");
+                              wrapper.style.cssText = "display:block;width:100%;max-width:100%;min-width:0;margin:14px 0 0;padding:0;text-align:left;overflow:hidden;";
+                              root.parentNode?.insertBefore(wrapper, root);
+                              wrapper.appendChild(root);
+                              doc.body.appendChild(wrapper);
+
+                              wrapper.querySelectorAll("p,div,section,article,span,a,li,td,th").forEach((node) => {
+                                const el = node as HTMLElement;
+                                el.style.maxWidth = "100%";
+                                el.style.minWidth = "0";
+                                el.style.textAlign = "left";
+                                el.style.overflowWrap = "anywhere";
+                                el.style.wordBreak = "normal";
+                              });
+                              wrapper.querySelectorAll("p").forEach((node) => {
+                                const el = node as HTMLElement;
+                                el.style.marginTop = "0";
+                                el.style.marginBottom = "4px";
+                                el.style.lineHeight = "1.35";
+                              });
+                              wrapper.querySelectorAll("td,th").forEach((node) => {
+                                const cell = node as HTMLElement;
+                                if (!hasUsefulContent(cell) && !cell.querySelector("img,svg,a,table")) cell.remove();
+                                else {
+                                  cell.style.padding = "2px 6px";
+                                  cell.style.verticalAlign = "top";
+                                  cell.style.textAlign = "left";
+                                  cell.style.width = "auto";
+                                  cell.style.minWidth = "0";
+                                }
+                              });
+                              wrapper.querySelectorAll("tr").forEach((node) => {
+                                const row = node as HTMLElement;
+                                Array.from(row.children).forEach((cell) => {
+                                  const item = cell as HTMLElement;
+                                  if (!(item.textContent || "").trim() && !item.querySelector("img,svg,a,table")) item.remove();
+                                });
+                                if (!row.querySelector("td,th") && !(row.textContent || "").trim()) row.remove();
+                              });
+
+                              const tables = Array.from(wrapper.querySelectorAll("table"));
+                              const sectionTable = tables.map((table) => {
+                                const firstRow = table.querySelector(":scope > tbody > tr,:scope > tr");
+                                const cells = firstRow ? Array.from(firstRow.children).filter((cell) => hasUsefulContent(cell)) : [];
+                                return { table, cells };
+                              }).filter((item) => item.cells.length >= 2 && item.cells.length <= 4)
+                                .sort((a, b) => b.cells.length - a.cells.length)[0];
+                              if (sectionTable) {
+                                const table = sectionTable.table as HTMLTableElement;
+                                table.style.width = "100%";
+                                table.style.maxWidth = "100%";
+                                table.style.tableLayout = "fixed";
+                                table.style.borderCollapse = "collapse";
+                                sectionTable.cells.forEach((cell, index) => {
+                                  const item = cell as HTMLElement;
+                                  item.style.width = (100 / sectionTable.cells.length) + "%";
+                                  item.style.maxWidth = (100 / sectionTable.cells.length) + "%";
+                                  item.style.minWidth = "0";
+                                  item.style.padding = "0 8px 0 0";
+                                  item.style.verticalAlign = "top";
+                                  item.style.textAlign = "left";
+                                });
+                              }
+                              wrapper.querySelectorAll("table").forEach((node) => {
+                                const table = node as HTMLTableElement;
+                                if (table !== sectionTable?.table) {
+                                  table.style.width = "auto";
+                                  table.style.maxWidth = "100%";
+                                  table.style.tableLayout = "auto";
+                                  table.style.borderCollapse = "collapse";
+                                  table.style.margin = "0";
+                                }
+                              });
+                              wrapper.querySelectorAll("img").forEach((node) => {
+                                const img = node as HTMLImageElement;
+                                img.style.maxWidth = "100%";
+                                img.style.height = "auto";
+                                img.style.margin = "0";
+                                img.style.objectFit = "contain";
+                              });
+                              wrapper.querySelectorAll("a").forEach((node) => {
+                                const link = node as HTMLElement;
+                                link.style.display = "inline-block";
+                                link.style.margin = "0 0 3px";
+                                link.style.textAlign = "left";
+                              });
+                            }
+                            doc.querySelectorAll("body > table:not(:has([data-lt-signature]))").forEach((node) => {
+                              const table = node as HTMLTableElement;
+                              table.style.maxWidth = "100%";
+                              table.style.width = "auto";
+                            });
+                          }
+                          const height = doc?.documentElement.scrollHeight || doc?.body?.scrollHeight || 320;
+                          frame.style.height = Math.max(220, Math.min(height + 12, 4000)) + "px";
+                        } catch {
+                          frame.style.height = "min(72vh, 900px)";
+                        }
+                      }} className="block min-h-[220px] w-full max-w-full rounded-lg border border-[#e4eae5] bg-white" style={{ height: "min(72vh, 900px)" }} /> : <div className="max-w-full break-words whitespace-pre-wrap text-justify text-sm leading-7 [overflow-wrap:anywhere] [hyphens:auto]">{activeMail.text || activeMail.preview || "Ce message ne contient pas de texte lisible."}</div>}{activeMail.attachments?.length > 0 && <section className="mt-7 border-t border-[#e3e9e4] pt-5">
                       <div className="mb-4 flex items-center gap-2 text-xs font-semibold text-slate-700"><Paperclip className="h-4 w-4 text-slate-400" /> Pièces jointes <span className="font-normal text-slate-400">({activeMail.attachments.length} fichier(s))</span></div>
                       <div className="flex flex-col gap-3">
                         {activeMail.attachments.map((file, index) => {
