@@ -729,10 +729,19 @@ function MailWorkspace() {
                                 table.style.maxWidth = "100%";
                                 table.style.tableLayout = "fixed";
                                 table.style.borderCollapse = "collapse";
+                                const equalRow = sectionTable.cells[0]?.parentElement as HTMLElement | null;
+                                if (equalRow) {
+                                  equalRow.style.display = "grid";
+                                  equalRow.style.gridTemplateColumns = "repeat(" + sectionTable.cells.length + ",minmax(0,1fr))";
+                                  equalRow.style.width = "100%";
+                                  equalRow.style.alignItems = "start";
+                                  equalRow.style.columnGap = "12px";
+                                }
                                 sectionTable.cells.forEach((cell, index) => {
                                   const item = cell as HTMLElement;
-                                  item.style.width = (100 / sectionTable.cells.length) + "%";
-                                  item.style.maxWidth = (100 / sectionTable.cells.length) + "%";
+                                  item.style.width = "100%";
+                                  item.style.maxWidth = "100%";
+                                  item.style.boxSizing = "border-box";
                                   item.style.minWidth = "0";
                                   item.style.padding = "0 8px 0 0";
                                   item.style.verticalAlign = "top";
