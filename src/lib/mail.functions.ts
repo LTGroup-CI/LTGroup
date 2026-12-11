@@ -285,6 +285,7 @@ const sendSchema = tokenSchema.extend({
   references: z.string().max(8000).optional(),
   body: z.string().max(100000),
   signature: z.string().max(10000).optional(),
+  senderName: z.string().trim().max(160).optional(),
   signaturePhoto: z.string().max(2 * 1024 * 1024).optional(),
   attachments: z.array(z.object({
     filename: z.string().max(255),
@@ -326,7 +327,7 @@ export const mailSend = createServerFn({ method: "POST" })
         : escapeHtml(data.body).replace(/\n/g, "<br>");
       const bodyHtml = `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.45;color:#24352b">${safeBody}</div>`;
       const photoMatch = data.signaturePhoto?.match(/^data:image[/](png|jpeg|jpg|gif|webp);base64,([A-Za-z0-9+/=]+)$/);
-      const signatureLines = (data.signature || "").split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
+      const signatureLines = (data.signature || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
       const signatureName = signatureLines[0] || "";
       const signatureRole = signatureLines[1] || "";
       const signatureDetails = signatureLines.slice(2);
@@ -341,7 +342,7 @@ export const mailSend = createServerFn({ method: "POST" })
       }));
       if (photoMatch) attachments.push({ filename: "signature-photo." + (photoMatch[1] === "jpeg" ? "jpg" : photoMatch[1]), content: Buffer.from(photoMatch[2] || "", "base64"), contentType: "image/" + photoMatch[1], cid: "ltmail-signature-photo" } as unknown as (typeof attachments)[number]);
       const options = {
-        from: { name: "LIGHT TERRA GROUP SARL", address: session.email },
+        from: { name: (data.senderName?.trim() ? data.senderName.trim() + " (LIGHT TERRA GROUP SARL)" : "LIGHT TERRA GROUP SARL"), address: session.email },
         to: recipients,
         ...(cc.length ? { cc } : {}),
         ...(bcc.length ? { bcc } : {}),
