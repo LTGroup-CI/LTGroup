@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { ImapFlow } from "imapflow";
 import nodemailer from "nodemailer";
 import MailComposer from "nodemailer/lib/mail-composer";
@@ -331,9 +332,12 @@ export const mailSend = createServerFn({ method: "POST" })
       const signatureName = signatureLines[0] || "";
       const signatureRole = signatureLines[1] || "";
       const signatureDetails = signatureLines.slice(2);
-      const photoHtml = photoMatch ? "<img src=\"cid:ltmail-signature-photo\" alt=\"Photo de profil\" width=\"64\" height=\"64\" style=\"display:block;width:64px;height:64px;object-fit:cover;border-radius:9px\" />" : "";
+      if (!photoMatch && data.signature?.trim()) throw new Error("Ajoutez votre photo de profil avant d'utiliser la signature.");
+      const logoBuffer = await readFile(process.cwd() + "/public/favicon.png");
+      const logoHtml = "<img src=\"cid:ltgroup-signature-logo\" alt=\"LIGHT TERRA GROUP SARL\" width=\"112\" style=\"display:block;width:112px;max-width:112px;height:auto;object-fit:contain\" />";
+      const photoHtml = photoMatch ? "<img src=\"cid:ltmail-signature-photo\" alt=\"Photo de profil\" width=\"88\" height=\"88\" style=\"display:block;width:88px;height:88px;object-fit:cover;border-radius:12px;border:1px solid #e3eae4\" />" : "";
       const signatureHtml = data.signature?.trim() || photoMatch
-        ? "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin-top:20px;border-collapse:collapse;font-family:Arial,sans-serif;color:#34483a\"><tr><td style=\"padding:0 14px 0 0;vertical-align:top\">" + photoHtml + "</td><td style=\"padding:0;vertical-align:top\"><div style=\"font-size:14px;font-weight:700;line-height:1.35;color:#203d2b\">" + escapeHtml(signatureName) + "</div>" + (signatureRole ? "<div style=\"margin-top:2px;font-size:11px;font-weight:600;color:#64806a\">" + escapeHtml(signatureRole) + "</div>" : "") + "<div style=\"margin-top:6px;font-size:11px;line-height:1.55;color:#526257\">" + signatureDetails.map((line) => "<div style=\"margin:1px 0\">" + escapeHtml(line) + "</div>").join("") + "</div></td></tr></table>"
+        ? "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin-top:22px;border-collapse:collapse;font-family:Arial,sans-serif;color:#34483a\"><tr><td style=\"padding:0 14px 0 0;vertical-align:top\">" + photoHtml + "</td><td style=\"padding:0 18px 0 0;vertical-align:top\"><div style=\"font-size:15px;font-weight:700;line-height:1.35;color:#203d2b\">" + escapeHtml(signatureName) + "</div>" + (signatureRole ? "<div style=\"margin-top:3px;font-size:12px;font-weight:600;color:#64806a\">" + escapeHtml(signatureRole) + "</div>" : "") + "<div style=\"margin-top:8px;font-size:12px;line-height:1.55;color:#526257\">" + signatureDetails.map((line) => "<div style=\"margin:1px 0\">" + escapeHtml(line) + "</div>").join("") + "</div></td><td style=\"padding:0;vertical-align:middle\">" + logoHtml + "</td></tr></table>"
         : "";
       const attachments = (data.attachments || []).map((file) => ({
         filename: file.filename,
@@ -341,6 +345,7 @@ export const mailSend = createServerFn({ method: "POST" })
         contentType: file.contentType,
       }));
       if (photoMatch) attachments.push({ filename: "signature-photo." + (photoMatch[1] === "jpeg" ? "jpg" : photoMatch[1]), content: Buffer.from(photoMatch[2] || "", "base64"), contentType: "image/" + photoMatch[1], cid: "ltmail-signature-photo" } as unknown as (typeof attachments)[number]);
+      attachments.push({ filename: "ltgroup-logo.png", content: logoBuffer, contentType: "image/png", cid: "ltgroup-signature-logo" } as unknown as (typeof attachments)[number]);
       const options = {
         from: { name: (data.senderName?.trim() ? data.senderName.trim() + " (LIGHT TERRA GROUP SARL)" : "LIGHT TERRA GROUP SARL"), address: session.email },
         to: recipients,
