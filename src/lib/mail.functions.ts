@@ -332,7 +332,7 @@ export const mailSend = createServerFn({ method: "POST" })
       const signatureName = signatureLines[0] || "";
       const signatureRole = signatureLines[1] || "";
       const signatureDetails = signatureLines.slice(2);
-      const emphasizeCompanyName = (value: string) => value.replace(/LIGHT\\s+TERRA\\s+GROUP\\s+SARL?/gi, (match) => "<strong style=\\"font-weight:700;color:#203d2b\\">" + escapeHtml(match) + "</strong>");
+      const emphasizeCompanyName = (value: string) => value.replace(/LIGHT\s+TERRA\s+GROUP\s+SARL?/gi, (match) => "<strong style=\"font-weight:700;color:#203d2b\">" + escapeHtml(match) + "</strong>");
       if (!photoMatch && data.signature?.trim()) throw new Error("Ajoutez votre photo de profil avant d'utiliser la signature.");
       const logoBuffer = await readFile(process.cwd() + "/public/favicon.png");
       const logoHtml = "<img src=\"cid:ltgroup-signature-logo\" alt=\"LIGHT TERRA GROUP SARL\" width=\"112\" style=\"display:block;width:112px;max-width:112px;height:auto;object-fit:contain\" />";
