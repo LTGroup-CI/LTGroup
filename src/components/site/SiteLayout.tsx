@@ -68,7 +68,7 @@ export function SiteHeader() {
         <div className="flex shrink-0 items-center gap-2">
           <Link to="/rendez-vous" className="hidden whitespace-nowrap rounded-md border border-gold/60 px-3 py-2 text-xs font-semibold text-gold-deep transition hover:bg-gold/10 sm:inline-flex">Prendre rendez-vous</Link>
           <Button asChild variant="gold" size="sm" className="hidden sm:inline-flex">
-            <Link to="/services">Demander un devis</Link>
+            <Link to="/services#devis">Demander un devis</Link>
           </Button>
           <button
             type="button"
@@ -100,7 +100,7 @@ export function SiteHeader() {
               <Link to="/rendez-vous">Prendre rendez-vous</Link>
             </Button>
             <Button asChild variant="outline" className="mb-3">
-              <Link to="/services">Demander un devis</Link>
+              <Link to="/services#devis">Demander un devis</Link>
             </Button>
           </nav>
         </div>
