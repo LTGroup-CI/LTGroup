@@ -534,9 +534,13 @@ const agendaTokenSchema = tokenSchema.extend({ from: z.string().datetime(), to: 
 function getAgendaClient(token: string) {
   const session = openSession(token);
   if (!session.email.toLowerCase().endsWith("@ltgroup-ci.com")) throw new Error("Accès réservé aux comptes LT GROUP.");
-  const url = process.env["SUPABASE_URL"];
-  const key = process.env["SUPABASE_SERVICE_ROLE_KEY"];
-  if (!url || !key) throw new Error("Le service Agenda n'est pas encore configuré.");
+  const url = process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"];
+  // Accepte la clé secrète moderne Supabase (sb_secret_...) ou l'ancienne service_role.
+  const key = process.env["SUPABASE_SECRET_KEY"] || process.env["SUPABASE_SERVICE_ROLE_KEY"];
+  if (!url || !key) {
+    console.error("LT Agenda configuration missing:", { urlConfigured: Boolean(url), serverKeyConfigured: Boolean(key) });
+    throw new Error("Connexion Agenda indisponible : configuration serveur Supabase incomplète.");
+  }
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 export const agendaList = createServerFn({ method: "POST" })
