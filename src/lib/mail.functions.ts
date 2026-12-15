@@ -288,7 +288,7 @@ const sendSchema = tokenSchema.extend({
   subject: z.string().max(998),
   inReplyTo: z.string().max(998).optional(),
   references: z.string().max(8000).optional(),
-  body: z.string().max(100000),
+  body: z.string().max(2_000_000),
   signature: z.string().max(10000).optional(),
   senderName: z.string().trim().max(160).optional(),
   signaturePhoto: z.string().max(2 * 1024 * 1024).optional(),
