@@ -44,7 +44,7 @@ export async function importExcelWorkbook(buffer: ArrayBuffer): Promise<Imported
         const cell = sheet.getCell(rowIndex + 1, columnIndex + 1);
         const style: ImportedCellStyle = {};
         if (cell.font) style.font = structuredClone(cell.font);
-        if (cell.fill && cell.fill.type !== "pattern" || cell.fill && cell.fill.pattern) style.fill = structuredClone(cell.fill);
+        if (cell.fill) style.fill = structuredClone(cell.fill);
         if (cell.alignment) style.alignment = structuredClone(cell.alignment);
         if (cell.border) style.border = structuredClone(cell.border);
         if (cell.numFmt) style.numFmt = cell.numFmt;
