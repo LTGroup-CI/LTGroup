@@ -113,7 +113,14 @@ async function sendResend(input: {
     throw new Error(`Resend ${response.status}: ${detail.slice(0, 800)}`);
   }
 
-  return await response.json();
+  const result = await response.json();
+  console.info("Resend accepted email", {
+    id: result?.id || null,
+    to: input.to,
+    subject: input.subject,
+    from,
+  });
+  return result;
 }
 
 
@@ -151,32 +158,59 @@ async function sendToNotifyList(input: {
   text?: string;
   replyTo?: string;
 }) {
-  const results = await Promise.allSettled(
-    NOTIFY_LIST.map((to) => sendResend({ ...input, to })),
-  );
-  const delivered = results.filter((result) => result.status === "fulfilled").length;
-  const failures = results.flatMap((result, index) =>
-    result.status === "rejected"
-      ? [{
-          recipient: NOTIFY_LIST[index],
-          error: result.reason instanceof Error ? result.reason.message : String(result.reason),
-        }]
-      : []
-  );
+  const key = Deno.env.get("RESEND_API_KEY");
+  if (!key) throw new Error("RESEND_API_KEY n'est pas configurée dans Supabase Edge Functions.");
 
-  if (failures.length > 0) {
-    console.error("Internal notification delivery report", {
-      totalRecipients: NOTIFY_LIST.length,
-      accepted: delivered,
-      failed: failures.length,
-      failures,
+  const from = Deno.env.get("RESEND_FROM_EMAIL") || "LT GROUP <assistance@ltgroup-ci.com>";
+  const messages = NOTIFY_LIST.map((to) => ({
+    from,
+    to: [to],
+    subject: input.subject,
+    html: input.html,
+    text: input.text,
+    ...(input.replyTo ? { reply_to: input.replyTo } : {}),
+  }));
+
+  // Un seul appel batch évite les rafales de 7 requêtes concurrentes
+  // et permet de récupérer un identifiant Resend pour chaque destinataire.
+  const response = await fetch("https://api.resend.com/emails/batch", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${key}`,
+    },
+    body: JSON.stringify(messages),
+  });
+
+  if (!response.ok) {
+    const detail = await response.text();
+    console.error("Resend batch rejected", {
+      status: response.status,
+      recipients: NOTIFY_LIST,
+      subject: input.subject,
+      detail: detail.slice(0, 1200),
     });
+    throw new Error(`Resend batch ${response.status}: ${detail.slice(0, 800)}`);
+  }
+
+  const result = await response.json();
+  const acceptedItems = Array.isArray(result?.data)
+    ? result.data.filter((item: Record<string, unknown>) => typeof item?.id === "string")
+    : [];
+  console.info("Resend internal batch accepted", {
+    subject: input.subject,
+    expectedRecipients: NOTIFY_LIST.length,
+    accepted: acceptedItems.length,
+    emailIds: acceptedItems.map((item: Record<string, unknown>) => item.id),
+  });
+
+  if (acceptedItems.length !== NOTIFY_LIST.length) {
     throw new Error(
-      `Notification interne incomplète : ${delivered}/${NOTIFY_LIST.length} acceptées. Échecs : ${failures.map((item) => item.recipient).join(", ")}.`
+      `Resend batch incomplet : ${acceptedItems.length}/${NOTIFY_LIST.length} messages acceptés par l'API.`
     );
   }
 
-  return { delivered, failed: 0 };
+  return { accepted: acceptedItems.length, failed: 0, ids: acceptedItems.map((item: Record<string, unknown>) => item.id) };
 }
 
 export default {
