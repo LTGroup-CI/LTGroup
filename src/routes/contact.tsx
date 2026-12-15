@@ -65,7 +65,11 @@ function Page() {
       });
       if (res.ok) {
         form.reset();
-        toast.success(res.message);
+        if (res.teamNotified && res.confirmationSent) {
+          toast.success(res.message);
+        } else {
+          toast.error(res.message);
+        }
       } else {
         toast.error(res.message);
       }
