@@ -601,13 +601,18 @@ function DashboardCard({ label, table, onClick }: { label: string; table: TableD
 }
 
 
-type AppointmentAdminRow = { id: string; full_name: string; email: string; phone: string; company: string | null; subject: string; message: string | null; starts_at: string; status: string; admin_note: string | null };
+type AppointmentAdminRow = { id: string; full_name: string; email: string; phone: string; company: string | null; subject: string; message: string | null; starts_at: string; ends_at: string; status: string; admin_note: string | null };
 
 function AppointmentAdminPanel() {
   const qc = useQueryClient();
   const [weeklyHours, setWeeklyHours] = useState<Record<string, Array<{ start: string; end: string }>>>({});
   const [bookingFilter, setBookingFilter] = useState<"all" | "pending" | "confirmed" | "upcoming" | "closed">("all");
   const [calendarMonth, setCalendarMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  const [rescheduleFor, setRescheduleFor] = useState<string | null>(null);
+  const [rescheduleDate, setRescheduleDate] = useState("");
+  const [rescheduleTime, setRescheduleTime] = useState("09:00");
+  const [rescheduleDuration, setRescheduleDuration] = useState(30);
+  const [rescheduleNote, setRescheduleNote] = useState("");
   const weekDays = [{ key: "1", label: "Lundi" }, { key: "2", label: "Mardi" }, { key: "3", label: "Mercredi" }, { key: "4", label: "Jeudi" }, { key: "5", label: "Vendredi" }, { key: "6", label: "Samedi" }, { key: "0", label: "Dimanche" }];
   const updateDayHours = (day: string, ranges: Array<{ start: string; end: string }>) => setWeeklyHours((current) => ({ ...current, [day]: ranges }));
   const { data: bookings = [], isLoading } = useQuery<AppointmentAdminRow[]>({
@@ -633,12 +638,24 @@ function AppointmentAdminPanel() {
     }
   }, [settings?.weekly_hours]);
   const decide = useMutation({
-    mutationFn: async ({ id, status }: { id: string; status: "confirmed" | "declined" | "cancelled" }) => {
-      const { data, error } = await supabase.functions.invoke("ltgroup-mail", { body: { action: "appointment_decision", appointment_id: id, status } });
-      if (error) throw error;
+    mutationFn: async ({ id, status, starts_at, ends_at, admin_note }: { id: string; status: "confirmed" | "declined" | "cancelled" | "reschedule"; starts_at?: string; ends_at?: string; admin_note?: string }) => {
+      const { data, error } = await supabase.functions.invoke("ltgroup-mail", { body: { action: "appointment_decision", appointment_id: id, status, starts_at, ends_at, admin_note } });
+      if (error) {
+        if ("context" in error && error.context instanceof Response) {
+          const detail = await error.context.clone().json().catch(() => null);
+          throw new Error(detail?.message || error.message || "Action sur le rendez-vous impossible.");
+        }
+        throw error;
+      }
       if (!data?.ok) throw new Error(data?.message || "Décision impossible.");
+      return data as { message?: string; visitorNotified?: boolean; teamNotified?: boolean };
     },
-    onSuccess: () => { toast.success("Décision enregistrée. Les notifications ont été déclenchées."); void qc.invalidateQueries({ queryKey: ["admin", "appointments"] }); },
+    onSuccess: (result) => {
+      toast.success(result.message || "Rendez-vous mis à jour.");
+      setRescheduleFor(null);
+      setRescheduleNote("");
+      void qc.invalidateQueries({ queryKey: ["admin", "appointments"] });
+    },
     onError: (error: Error) => toast.error(error.message),
   });
   const saveSettings = useMutation({
@@ -740,7 +757,15 @@ function AppointmentAdminPanel() {
               <span className={"rounded-full px-2.5 py-1 text-[10px] font-semibold " + (booking.status === "confirmed" ? "bg-emerald-50 text-emerald-800" : booking.status === "pending" ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-600")}>{booking.status === "pending" ? "En attente" : booking.status === "confirmed" ? "Confirmé" : booking.status === "declined" ? "Refusé" : booking.status === "cancelled" ? "Annulé" : "Terminé"}</span>
             </div>
             {booking.admin_note ? <p className="mt-2 rounded-lg bg-muted/60 p-2 text-xs">{booking.admin_note}</p> : null}
-            {booking.status === "pending" ? <div className="mt-3 flex flex-wrap gap-2"><Button size="sm" variant="gold" disabled={decide.isPending} onClick={() => decide.mutate({ id: booking.id, status: "confirmed" })}>Accepter & confirmer</Button><Button size="sm" variant="outline" disabled={decide.isPending} onClick={() => decide.mutate({ id: booking.id, status: "declined" })}>Refuser</Button></div> : booking.status === "confirmed" ? <Button size="sm" variant="outline" className="mt-3" disabled={decide.isPending} onClick={() => decide.mutate({ id: booking.id, status: "cancelled" })}>Annuler le rendez-vous</Button> : null}
+            {booking.status === "pending" ? <div className="mt-3 flex flex-wrap gap-2"><Button size="sm" variant="gold" disabled={decide.isPending} onClick={() => decide.mutate({ id: booking.id, status: "confirmed" })}>Accepter & confirmer</Button><Button size="sm" variant="outline" disabled={decide.isPending} onClick={() => decide.mutate({ id: booking.id, status: "declined" })}>Refuser</Button></div> : booking.status === "confirmed" ? <div className="mt-3 flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={decide.isPending} onClick={() => { setRescheduleFor(rescheduleFor === booking.id ? null : booking.id); setRescheduleDate(new Date(booking.starts_at).toISOString().slice(0,10)); setRescheduleTime(new Date(booking.starts_at).toISOString().slice(11,16)); setRescheduleDuration(Math.max(15, Math.round((new Date(booking.ends_at).getTime()-new Date(booking.starts_at).getTime())/60000) || 30)); setRescheduleNote(""); }}>Proposer un autre créneau</Button><Button size="sm" variant="outline" disabled={decide.isPending} onClick={() => decide.mutate({ id: booking.id, status: "cancelled" })}>Annuler le rendez-vous</Button></div> : null}
+            {booking.status === "confirmed" && rescheduleFor === booking.id && <form className="mt-3 grid gap-2 rounded-lg border border-gold/40 bg-[#fbfaf6] p-3 sm:grid-cols-3" onSubmit={(event) => { event.preventDefault(); const start = new Date(rescheduleDate + "T" + rescheduleTime + ":00+00:00"); if (!Number.isFinite(start.getTime())) { toast.error("Date ou heure invalide."); return; } const finish = new Date(start.getTime() + rescheduleDuration * 60000); if (start <= new Date()) { toast.error("Choisissez un créneau futur."); return; } decide.mutate({ id: booking.id, status: "reschedule", starts_at: start.toISOString(), ends_at: finish.toISOString(), admin_note: rescheduleNote }); }}>
+              <label className="text-[11px] font-medium text-slate-700">Nouvelle date<input required type="date" value={rescheduleDate} onChange={(event) => setRescheduleDate(event.target.value)} className={field + " mt-1 w-full"} /></label>
+              <label className="text-[11px] font-medium text-slate-700">Nouvelle heure<input required type="time" value={rescheduleTime} onChange={(event) => setRescheduleTime(event.target.value)} className={field + " mt-1 w-full"} /></label>
+              <label className="text-[11px] font-medium text-slate-700">Durée (minutes)<input required type="number" min="15" max="180" step="15" value={rescheduleDuration} onChange={(event) => setRescheduleDuration(Number(event.target.value))} className={field + " mt-1 w-full"} /></label>
+              <label className="text-[11px] font-medium text-slate-700 sm:col-span-3">Message au client (facultatif)<input value={rescheduleNote} onChange={(event) => setRescheduleNote(event.target.value)} placeholder="Expliquez brièvement le changement proposé…" className={field + " mt-1 w-full"} /></label>
+              <div className="flex flex-wrap gap-2 sm:col-span-3"><Button type="submit" size="sm" variant="gold" disabled={decide.isPending}>{decide.isPending ? "Enregistrement…" : "Enregistrer et proposer"}</Button><Button type="button" size="sm" variant="outline" onClick={() => setRescheduleFor(null)}>Fermer</Button></div>
+              <p className="text-[10px] text-slate-500 sm:col-span-3">Le nouveau créneau sera réservé en attente du retour du client. Les chevauchements avec d’autres rendez-vous sont refusés.</p>
+            </form>}
           </article>)}
         </div> : <div className="rounded-xl border border-dashed p-6 text-center text-xs text-muted-foreground">Aucune demande de rendez-vous pour le moment.</div>}
       </section>
