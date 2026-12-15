@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LtAccessGate } from "@/components/site/LtAccessGate";
+import { CommShell } from "@/components/comm/CommShell";
 import { createFileRoute } from "@tanstack/react-router";
 import { workspaceCreate, workspaceDelete, workspaceGet, workspaceList, workspaceSave, driveDownload, workspaceVersionList, workspaceVersionRestore, workspaceCommentList, workspaceCommentCreate, workspaceMemberList, workspaceMemberInvite, workspaceMemberRevoke, workspacePresenceHeartbeat, workspacePresenceList } from "@/lib/workspace.functions";
 import { evaluateFormula } from "@/lib/spreadsheet";
@@ -399,7 +400,7 @@ function WorkspacePage() {
 
   if (!token) return <LtAccessGate title="Espace de travail" description="Connectez-vous avec votre adresse professionnelle pour ouvrir vos documents, tableaux et présentations." icon={<BriefcaseBusiness className="h-5 w-5" />} onConnected={(value) => { setLoading(true); setToken(value); }} />;
 
-  return <main className="min-h-screen bg-[#f3f6f3] text-[#193126]">
+  return <CommShell active="workspace"><main className="min-h-screen bg-[#f3f6f3] text-[#193126]">
     <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2 border-b border-[#dce7dd] bg-white/95 px-3 py-2 shadow-sm backdrop-blur sm:px-5">
       <a href="/mail" className="text-sm font-extrabold tracking-wide">LT GROUP <span className="font-normal text-slate-400">/ Espace de travail</span></a>
       <nav aria-label="Modules de communication" className="flex w-full flex-nowrap items-center justify-between gap-0 overflow-hidden rounded-xl border border-[#dce7dd] bg-[#f7faf7] p-1 sm:w-auto sm:justify-center sm:gap-1">        <a href="/mail" title="Mail" aria-label="Mail" className="flex min-w-0 flex-1 items-center justify-center rounded-lg px-1.5 py-2 text-[11px] font-semibold text-slate-600 hover:bg-white sm:flex-none sm:px-3"><Mail className="h-4 w-4 shrink-0"/><span className="hidden sm:inline">Mail</span></a>
@@ -466,5 +467,5 @@ function WorkspacePage() {
       </section>}
       {busy && <div role="status" aria-live="polite" className="fixed inset-0 z-[90] grid place-items-center bg-[#102b20]/25 p-4 backdrop-blur-[2px]"><div className="w-full max-w-sm rounded-2xl border border-[#dce7dd] bg-white p-5 shadow-2xl"><div className="flex items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#edf4ee] text-[#28583c]"><LoaderCircle className="h-5 w-5 animate-spin"/></span><div><strong className="block text-sm text-[#193126]">LT Workspace</strong><p className="mt-0.5 text-xs text-slate-500">{progress}</p></div></div><div className="mt-4 h-1.5 overflow-hidden rounded-full bg-[#e8eee9]"><div className="h-full w-2/3 animate-pulse rounded-full bg-[#b0924e]"/></div></div></div>}
     </div>
-  </main>;
+  </main></CommShell>;
 }
