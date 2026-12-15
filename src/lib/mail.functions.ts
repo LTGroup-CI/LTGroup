@@ -61,7 +61,7 @@ function makeImap(session: Session, host: string) {
 
 async function connectImap(session: Session) {
   let lastError: unknown;
-  for (const host of [...new Set([IMAP_HOST, FALLBACK_HOST])]) {
+  for (const host of [...new Set([FALLBACK_HOST, IMAP_HOST])]) {
     const client = makeImap(session, host);
     try {
       await client.connect();
@@ -79,7 +79,7 @@ async function connectImap(session: Session) {
 
 async function connectSmtp(session: Session) {
   let lastError: unknown;
-  for (const host of [...new Set([SMTP_HOST, FALLBACK_HOST])]) {
+  for (const host of [...new Set([FALLBACK_HOST, SMTP_HOST])]) {
     for (const endpoint of [{ port: SMTP_PORT, secure: true }, { port: 587, secure: false }]) {
       const transport = nodemailer.createTransport({
         host, port: endpoint.port, secure: endpoint.secure, requireTLS: !endpoint.secure,
