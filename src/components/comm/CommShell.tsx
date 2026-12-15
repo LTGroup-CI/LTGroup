@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { Bell, CalendarDays, Cloud, FileText, LayoutDashboard, Mail, Search, Settings, Video } from "lucide-react";
 
-type CommModule = "mail" | "agenda" | "reunion" | "workspace" | "drive";
+type CommModule = "overview" | "mail" | "agenda" | "reunion" | "workspace" | "drive";
 const items = [
   { id: "mail" as const, label: "Messagerie", short: "Mail", to: "/mail", icon: Mail },
   { id: "agenda" as const, label: "Agenda", short: "Agenda", to: "/agenda", icon: CalendarDays },
@@ -30,7 +30,7 @@ export function CommShell({ active, children }: { active: CommModule; children: 
         </div>
         <nav aria-label="Navigation de l'espace collaboratif" className="min-h-[48px] overflow-x-auto border-t border-[#edf1ed] px-2 py-1.5 sm:px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div className="mx-auto flex w-max min-w-max items-center justify-center gap-1">
-            <Link to="/mail" className="mr-1 flex h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-[11px] font-semibold text-[#65746a] transition hover:bg-[#f0f4f0] hover:text-[#244b32]"><LayoutDashboard size={15}/><span>Vue d'ensemble</span></Link>
+            <Link to="/comm" aria-current={active === "overview" ? "page" : undefined} className={"mr-1 flex h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-[11px] font-semibold transition " + (active === "overview" ? "bg-[#eaf1eb] text-[#1d5635] ring-1 ring-inset ring-[#d9e5db]" : "text-[#65746a] hover:bg-[#f0f4f0] hover:text-[#244b32]")}><LayoutDashboard size={15}/><span>Vue d'ensemble</span>{active === "overview" && <span className="h-1.5 w-1.5 rounded-full bg-[#b69a58]"/>}</Link>
             <span className="mr-1 hidden h-5 w-px bg-[#e5ebe6] sm:block"/>
             {items.map((item) => { const Icon = item.icon; const selected = item.id === active; return <Link key={item.id} to={item.to} aria-current={selected ? "page" : undefined} className={"flex h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-[11px] font-semibold transition-colors " + (selected ? "bg-[#eaf1eb] text-[#1d5635] ring-1 ring-inset ring-[#d9e5db]" : "text-[#65746a] hover:bg-[#f0f4f0] hover:text-[#244b32]")}><Icon size={15} strokeWidth={selected ? 2.3 : 1.8}/><span>{item.label}</span>{selected && <span className="h-1.5 w-1.5 rounded-full bg-[#b69a58]"/>}</Link>; })}
           </div>
