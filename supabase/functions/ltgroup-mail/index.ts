@@ -565,50 +565,92 @@ export default {
           return Response.json({ ok: false, message: "Session administrateur requise. Reconnectez-vous puis réessayez." }, { status: 401 });
         }
         const { data: roleRows, error: roleError } = await ctx.supabaseAdmin
-          .from("user_roles")
-          .select("role")
-          .eq("user_id", authenticatedUserId)
-          .in("role", ["admin", "super_admin"]);
+          .from("user_roles").select("role").eq("user_id", authenticatedUserId).in("role", ["admin", "super_admin"]);
         if (roleError) {
-          console.error("appointment_decision role lookup failed", {
-            code: roleError.code, message: roleError.message, details: roleError.details, hint: roleError.hint,
-            userId: authenticatedUserId,
-          });
+          console.error("appointment_decision role lookup failed", { code: roleError.code, message: roleError.message, details: roleError.details, hint: roleError.hint });
           throw new Error("Vérification du rôle administrateur impossible.");
         }
         if (!Array.isArray(roleRows) || roleRows.length === 0) {
           return Response.json({ ok: false, message: "Accès administrateur requis." }, { status: 403 });
         }
+
         const id = String(body.appointment_id || "");
-        const status = String(body.status || "");
+        const requestedStatus = String(body.status || "");
         const adminNote = String(body.admin_note || "").trim();
-        if (!id || !["confirmed", "declined", "cancelled"].includes(status)) {
+        const isReschedule = requestedStatus === "reschedule";
+        if (!id || (!isReschedule && !["confirmed", "declined", "cancelled"].includes(requestedStatus))) {
           return Response.json({ ok: false, message: "Décision de rendez-vous invalide." }, { status: 400 });
         }
         const { data: booking, error: readError } = await ctx.supabaseAdmin.from("appointments").select("*").eq("id", id).maybeSingle();
         if (readError || !booking) return Response.json({ ok: false, message: "Rendez-vous introuvable." }, { status: 404 });
-        const { error: updateError } = await ctx.supabaseAdmin.from("appointments")
-          .update({ status, admin_note: adminNote || null, confirmation_sent_at: status === "confirmed" ? new Date().toISOString() : booking.confirmation_sent_at, updated_at: new Date().toISOString() })
-          .eq("id", id);
-        if (updateError) throw new Error(updateError.message);
-        const when = new Intl.DateTimeFormat("fr-FR", { dateStyle: "full", timeStyle: "short", timeZone: "Africa/Abidjan" }).format(new Date(booking.starts_at));
-        const statusText = status === "confirmed" ? "confirmé" : status === "declined" ? "non disponible" : "annulé";
-        const subject = `Votre rendez-vous LT GROUP est ${statusText}`;
-        const visitorText = `Bonjour ${booking.full_name},\\n\\nVotre rendez-vous du ${when} est ${statusText}.${adminNote ? `\\nMessage : ${adminNote}` : ""}\\n\\nLT GROUP — Light Terra Group`;
+
+        let startsAt = booking.starts_at;
+        let endsAt = booking.ends_at;
+        const nextStatus = isReschedule ? "pending" : requestedStatus;
+        if (isReschedule) {
+          const nextStart = new Date(String(body.starts_at || ""));
+          const nextEnd = new Date(String(body.ends_at || ""));
+          if (!Number.isFinite(nextStart.getTime()) || !Number.isFinite(nextEnd.getTime()) || nextStart <= new Date() || nextEnd <= nextStart) {
+            return Response.json({ ok: false, message: "Le nouveau créneau est invalide ou déjà passé." }, { status: 400 });
+          }
+          const { data: conflict, error: conflictError } = await ctx.supabaseAdmin.from("appointments")
+            .select("id").neq("id", id).in("status", ["pending", "confirmed"])
+            .lt("starts_at", nextEnd.toISOString()).gt("ends_at", nextStart.toISOString()).limit(1).maybeSingle();
+          if (conflictError) throw new Error("Vérification de disponibilité impossible : " + conflictError.message);
+          if (conflict) return Response.json({ ok: false, message: "Ce créneau chevauche un autre rendez-vous déjà réservé. Choisissez un autre horaire." }, { status: 409 });
+          startsAt = nextStart.toISOString();
+          endsAt = nextEnd.toISOString();
+        }
+
+        const note = isReschedule
+          ? [adminNote, "Nouveau créneau proposé par l’équipe LT GROUP. En attente du retour du client."].filter(Boolean).join("\n")
+          : adminNote || null;
+        const { error: updateError } = await ctx.supabaseAdmin.from("appointments").update({
+          status: nextStatus,
+          starts_at: startsAt,
+          ends_at: endsAt,
+          admin_note: note,
+          confirmation_sent_at: nextStatus === "confirmed" ? new Date().toISOString() : (isReschedule ? null : booking.confirmation_sent_at),
+          updated_at: new Date().toISOString(),
+        }).eq("id", id);
+        if (updateError) throw new Error("Le rendez-vous n’a pas pu être mis à jour : " + updateError.message);
+
+        const dateFormat = (value: string) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "full", timeStyle: "short", timeZone: "Africa/Abidjan" }).format(new Date(value));
+        const when = dateFormat(startsAt);
+        const statusText = isReschedule ? "un nouveau créneau vous est proposé" : requestedStatus === "confirmed" ? "confirmé" : requestedStatus === "declined" ? "non disponible" : "annulé";
+        const subject = isReschedule ? "Proposition d’un nouveau créneau — LT GROUP" : "Votre rendez-vous LT GROUP est " + statusText;
+        const visitorText = isReschedule
+          ? "Bonjour " + booking.full_name + ",\n\nNotre équipe vous propose un nouveau créneau pour votre rendez-vous : " + when + ".\nMerci de répondre à cet e-mail pour confirmer si cet horaire vous convient. Votre rendez-vous est en attente de votre retour.\n" + (adminNote ? "\nMessage : " + adminNote : "") + "\n\nLIGHT TERRA GROUP SARL\ncontact@ltgroup-ci.com"
+          : "Bonjour " + booking.full_name + ",\n\nVotre rendez-vous du " + when + " est " + statusText + "." + (adminNote ? "\nMessage : " + adminNote : "") + "\n\nLIGHT TERRA GROUP SARL";
+        const visitorHtml = '<div style="padding:30px"><h1>Bonjour ' + escapeHtml(booking.full_name) + ',</h1><p>' + (isReschedule ? "Notre équipe vous propose un nouveau créneau pour votre rendez-vous :" : "Votre rendez-vous est " + statusText + " :") + '</p><p><strong>' + escapeHtml(when) + '</strong></p>' + (isReschedule ? "<p>Merci de répondre à cet e-mail pour confirmer si cet horaire vous convient.</p>" : "") + (adminNote ? "<p>" + escapeHtml(adminNote) + "</p>" : "") + "</div>";
+        const teamText = isReschedule
+          ? "Nouveau créneau proposé à " + booking.full_name + " (" + booking.email + ") : " + when + ". Statut : en attente du retour du client.\n" + adminNote
+          : "Le rendez-vous de " + booking.full_name + " (" + booking.email + ") du " + when + " est " + statusText + ".\n" + adminNote;
+        const teamHtml = '<div style="padding:30px"><h1>' + (isReschedule ? "Nouveau créneau proposé" : "Rendez-vous " + statusText) + '</h1><p>' + escapeHtml(booking.full_name) + " — " + escapeHtml(booking.email) + "</p><p>" + escapeHtml(when) + "</p><p>" + escapeHtml(adminNote) + "</p></div>";
         const notificationResults = await Promise.allSettled([
-          sendResend({ to: booking.email, replyTo: "contact@ltgroup-ci.com", subject, text: visitorText, html: emailLayout(`<div style="padding:30px"><h1>Bonjour ${escapeHtml(booking.full_name)},</h1><p>Votre rendez-vous du <strong>${escapeHtml(when)}</strong> est <strong>${statusText}</strong>.</p>${adminNote ? `<p>${escapeHtml(adminNote)}</p>` : ""}</div>`) }),
-          sendToNotifyList({ subject: `Rendez-vous ${statusText} — ${booking.full_name}`, text: `Le rendez-vous de ${booking.full_name} (${booking.email}) du ${when} est ${statusText}.\\n${adminNote}`, html: emailLayout(`<div style="padding:30px"><h1>Rendez-vous ${statusText}</h1><p>${escapeHtml(booking.full_name)} — ${escapeHtml(booking.email)}</p><p>${escapeHtml(when)}</p><p>${escapeHtml(adminNote)}</p></div>`) }),
+          sendResend({ to: booking.email, replyTo: "contact@ltgroup-ci.com", subject, text: visitorText, html: emailLayout(visitorHtml) }),
+          sendToNotifyList({ subject: (isReschedule ? "Nouveau créneau proposé" : "Rendez-vous " + statusText) + " — " + booking.full_name, text: teamText, html: emailLayout(teamHtml) }),
         ]);
-        const visitorDelivery = notificationResults[0];
-        if (visitorDelivery.status === "rejected") {
-          console.error("Appointment visitor email failed", visitorDelivery.reason);
-          return Response.json({ ok: false, message: "Le rendez-vous a été mis à jour, mais l'e-mail au visiteur n'a pas pu être envoyé. Réessayez l'envoi depuis l'agenda." }, { status: 502 });
-        }
-        const internalDelivery = notificationResults[1];
-        if (internalDelivery.status === "rejected") {
-          console.error("Appointment internal notification failed", internalDelivery.reason);
-        }
-        return Response.json({ ok: true, visitorNotified: true, teamNotified: internalDelivery.status === "fulfilled", message: internalDelivery.status === "fulfilled" ? "Décision enregistrée et notifications envoyées." : "Décision enregistrée et e-mail visiteur envoyé. La notification interne a échoué." });
+        const visitorNotified = notificationResults[0].status === "fulfilled";
+        const teamNotified = notificationResults[1].status === "fulfilled";
+        if (!visitorNotified) console.error("Appointment visitor notification failed after database update", notificationResults[0].reason);
+        if (!teamNotified) console.error("Appointment team notification failed after database update", notificationResults[1].reason);
+
+        // Database updates remain successful even when the mail provider is unavailable.
+        return Response.json({
+          ok: true,
+          saved: true,
+          visitorNotified,
+          teamNotified,
+          status: nextStatus,
+          starts_at: startsAt,
+          ends_at: endsAt,
+          message: isReschedule
+            ? visitorNotified ? "Nouveau créneau enregistré et proposition envoyée au client." : "Nouveau créneau enregistré, mais l’e-mail de proposition n’a pas été envoyé."
+            : visitorNotified && teamNotified ? "Décision enregistrée et notifications envoyées."
+            : visitorNotified ? "Décision enregistrée et e-mail client envoyé, mais la notification interne a échoué."
+            : "Décision enregistrée, mais l’e-mail client n’a pas été envoyé. Vérifiez la configuration d’envoi.",
+        });
       }
 
       if (action === "admin_reply") {
