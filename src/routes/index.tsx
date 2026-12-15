@@ -195,7 +195,7 @@ function Hero() {
               ) : null}
               <div className="mt-8 flex flex-wrap gap-3">
                 <Button asChild variant="gold" size="lg">
-                  <Link to="/services">Demander un devis</Link>
+                  <Link to="/services#devis">Demander un devis</Link>
                 </Button>
                 <Button asChild size="lg" variant="outline" className="border-white/40 bg-transparent text-white hover:bg-white hover:text-foreground">
                   <Link to="/projets">Voir nos réalisations</Link>
@@ -316,7 +316,7 @@ function CallToAction() {
           <p className="mt-4 max-w-xl text-ink-foreground/70">Nos équipes vous accompagnent de l'étude à la livraison. Décrivez votre besoin, nous revenons vers vous rapidement.</p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <Button asChild variant="gold" size="lg"><Link to="/services">Demander un devis</Link></Button>
+          <Button asChild variant="gold" size="lg"><Link to="/services#devis">Demander un devis</Link></Button>
           <Button asChild size="lg" variant="outline" className="border-gold/50 bg-transparent text-ink-foreground hover:bg-gold hover:text-ink">
             <a href="tel:+2250707741484">07 07 74 14 84</a>
           </Button>
