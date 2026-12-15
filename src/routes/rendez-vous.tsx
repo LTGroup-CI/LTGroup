@@ -83,7 +83,11 @@ function AppointmentPage() {
       if (!data?.ok) throw new Error(data?.message || "La demande n’a pas pu être envoyée.");
       form.reset();
       setSlot("");
-      toast.success("Votre demande est enregistrée. Vous recevrez un e-mail de confirmation de réception.");
+      if (data?.teamNotified && data?.visitorConfirmationSent) {
+        toast.success("Votre demande est enregistrée. L’équipe a été avertie et votre confirmation e-mail a été envoyée.");
+      } else {
+        toast.error(data?.message || "Demande enregistrée, mais l'envoi d'au moins une notification e-mail a échoué.");
+      }
       void refetch();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Une erreur est survenue. Réessayez.");
