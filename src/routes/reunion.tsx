@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { CommShell } from "@/components/comm/CommShell";
 import { createFileRoute } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { mailSend, meetingRoomCreate, meetingRoomList, meetingParticipantAdd, meetingParticipantStatus } from "@/lib/mail.functions";
@@ -290,7 +291,7 @@ function MeetingPage() {
     try { await navigator.clipboard.writeText(location.origin + "/reunion?room=" + encodeURIComponent(room)); setNotice("Lien copié."); } catch { setNotice("Copie impossible."); }
   };
 
-  return <main className="min-h-dvh bg-[#0e1913] text-white">
+  return <CommShell active="reunion"><main className="min-h-dvh bg-[#0e1913] text-white">
     <header className="flex min-h-16 flex-wrap items-center justify-between gap-2 border-b border-white/10 px-3 py-2 sm:px-7">
       <a href="/mail" className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#c5aa66] text-[#132219]"><Video className="h-5 w-5"/></span><span className="font-semibold tracking-wide">LT GROUP <span className="font-normal text-white/45">· Communication</span></span></a>
       <nav aria-label="Modules de communication" className="flex w-full flex-nowrap items-center justify-between gap-0 overflow-hidden text-[11px] sm:w-auto sm:justify-center sm:gap-2 sm:text-xs"><a href="/mail" title="Mail" aria-label="Mail" className="flex min-w-0 flex-1 items-center justify-center rounded-lg px-1.5 py-2 text-white/80 transition-all duration-200 hover:bg-[#c5aa66]/20 hover:text-[#e5d29b] sm:flex-none sm:px-3"><Mail className="h-4 w-4 shrink-0"/> <span className="hidden sm:inline">Mail</span></a><a href="/agenda" title="Agenda" aria-label="Agenda" className="flex min-w-0 flex-1 items-center justify-center rounded-lg px-1.5 py-2 text-white/65 hover:bg-white/10 sm:flex-none sm:px-3"><CalendarDays className="h-4 w-4 shrink-0"/> <span className="hidden sm:inline">Agenda</span></a><span title="Visio" aria-label="Visio" className="flex min-w-0 flex-1 items-center justify-center rounded-lg border border-[#c5aa66]/40 bg-[#c5aa66]/15 px-1.5 py-2 font-semibold text-[#e5d29b] shadow-[0_0_18px_rgba(197,170,102,.12)] sm:flex-none sm:px-3"><Video className="h-4 w-4 shrink-0"/> <span className="hidden sm:inline">Visio</span></span><a href="/workspace" title="Espace de travail" aria-label="Espace de travail" className="flex min-w-0 flex-1 items-center justify-center rounded-lg px-1.5 py-2 text-white/65 hover:bg-white/10 sm:flex-none sm:px-3"><BriefcaseBusiness className="h-4 w-4 shrink-0"/> <span className="hidden sm:inline">Espace de travail</span></a><a href="/drive" title="Drive" aria-label="Drive" className="flex min-w-0 flex-1 items-center justify-center rounded-lg px-1.5 py-2 text-white/65 hover:bg-white/10 sm:flex-none sm:px-3"><HardDrive className="h-4 w-4 shrink-0"/> <span className="hidden sm:inline">Drive</span></a>
@@ -337,7 +338,7 @@ function MeetingPage() {
         {joined && chatOpen && <div className="border-t border-white/10 p-3"><div className="mb-2 max-h-36 space-y-1 overflow-y-auto">{chat.map((m,i)=><p key={i} className="text-xs"><b>{m.name} :</b> {m.text}</p>)}</div><div className="flex gap-2"><input value={chatText} onChange={e=>setChatText(e.target.value)} onKeyDown={e=>e.key==="Enter"&&void sendChat()} placeholder="Votre message…" className="h-10 min-w-0 flex-1 rounded-lg border border-white/15 bg-white/5 px-3 text-xs text-white"/><button onClick={()=>void sendChat()} className="rounded-lg bg-[#c5aa66] px-3 text-[#17251c]"><Send className="h-4 w-4"/></button></div></div>}
       </section>
     </div>
-  </main>;
+  </main></CommShell>;
 }
 
 function RemoteVideo({ peer }: { peer: Peer }) {
