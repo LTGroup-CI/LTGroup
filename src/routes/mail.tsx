@@ -305,13 +305,21 @@ function MailWorkspace() {
     try {
       const result = await loginMail({ data: { email, password } });
       setSessionToken(result.token);
-      try { localStorage.setItem("ltmail-session", JSON.stringify({ token: result.token, email: result.email })); } catch { /* Browser storage or session data may be unavailable. */ }
+      let sessionPersisted = true;
+      try { localStorage.setItem("ltmail-session", JSON.stringify({ token: result.token, email: result.email })); }
+      catch { sessionPersisted = false; }
       setEmail(result.email);
       setProfile((p) => ({ ...p, email: result.email }));
       setPassword("");
       setScreen("workspace");
       void loadMailContacts({ data: { token: result.token } }).then((data) => setMailContactsList(data.contacts)).catch(() => undefined);
-      pushNotification("Connexion à votre boîte professionnelle réussie.");
+      if (!sessionPersisted) {
+        pushNotification("Connexion réussie, mais le navigateur bloque le stockage local : vous devrez vous reconnecter après fermeture de cette page.");
+      } else if (result.smtpOk === false) {
+        pushNotification("Réception connectée. Envoi indisponible : " + (result.smtpMessage || "vérifiez les paramètres SMTP."));
+      } else {
+        pushNotification("Connexion à votre boîte professionnelle réussie. Session conservée sur cet appareil.");
+      }
     } catch (error) {
       const message = error instanceof Error && error.message.trim()
         ? error.message
