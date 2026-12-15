@@ -65,6 +65,9 @@ function WorkspacePage() {
   const [notice, setNotice] = useState("");
   const [editor, setEditor] = useState<WorkspaceItem | null>(null);
   const [docHtml, setDocHtml] = useState("<p>Commencez à rédiger votre document…</p>");
+  const [docHeader, setDocHeader] = useState("");
+  const [docFooter, setDocFooter] = useState("");
+  const [docMargins, setDocMargins] = useState("24mm");
   const [grid, setGrid] = useState<CellGrid>(emptyGrid);
   const [sheetData, setSheetData] = useState<SheetData[]>([{ name: "Feuil1", cells: emptyGrid() }]);
   const [activeSheetIndex, setActiveSheetIndex] = useState(0);
@@ -181,7 +184,7 @@ function WorkspacePage() {
 
   const openItem = (item: WorkspaceItem) => {
     setEditor(item); setRename(item.name); setSidePanel(null); clearDirty(); void loadReviewData(item.id); void loadMembers(item.id);
-    if (item.item_type === "document") setDocHtml(String(item.content?.["html"] || "<p></p>"));
+    if (item.item_type === "document") { setDocHtml(String(item.content?.["html"] || "<p></p>")); setDocHeader(String(item.content?.["header"] || "")); setDocFooter(String(item.content?.["footer"] || "")); setDocMargins(String(item.content?.["margins"] || "24mm")); }
     if (item.item_type === "spreadsheet") {
       const fallbackCells = Array.isArray(item.content?.["cells"]) ? item.content["cells"] as CellGrid : emptyGrid();
       const storedSheets = Array.isArray(item.content?.["sheets"]) ? item.content["sheets"] as SheetData[] : [];
@@ -229,7 +232,7 @@ function WorkspacePage() {
     setBusy(true);
     try {
       let content: Record<string,unknown> = {};
-      if (editor.item_type === "document") content = { html: cleanEditorHtml(docRef.current?.innerHTML || docHtml) };
+      if (editor.item_type === "document") content = { html: cleanEditorHtml(docRef.current?.innerHTML || docHtml), header: docHeader, footer: docFooter, margins: docMargins };
       if (editor.item_type === "spreadsheet") content = { cells: grid, sheets: sheetData.map((sheet, index) => index === activeSheetIndex ? { ...sheet, cells: grid } : sheet), activeSheetIndex };
       if (editor.item_type === "presentation") content = { slides };
       const saved = await workspaceSave({ data: { token, id: editor.id, name: rename, content, expected_updated_at: editor.updated_at } }) as WorkspaceItem;
