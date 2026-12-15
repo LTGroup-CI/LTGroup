@@ -3,6 +3,22 @@ import { withSupabase } from "npm:@supabase/server";
 const LOGO_URL =
   "https://ltgroup-ci.com/media/logo.jpg";
 const SITE_URL = "https://ltgroup-ci.com";
+function readResendApiKey() {
+  const raw = Deno.env.get("RESEND_API_KEY") || "";
+  // Tolerate accidental whitespace, surrounding quotes, or a copied Bearer prefix
+  // without ever writing the credential itself to logs.
+  const key = raw.trim().replace(/^Bearer\\s+/i, "").replace(/^["']|["']$/g, "").trim();
+  if (!key) throw new Error("RESEND_API_KEY n'est pas configurée dans les secrets Supabase.");
+  if (!key.startsWith("re_")) {
+    console.error("Resend API key configuration format is unexpected", {
+      configured: true,
+      startsWithExpectedPrefix: false,
+      containsWhitespace: /\\s/.test(key),
+    });
+  }
+  return key;
+}
+
 const NOTIFY_LIST = [
   "contact@ltgroup-ci.com",
   "dev@ltgroup-ci.com",
@@ -48,8 +64,7 @@ async function sendResend(input: {
   replyTo?: string;
   unsubscribeId?: string;
 }) {
-  const key = Deno.env.get("RESEND_API_KEY");
-  if (!key) throw new Error("RESEND_API_KEY n'est pas configurée dans Supabase Edge Functions.");
+  const key = readResendApiKey();
 
   const from = Deno.env.get("RESEND_FROM_EMAIL") || "LT GROUP <assistance@ltgroup-ci.com>";
   const response = await fetch("https://api.resend.com/emails", {
@@ -158,8 +173,7 @@ async function sendToNotifyList(input: {
   text?: string;
   replyTo?: string;
 }) {
-  const key = Deno.env.get("RESEND_API_KEY");
-  if (!key) throw new Error("RESEND_API_KEY n'est pas configurée dans Supabase Edge Functions.");
+  const key = readResendApiKey();
 
   const from = Deno.env.get("RESEND_FROM_EMAIL") || "LT GROUP <assistance@ltgroup-ci.com>";
   const messages = NOTIFY_LIST.map((to) => ({
