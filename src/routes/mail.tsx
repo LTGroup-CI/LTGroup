@@ -312,8 +312,11 @@ function MailWorkspace() {
       setScreen("workspace");
       void loadMailContacts({ data: { token: result.token } }).then((data) => setMailContactsList(data.contacts)).catch(() => undefined);
       pushNotification("Connexion à votre boîte professionnelle réussie.");
-    } catch {
-      pushNotification("Connexion impossible. Vérifiez votre adresse e-mail et votre mot de passe.");
+    } catch (error) {
+      const message = error instanceof Error && error.message.trim()
+        ? error.message
+        : "Une erreur inattendue empêche la connexion à votre boîte professionnelle.";
+      pushNotification(message);
     } finally { setMailLoading(false); }
   };
   useEffect(() => {
