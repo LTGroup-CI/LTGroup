@@ -28,9 +28,13 @@ function openWorkspaceSession(token: string): MailSession {
 
 function workspaceDb(token: string) {
   openWorkspaceSession(token);
-  const url = process.env["SUPABASE_URL"];
-  const key = process.env["SUPABASE_SERVICE_ROLE_KEY"];
-  if (!url || !key) throw new Error("Le service Espace de travail n'est pas configuré.");
+  const url = process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"];
+  // Accepte la clé secrète moderne Supabase (sb_secret_...) ou l'ancienne service_role.
+  const key = process.env["SUPABASE_SECRET_KEY"] || process.env["SUPABASE_SERVICE_ROLE_KEY"];
+  if (!url || !key) {
+    console.error("LT Workspace configuration missing:", { urlConfigured: Boolean(url), serverKeyConfigured: Boolean(key) });
+    throw new Error("Connexion Espace de travail indisponible : configuration serveur Supabase incomplète.");
+  }
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
