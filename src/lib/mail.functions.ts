@@ -38,7 +38,7 @@ function openSession(token: string): Session {
     decipher.setAuthTag(raw.subarray(12, 28));
     const clear = Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString("utf8");
     const session = JSON.parse(clear) as Session;
-    if (!session.email || !session.password) throw new Error("Session invalide");
+    if (!session.email || !session.password || !Number.isFinite(session.exp) || session.exp <= Date.now()) throw new Error("Session invalide");
     return session;
   } catch {
     throw new Error("Session expirée. Veuillez vous reconnecter.");
@@ -61,12 +61,12 @@ function isAuthFailure(error: unknown) {
   const e = error as { authenticationFailed?: boolean; responseText?: string; serverResponseCode?: string; message?: string; responseCode?: number } | null;
   if (!e) return false;
   if (e.authenticationFailed || e.serverResponseCode === "AUTHENTICATIONFAILED" || e.responseCode === 535) return true;
-  return /auth|login|password|credentials/i.test((e.message || "") + " " + (e.responseText || ""));
+  return /authentication failed|invalid credentials|login incorrect|password incorrect|authenticationfailure/i.test((e.message || "") + " " + (e.responseText || ""));
 }
 
 async function connectImap(session: Session) {
   let lastError: unknown;
-  for (const host of [...new Set([FALLBACK_HOST, IMAP_HOST])]) {
+  for (const host of [...new Set([IMAP_HOST, FALLBACK_HOST])]) {
     const client = makeImap(session, host);
     // Sans écouteur, une coupure réseau tardive ferait planter le serveur.
     client.on("error", () => undefined);
@@ -80,13 +80,19 @@ async function connectImap(session: Session) {
       if (isAuthFailure(error)) throw new Error("Adresse e-mail ou mot de passe incorrect.");
     }
   }
-  console.error("LT Mail IMAP:", lastError instanceof Error ? lastError.message : lastError);
-  throw new Error("Le serveur de messagerie ne répond pas pour le moment. Réessayez dans quelques instants.");
+  const failure = lastError as { code?: string; responseText?: string; message?: string } | null;
+  const code = failure?.code || "UNKNOWN";
+  console.error("LT Mail IMAP connection failed:", { code, message: failure?.message, responseText: failure?.responseText });
+  if (/ENOTFOUND|EAI_AGAIN/.test(code)) throw new Error("Serveur IMAP introuvable (DNS). Vérifiez le nom du serveur mail.");
+  if (/CERT|TLS|SSL/.test(code) || /certificate|hostname.*match|self.signed/i.test(failure?.message || "")) throw new Error("Sécurisation TLS du serveur IMAP invalide. Vérifiez le certificat et le nom d'hôte.");
+  if (/ECONNREFUSED/.test(code)) throw new Error("Connexion IMAP refusée par le serveur. Vérifiez le port 993 et le service de messagerie.");
+  if (/ETIMEDOUT|ESOCKET|ECONNRESET|EHOSTUNREACH/.test(code)) throw new Error("Le serveur IMAP est injoignable ou ne répond pas sur le port 993. Vérifiez le réseau et le service de messagerie.");
+  throw new Error("Connexion IMAP impossible (" + code + "). Vérifiez la configuration du serveur de messagerie.");
 }
 
 async function connectSmtp(session: Session) {
   let lastError: unknown;
-  for (const host of [...new Set([FALLBACK_HOST, SMTP_HOST])]) {
+  for (const host of [...new Set([SMTP_HOST, FALLBACK_HOST])]) {
     for (const endpoint of [{ port: SMTP_PORT, secure: true }, { port: 587, secure: false }]) {
       const transport = nodemailer.createTransport({
         host, port: endpoint.port, secure: endpoint.secure, requireTLS: !endpoint.secure,
@@ -104,8 +110,14 @@ async function connectSmtp(session: Session) {
       }
     }
   }
-  console.error("LT Mail SMTP:", lastError instanceof Error ? lastError.message : lastError);
-  throw new Error("Le serveur d'envoi ne répond pas pour le moment. Réessayez dans quelques instants.");
+  const failure = lastError as { code?: string; response?: string; message?: string } | null;
+  const code = failure?.code || "UNKNOWN";
+  console.error("LT Mail SMTP connection failed:", { code, message: failure?.message, response: failure?.response });
+  if (/ENOTFOUND|EAI_AGAIN/.test(code)) throw new Error("Serveur SMTP introuvable (DNS). Vérifiez le nom du serveur d'envoi.");
+  if (/CERT|TLS|SSL/.test(code) || /certificate|hostname.*match|self.signed/i.test(failure?.message || "")) throw new Error("Sécurisation TLS du serveur SMTP invalide. Vérifiez le certificat et le nom d'hôte.");
+  if (/ECONNREFUSED/.test(code)) throw new Error("Connexion SMTP refusée. Vérifiez les ports 465/587 et le service d'envoi.");
+  if (/ETIMEDOUT|ESOCKET|ECONNRESET|EHOSTUNREACH/.test(code)) throw new Error("Le serveur SMTP est injoignable ou ne répond pas sur les ports 465/587.");
+  throw new Error("Connexion SMTP impossible (" + code + "). Vérifiez la configuration du serveur d'envoi.");
 }
 
 async function listFolders(client: ImapFlow): Promise<FolderInfo[]> {
@@ -227,7 +239,18 @@ export const mailLogin = createServerFn({ method: "POST" })
     try {
       await client.mailboxOpen("INBOX");
       const folders = await listFolders(client);
-      return { ok: true as const, token: sealSession(session), email: session.email, folders };
+      // Réception et envoi sont vérifiés séparément : une panne SMTP ne bloque
+      // pas l'accès aux messages entrants, mais l'utilisateur est averti dès la connexion.
+      let smtpOk = true;
+      let smtpMessage = "";
+      try {
+        const transport = await connectSmtp(session);
+        transport.close();
+      } catch (error) {
+        smtpOk = false;
+        smtpMessage = error instanceof Error ? error.message : "Serveur d'envoi indisponible.";
+      }
+      return { ok: true as const, token: sealSession(session), email: session.email, folders, smtpOk, smtpMessage };
     } finally {
       await client.logout().catch(() => undefined);
     }
