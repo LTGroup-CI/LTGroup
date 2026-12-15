@@ -34,14 +34,18 @@ export const submitRequest = createServerFn({ method: "POST" })
 
       return {
         ok: true as const,
+        teamNotified: Boolean(result["teamNotified"]),
+        confirmationSent: Boolean(result["confirmationSent"]),
         message:
           String(result["message"]) ||
-          "Votre demande a bien été envoyée. Un e-mail de confirmation vous a été adressé.",
+          "Votre demande a bien été enregistrée.",
       };
     } catch (error) {
       console.error("LT GROUP mail request error", error);
       return {
         ok: false as const,
+        teamNotified: false,
+        confirmationSent: false,
         message:
           "L'envoi a échoué. Merci de réessayer.",
       };
