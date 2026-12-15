@@ -52,6 +52,7 @@ function Page() {
   const send = useServerFn(submitRequest);
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
+  const [emailResult, setEmailResult] = useState<{ teamNotified: boolean; confirmationSent: boolean } | null>(null);
 
   const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -76,8 +77,10 @@ function Page() {
       });
       if (res.ok) {
         setDone(true);
+        setEmailResult({ teamNotified: res.teamNotified, confirmationSent: res.confirmationSent });
         form.reset();
-        toast.success(res.message);
+        if (res.teamNotified && res.confirmationSent) toast.success(res.message);
+        else toast.error("Demande enregistrée, mais au moins un e-mail n’a pas été envoyé. Consultez le message de suivi.");
       } else {
         toast.error(res.message);
       }
@@ -114,10 +117,14 @@ function Page() {
             <div className="rounded-md border border-gold/40 bg-muted p-6">
               <h3 className="font-display text-xl">Demande envoyée</h3>
               <p className="mt-2 text-sm text-muted-foreground">
-                Merci ! Votre demande de devis a bien été transmise à nos équipes. Nous revenons
-                vers vous très rapidement.
+                {emailResult?.teamNotified
+                  ? "Votre demande a bien été transmise à nos équipes."
+                  : "Votre demande a été enregistrée, mais la notification e-mail à l’équipe a échoué. Elle n’a donc pas été confirmée comme reçue par nos équipes."}
+                {emailResult?.confirmationSent
+                  ? " Un e-mail de confirmation vous a également été envoyé."
+                  : " L’e-mail de confirmation au demandeur n’a pas été envoyé."}
               </p>
-              <Button className="mt-5" variant="gold" onClick={() => setDone(false)}>
+              <Button className="mt-5" variant="gold" onClick={() => { setDone(false); setEmailResult(null); }}>
                 Envoyer une autre demande
               </Button>
             </div>
