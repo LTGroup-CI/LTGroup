@@ -1061,6 +1061,45 @@ export type Database = {
         }
         Relationships: []
       }
+      workspace_comments: {
+        Row: {
+          author_email: string
+          body: string
+          created_at: string
+          id: string
+          item_id: string
+          owner_email: string
+          resolved_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          author_email: string
+          body: string
+          created_at?: string
+          id?: string
+          item_id: string
+          owner_email: string
+          resolved_at?: string | null
+        }
+        Update: {
+          author_email?: string
+          body?: string
+          created_at?: string
+          id?: string
+          item_id?: string
+          owner_email?: string
+          resolved_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workspace_comments_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "workspace_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       workspace_items: {
         Row: {
           content: NonNullable<Json>
@@ -1112,6 +1151,120 @@ export type Database = {
           },
         ]
       }
+      workspace_members: {
+        Row: {
+          created_at: string
+          id: string
+          invited_by: string
+          item_id: string
+          member_email: string
+          owner_email: string
+          permission: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          invited_by: string
+          item_id: string
+          member_email: string
+          owner_email: string
+          permission?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          invited_by?: string
+          item_id?: string
+          member_email?: string
+          owner_email?: string
+          permission?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workspace_members_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "workspace_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      workspace_presence: {
+        Row: {
+          id: string
+          is_editing: boolean
+          item_id: string
+          last_seen: string
+          owner_email: string
+          user_email: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          is_editing?: boolean
+          item_id: string
+          last_seen?: string
+          owner_email: string
+          user_email: string
+        }
+        Update: {
+          id?: string
+          is_editing?: boolean
+          item_id?: string
+          last_seen?: string
+          owner_email?: string
+          user_email?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workspace_presence_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "workspace_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      workspace_versions: {
+        Row: {
+          content: NonNullable<Json>
+          created_at: string
+          editor_email: string
+          id: string
+          item_id: string
+          name: string
+          owner_email: string
+        }
+        ComputedFields: never
+        Insert: {
+          content?: NonNullable<Json>
+          created_at?: string
+          editor_email: string
+          id?: string
+          item_id: string
+          name: string
+          owner_email: string
+        }
+        Update: {
+          content?: NonNullable<Json>
+          created_at?: string
+          editor_email?: string
+          id?: string
+          item_id?: string
+          name?: string
+          owner_email?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workspace_versions_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "workspace_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -1127,6 +1280,35 @@ export type Database = {
           ends_at: string
           starts_at: string
         }[]
+      }
+      workspace_save_if_current: {
+        Args: {
+          p_content: Json
+          p_editor_email: string
+          p_expected_updated_at: string
+          p_item_id: string
+          p_name: string
+          p_owner_email: string
+        }
+        Returns: {
+          content: NonNullable<Json>
+          created_at: string
+          id: string
+          item_type: string
+          mime_type: string | null
+          name: string
+          owner_email: string
+          parent_id: string | null
+          size_bytes: number
+          storage_path: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "workspace_items"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
     }
     Enums: {
