@@ -187,20 +187,34 @@ function MailWorkspace() {
   const [messageListWidth, setMessageListWidth] = useState(() => {
     try {
       const saved = Number(localStorage.getItem("ltmail-message-list-width"));
-      return Number.isFinite(saved) && saved >= 260 && saved <= 720 ? saved : 340;
+      return Number.isFinite(saved) && saved >= 180 ? saved : 340;
     } catch { return 340; }
+  });
+  const [messageListCollapsed, setMessageListCollapsed] = useState(() => {
+    try { return localStorage.getItem("ltmail-message-list-collapsed") === "true"; } catch { return false; }
   });
   const splitPaneRef = useRef<HTMLDivElement>(null);
   const splitDragging = useRef(false);
   const resizeMessageList = (clientX: number) => {
     const bounds = splitPaneRef.current?.getBoundingClientRect();
     if (!bounds) return;
-    const maxWidth = Math.max(300, Math.min(720, bounds.width - 420));
-    setMessageListWidth(Math.max(260, Math.min(maxWidth, clientX - bounds.left)));
+    const requestedWidth = clientX - bounds.left;
+    if (requestedWidth <= 48) {
+      setMessageListCollapsed(true);
+      return;
+    }
+    setMessageListCollapsed(false);
+    // Pas de plafond fixe : la liste peut prendre toute la place disponible
+    // en préservant seulement une largeur minimale pour le message ouvert.
+    const maxWidth = Math.max(180, bounds.width - 320);
+    setMessageListWidth(Math.max(180, Math.min(maxWidth, requestedWidth)));
   };
   useEffect(() => {
-    try { localStorage.setItem("ltmail-message-list-width", String(messageListWidth)); } catch { /* Stockage local indisponible. */ }
-  }, [messageListWidth]);
+    try {
+      localStorage.setItem("ltmail-message-list-width", String(messageListWidth));
+      localStorage.setItem("ltmail-message-list-collapsed", String(messageListCollapsed));
+    } catch { /* Stockage local indisponible. */ }
+  }, [messageListWidth, messageListCollapsed]);
   const [query, setQuery] = useState("");
   const [compose, setCompose] = useState(false);
   const [composeTo, setComposeTo] = useState("");
@@ -720,8 +734,8 @@ function MailWorkspace() {
             <div><p className="text-[10px] font-semibold uppercase tracking-[.15em] text-[#9a7b36]">ESPACE DE TRAVAIL</p><h1 className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">{folder}</h1></div>
             <div className="flex items-center gap-1.5"><button onClick={() => { setMailLoading(true); void listMail({ data: { token: sessionToken, folder } }).then((r) => setMessages(r.messages.map((m) => ({ ...m, id: `${m.folder}:${m.id}`, uid: m.id, date: new Date(m.date).toLocaleString("fr-FR"), sortDate: new Date(m.date).getTime(), initials: (m.from || "?").slice(0, 2).toUpperCase(), color: "bg-[#e8efe9] text-[#315b40]" })) as MailItem[])).catch((e) => pushNotification(e instanceof Error ? e.message : "Actualisation impossible.")).finally(() => setMailLoading(false)); }} className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50" title="Actualiser"><RefreshCw className="h-4 w-4" /></button><button onClick={() => setSignatureOpen(true)} className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 md:hidden" title="Signature"><Signature className="h-4 w-4" /></button></div>
           </div>
-          <div ref={splitPaneRef} className="grid min-h-0 flex-1 overflow-hidden rounded-xl border border-[#d8e1da] bg-white shadow-sm grid-cols-1 xl:grid-cols-[minmax(260px,340px)_6px_minmax(0,1fr)]" style={{ gridTemplateColumns: typeof window !== "undefined" && window.innerWidth >= 1280 ? "minmax(260px, " + messageListWidth + "px) 6px minmax(0, 1fr)" : undefined }}>
-            <div className={(selected ? "hidden xl:flex " : "flex ") + "min-h-0 min-w-0 flex-col border-r border-[#dfe6e0]"}>
+          <div ref={splitPaneRef} className="grid min-h-0 flex-1 overflow-hidden rounded-xl border border-[#d8e1da] bg-white shadow-sm grid-cols-1 xl:grid-cols-[minmax(0,340px)_8px_minmax(0,1fr)]" style={{ gridTemplateColumns: typeof window !== "undefined" && window.innerWidth >= 1280 ? (messageListCollapsed ? "0px 8px minmax(0, 1fr)" : messageListWidth + "px 8px minmax(0, 1fr)") : undefined }}>
+            <div className={(selected ? "hidden xl:flex " : "flex ") + "min-h-0 min-w-0 flex-col border-r border-[#dfe6e0] " + (messageListCollapsed ? "hidden xl:hidden" : "")}>
               <div className="flex items-center justify-between border-b border-[#edf0ed] px-4 py-3"><div className="flex items-center gap-2"><input type="checkbox" aria-label="Sélectionner tous les messages" className="accent-[#285b3d]" /><span className="text-[10px] font-medium text-slate-500">Sélectionner</span></div><div className="relative"><button type="button" onClick={() => setSortMenuOpen((open) => !open)} className="flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-medium text-slate-600 hover:bg-slate-100">{sortOrder === "newest" ? "Plus récents" : "Plus anciens"} <ChevronDown className="h-3 w-3" /></button>{sortMenuOpen && <div className="absolute right-0 top-full z-30 mt-1 w-36 rounded-lg border border-slate-200 bg-white p-1 shadow-lg"><button type="button" onClick={() => { setSortOrder("newest"); setSortMenuOpen(false); }} className={"w-full rounded-md px-3 py-2 text-left text-[11px] " + (sortOrder === "newest" ? "bg-[#edf4ee] font-semibold text-[#24543b]" : "text-slate-600 hover:bg-slate-50")}>Plus récents</button><button type="button" onClick={() => { setSortOrder("oldest"); setSortMenuOpen(false); }} className={"w-full rounded-md px-3 py-2 text-left text-[11px] " + (sortOrder === "oldest" ? "bg-[#edf4ee] font-semibold text-[#24543b]" : "text-slate-600 hover:bg-slate-50")}>Plus anciens</button></div>}</div></div>
               <div className="border-b border-[#edf0ed] px-3 py-2 md:hidden"><div className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Rechercher…" className="h-9 w-full rounded-lg bg-slate-50 pl-9 pr-3 text-xs outline-none" /></div></div>
               {folder === "Boîte de réception" ? <div className="flex shrink-0 gap-1 overflow-x-auto overscroll-x-contain border-b border-[#aeb8b1] bg-[#f2f4f2] px-2 py-1.5 [scrollbar-width:thin]" onWheel={(e)=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.currentTarget.scrollLeft+=e.deltaY;}}}>
@@ -743,13 +757,14 @@ function MailWorkspace() {
               role="separator"
               aria-orientation="vertical"
               aria-label="Redimensionner la liste des messages"
-              aria-valuemin={260}
-              aria-valuemax={720}
-              aria-valuenow={messageListWidth}
+              aria-valuemin={0}
+              aria-valuemax={splitPaneRef.current ? Math.max(180, splitPaneRef.current.clientWidth - 320) : 1200}
+              aria-valuenow={messageListCollapsed ? 0 : messageListWidth}
               tabIndex={0}
-              title="Faire glisser pour ajuster la largeur"
+              title={messageListCollapsed ? "Cliquer pour rouvrir la liste des messages" : "Faire glisser pour ajuster la largeur ; pousser complètement à gauche pour replier"}
+              onClick={() => { if (messageListCollapsed) setMessageListCollapsed(false); }}
               onPointerDown={(event) => {
-                if (window.innerWidth < 1280) return;
+                if (window.innerWidth < 1280 || messageListCollapsed) return;
                 splitDragging.current = true;
                 event.currentTarget.setPointerCapture(event.pointerId);
                 resizeMessageList(event.clientX);
@@ -761,14 +776,22 @@ function MailWorkspace() {
               }}
               onPointerCancel={() => { splitDragging.current = false; }}
               onKeyDown={(event) => {
-                if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                if (event.key === "Enter" || event.key === " ") {
                   event.preventDefault();
-                  setMessageListWidth((width) => Math.max(260, Math.min(720, width + (event.key === "ArrowRight" ? 20 : -20))));
+                  setMessageListCollapsed((value) => !value);
+                } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                  event.preventDefault();
+                  setMessageListCollapsed(false);
+                  const bounds = splitPaneRef.current?.getBoundingClientRect();
+                  const maxWidth = bounds ? Math.max(180, bounds.width - 320) : 1200;
+                  setMessageListWidth((width) => Math.max(180, Math.min(maxWidth, width + (event.key === "ArrowRight" ? 24 : -24))));
                 }
               }}
-              className="group hidden xl:flex cursor-col-resize touch-none items-stretch justify-center bg-[#f2f5f2] outline-none transition-colors hover:bg-[#e3ece5] focus-visible:bg-[#dce9df]"
+              className="group hidden xl:flex cursor-col-resize touch-none items-center justify-center bg-[#f2f5f2] outline-none transition-colors hover:bg-[#e3ece5] focus-visible:bg-[#dce9df]"
             >
-              <span className="w-[2px] rounded-full bg-[#c5d1c7] transition-all group-hover:w-1 group-hover:bg-[#39744e] group-focus-visible:bg-[#39744e]" />
+              <span className="flex h-12 w-2 items-center justify-center rounded-full bg-[#c5d1c7] text-[#315b40] transition-all group-hover:w-3 group-hover:bg-[#39744e] group-hover:text-white">
+                {messageListCollapsed ? <ChevronRight className="h-3 w-3" /> : <span className="h-7 w-[2px] rounded-full bg-current" />}
+              </span>
             </div>
             <div className={(selected ? "flex " : "hidden xl:flex ") + "min-h-0 min-w-0 flex-col"}>
               {activeMail ? <>
