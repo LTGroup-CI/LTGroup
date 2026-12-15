@@ -184,6 +184,23 @@ function MailWorkspace() {
   const [mailContactsList, setMailContactsList] = useState<MailContact[]>([]);
   const previousUids = useRef<string[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
+  const [messageListWidth, setMessageListWidth] = useState(() => {
+    try {
+      const saved = Number(localStorage.getItem("ltmail-message-list-width"));
+      return Number.isFinite(saved) && saved >= 260 && saved <= 720 ? saved : 340;
+    } catch { return 340; }
+  });
+  const splitPaneRef = useRef<HTMLDivElement>(null);
+  const splitDragging = useRef(false);
+  const resizeMessageList = (clientX: number) => {
+    const bounds = splitPaneRef.current?.getBoundingClientRect();
+    if (!bounds) return;
+    const maxWidth = Math.max(300, Math.min(720, bounds.width - 420));
+    setMessageListWidth(Math.max(260, Math.min(maxWidth, clientX - bounds.left)));
+  };
+  useEffect(() => {
+    try { localStorage.setItem("ltmail-message-list-width", String(messageListWidth)); } catch { /* Stockage local indisponible. */ }
+  }, [messageListWidth]);
   const [query, setQuery] = useState("");
   const [compose, setCompose] = useState(false);
   const [composeTo, setComposeTo] = useState("");
@@ -703,7 +720,7 @@ function MailWorkspace() {
             <div><p className="text-[10px] font-semibold uppercase tracking-[.15em] text-[#9a7b36]">ESPACE DE TRAVAIL</p><h1 className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">{folder}</h1></div>
             <div className="flex items-center gap-1.5"><button onClick={() => { setMailLoading(true); void listMail({ data: { token: sessionToken, folder } }).then((r) => setMessages(r.messages.map((m) => ({ ...m, id: `${m.folder}:${m.id}`, uid: m.id, date: new Date(m.date).toLocaleString("fr-FR"), sortDate: new Date(m.date).getTime(), initials: (m.from || "?").slice(0, 2).toUpperCase(), color: "bg-[#e8efe9] text-[#315b40]" })) as MailItem[])).catch((e) => pushNotification(e instanceof Error ? e.message : "Actualisation impossible.")).finally(() => setMailLoading(false)); }} className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50" title="Actualiser"><RefreshCw className="h-4 w-4" /></button><button onClick={() => setSignatureOpen(true)} className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 md:hidden" title="Signature"><Signature className="h-4 w-4" /></button></div>
           </div>
-          <div className={"grid min-h-0 flex-1 overflow-hidden rounded-xl border border-[#d8e1da] bg-white shadow-sm " + "grid-cols-1 xl:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]"}>
+          <div ref={splitPaneRef} className="grid min-h-0 flex-1 overflow-hidden rounded-xl border border-[#d8e1da] bg-white shadow-sm grid-cols-1 xl:grid-cols-[minmax(260px,340px)_6px_minmax(0,1fr)]" style={{ gridTemplateColumns: typeof window !== "undefined" && window.innerWidth >= 1280 ? "minmax(260px, " + messageListWidth + "px) 6px minmax(0, 1fr)" : undefined }}>
             <div className={(selected ? "hidden xl:flex " : "flex ") + "min-h-0 min-w-0 flex-col border-r border-[#dfe6e0]"}>
               <div className="flex items-center justify-between border-b border-[#edf0ed] px-4 py-3"><div className="flex items-center gap-2"><input type="checkbox" aria-label="Sélectionner tous les messages" className="accent-[#285b3d]" /><span className="text-[10px] font-medium text-slate-500">Sélectionner</span></div><div className="relative"><button type="button" onClick={() => setSortMenuOpen((open) => !open)} className="flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-medium text-slate-600 hover:bg-slate-100">{sortOrder === "newest" ? "Plus récents" : "Plus anciens"} <ChevronDown className="h-3 w-3" /></button>{sortMenuOpen && <div className="absolute right-0 top-full z-30 mt-1 w-36 rounded-lg border border-slate-200 bg-white p-1 shadow-lg"><button type="button" onClick={() => { setSortOrder("newest"); setSortMenuOpen(false); }} className={"w-full rounded-md px-3 py-2 text-left text-[11px] " + (sortOrder === "newest" ? "bg-[#edf4ee] font-semibold text-[#24543b]" : "text-slate-600 hover:bg-slate-50")}>Plus récents</button><button type="button" onClick={() => { setSortOrder("oldest"); setSortMenuOpen(false); }} className={"w-full rounded-md px-3 py-2 text-left text-[11px] " + (sortOrder === "oldest" ? "bg-[#edf4ee] font-semibold text-[#24543b]" : "text-slate-600 hover:bg-slate-50")}>Plus anciens</button></div>}</div></div>
               <div className="border-b border-[#edf0ed] px-3 py-2 md:hidden"><div className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Rechercher…" className="h-9 w-full rounded-lg bg-slate-50 pl-9 pr-3 text-xs outline-none" /></div></div>
@@ -722,6 +739,37 @@ function MailWorkspace() {
               
             </div>
 
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Redimensionner la liste des messages"
+              aria-valuemin={260}
+              aria-valuemax={720}
+              aria-valuenow={messageListWidth}
+              tabIndex={0}
+              title="Faire glisser pour ajuster la largeur"
+              onPointerDown={(event) => {
+                if (window.innerWidth < 1280) return;
+                splitDragging.current = true;
+                event.currentTarget.setPointerCapture(event.pointerId);
+                resizeMessageList(event.clientX);
+              }}
+              onPointerMove={(event) => { if (splitDragging.current) resizeMessageList(event.clientX); }}
+              onPointerUp={(event) => {
+                splitDragging.current = false;
+                if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+              }}
+              onPointerCancel={() => { splitDragging.current = false; }}
+              onKeyDown={(event) => {
+                if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                  event.preventDefault();
+                  setMessageListWidth((width) => Math.max(260, Math.min(720, width + (event.key === "ArrowRight" ? 20 : -20))));
+                }
+              }}
+              className="group hidden xl:flex cursor-col-resize touch-none items-stretch justify-center bg-[#f2f5f2] outline-none transition-colors hover:bg-[#e3ece5] focus-visible:bg-[#dce9df]"
+            >
+              <span className="w-[2px] rounded-full bg-[#c5d1c7] transition-all group-hover:w-1 group-hover:bg-[#39744e] group-focus-visible:bg-[#39744e]" />
+            </div>
             <div className={(selected ? "flex " : "hidden xl:flex ") + "min-h-0 min-w-0 flex-col"}>
               {activeMail ? <>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#edf0ed] px-4 py-3 sm:px-6"><div className="flex items-center gap-1"><button onClick={() => setSelected(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" title="Retour aux messages"><ArrowLeft className="h-4 w-4" /></button><button onClick={() => toggleStar(activeMail.id)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"><Star className={"h-4 w-4 " + (activeMail.starred ? "fill-[#c5a34f] text-[#c5a34f]" : "")} /></button><button onClick={() => moveTo(activeMail.id, "Archives")} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100" title="Archiver"><Archive className="h-4 w-4" /></button><button onClick={() => moveTo(activeMail.id, "Corbeille")} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100" title="Supprimer"><Trash2 className="h-4 w-4" /></button></div><button onClick={() => startReply(false)} title="Répondre" className="rounded-lg border border-[#cbd8ce] bg-[#edf4ee] px-2.5 py-2 text-[10px] font-semibold text-[#234b32] hover:bg-[#e1ece3]"><Reply className="inline h-3.5 w-3.5" /><span className="ml-1 hidden sm:inline">Répondre</span></button><button onClick={() => startReply(false,true)} title="Répondre à tous" className="rounded-lg border border-slate-200 px-2.5 py-2 text-[10px] font-semibold text-slate-600 hover:bg-slate-50"><Reply className="inline h-3.5 w-3.5" /><span className="ml-1 hidden sm:inline">À tous</span></button><button onClick={() => startReply(true)} title="Transférer" className="rounded-lg border border-slate-200 px-2.5 py-2 text-[10px] font-semibold text-slate-600 hover:bg-slate-50"><Forward className="inline h-3.5 w-3.5" /><span className="ml-1 hidden sm:inline">Transférer</span></button><button onClick={startShare} title="Partager" className="rounded-lg border border-[#cbd8ce] bg-[#edf4ee] px-2.5 py-2 text-[10px] font-semibold text-[#234b32] hover:bg-[#e1ece3]"><Share2 className="inline h-3.5 w-3.5" /><span className="ml-1 hidden sm:inline">Partager</span></button><div className="flex items-center gap-1"><button onClick={() => { const index = visibleMessages.findIndex((m) => m.id === activeMail.id); const previous = visibleMessages[index + 1]; if (previous) { setSelected(previous.id); markRead(previous.id); } }} title="Message précédent" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"><ChevronLeft className="h-4 w-4" /></button><button onClick={() => { const index = visibleMessages.findIndex((m) => m.id === activeMail.id); const next = visibleMessages[index - 1]; if (next) { setSelected(next.id); markRead(next.id); } }} title="Message suivant" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"><ChevronRight className="h-4 w-4" /></button><button onClick={() => { void navigator.clipboard?.writeText(activeMail.text || activeMail.preview || ""); pushNotification("Contenu du message copié."); }} title="Copier le contenu" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"><MoreHorizontal className="h-4 w-4" /></button></div></div>
