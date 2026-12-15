@@ -591,3 +591,32 @@ main > section.reveal { animation: none; }
   outline: 2px solid #293b30;
   outline-offset: 2px;
 }
+
+
+/* Champs de formulaire — contraste lisible et cohérent sur toutes les pages publiques. */
+@layer components {
+  main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  main select,
+  main textarea {
+    min-width: 0;
+    color: var(--foreground);
+    background-color: var(--card);
+    border: 1.5px solid #87948b !important;
+    border-radius: .5rem;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 5%);
+    transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+  }
+  main input::placeholder,
+  main textarea::placeholder { color: #68756d; opacity: 1; }
+  main input:focus,
+  main select:focus,
+  main textarea:focus {
+    border-color: #526c5b !important;
+    outline: 0;
+    box-shadow: 0 0 0 3px rgb(82 108 91 / 16%);
+  }
+  main input:disabled,
+  main select:disabled,
+  main textarea:disabled { background: #edf0ed; color: #647067; cursor: not-allowed; }
+  #devis { scroll-margin-top: 112px; }
+}
