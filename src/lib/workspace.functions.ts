@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
-import { createDecipheriv, createHash } from "node:crypto";
+import { createDecipheriv } from "node:crypto";
+import { ltmailSessionKey } from "./ltmail-session.server";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
@@ -7,11 +8,9 @@ type MailSession = { email: string; password: string; exp?: number };
 
 function openWorkspaceSession(token: string): MailSession {
   try {
-    const secret = process.env["LTMAIL_SESSION_SECRET"];
-    if (!secret) throw new Error("Service indisponible.");
     const raw = Buffer.from(token, "base64url");
     if (raw.length < 30) throw new Error("Session invalide.");
-    const key = createHash("sha256").update(secret).digest();
+    const key = ltmailSessionKey();
     const decipher = createDecipheriv("aes-256-gcm", key, raw.subarray(0, 12));
     decipher.setAuthTag(raw.subarray(12, 28));
     const clear = Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString("utf8");

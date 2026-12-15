@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { LtAccessGate } from "@/components/site/LtAccessGate";
 import { createFileRoute } from "@tanstack/react-router";
 import { driveDownload, driveUpload, workspaceCreate, workspaceDelete, workspaceList } from "@/lib/workspace.functions";
 import { ArrowLeft, Download, File, FileImage, FileSpreadsheet, FileText, Folder, FolderPlus, HardDrive, LoaderCircle, RefreshCw, Trash2, Upload, X } from "lucide-react";
@@ -58,7 +59,7 @@ function DrivePage(){
   try{await workspaceDelete({data:{token,id:item.id}});setItems(old=>old.filter(x=>x.id!==item.id));}
   catch(e){setError(e instanceof Error?e.message:"Suppression impossible.");}
  };
- if(!token)return <main className="grid min-h-screen place-items-center bg-[#f3f6f3] p-5 text-center"><div className="max-w-md rounded-3xl border border-[#dce7dd] bg-white p-8 shadow-xl"><HardDrive className="mx-auto h-10 w-10 text-[#b0924e]"/><h1 className="mt-4 text-2xl font-bold text-[#193126]">LT Drive</h1><p className="mt-2 text-sm text-slate-500">Connectez-vous à LT Mail pour accéder au stockage professionnel.</p><a href="/mail" className="mt-5 inline-flex rounded-xl bg-[#193d2b] px-5 py-3 text-sm font-semibold text-white">Se connecter à LT Mail</a></div></main>;
+ if(!token)return <LtAccessGate title="LT Drive" description="Connectez-vous avec votre adresse professionnelle pour accéder au stockage de l’équipe." icon={<HardDrive className="h-5 w-5" />} onConnected={(value)=>{setLoading(true);setToken(value);}} />;
 
  return <main className="min-h-screen bg-[#f3f6f3] text-[#193126]">
   <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2 border-b border-[#dce7dd] bg-white/95 px-3 py-2 shadow-sm backdrop-blur sm:px-5">

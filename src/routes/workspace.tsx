@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { LtAccessGate } from "@/components/site/LtAccessGate";
 import { createFileRoute } from "@tanstack/react-router";
 import { workspaceCreate, workspaceDelete, workspaceGet, workspaceList, workspaceSave, driveDownload, workspaceVersionList, workspaceVersionRestore, workspaceCommentList, workspaceCommentCreate, workspaceMemberList, workspaceMemberInvite, workspaceMemberRevoke, workspacePresenceHeartbeat, workspacePresenceList } from "@/lib/workspace.functions";
 import { evaluateFormula } from "@/lib/spreadsheet";
@@ -364,7 +365,7 @@ function WorkspacePage() {
     return { row: Number(match[2]!)-1, col: col-1 };
   }, [activeCell]);
 
-  if (!token) return <main className="grid min-h-screen place-items-center bg-[#f3f6f3] p-5 text-center text-[#193126]"><div className="max-w-md rounded-3xl border border-[#dce7dd] bg-white p-8 shadow-xl"><HardDrive className="mx-auto h-10 w-10 text-[#b0924e]"/><h1 className="mt-4 text-2xl font-bold">Espace de travail LT GROUP</h1><p className="mt-2 text-sm text-slate-500">Connectez-vous à votre messagerie professionnelle LT Mail pour accéder à vos documents et à LT Drive.</p><a href="/mail" className="mt-5 inline-flex rounded-xl bg-[#193d2b] px-5 py-3 text-sm font-semibold text-white">Se connecter à LT Mail</a></div></main>;
+  if (!token) return <LtAccessGate title="Espace de travail" description="Connectez-vous avec votre adresse professionnelle pour ouvrir vos documents, tableaux et présentations." icon={<BriefcaseBusiness className="h-5 w-5" />} onConnected={(value) => { setLoading(true); setToken(value); }} />;
 
   return <main className="min-h-screen bg-[#f3f6f3] text-[#193126]">
     <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2 border-b border-[#dce7dd] bg-white/95 px-3 py-2 shadow-sm backdrop-blur sm:px-5">

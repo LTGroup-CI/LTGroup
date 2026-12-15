@@ -7,6 +7,7 @@ import nodemailer from "nodemailer";
 import MailComposer from "nodemailer/lib/mail-composer";
 import { simpleParser } from "mailparser";
 import { createClient } from "@supabase/supabase-js";
+import { ltmailSessionKey } from "./ltmail-session.server";
 
 const IMAP_HOST = process.env["LTMAIL_IMAP_HOST"] || "mail.ltgroup-ci.com";
 const SMTP_HOST = process.env["LTMAIL_SMTP_HOST"] || "mail.ltgroup-ci.com";
@@ -19,10 +20,7 @@ type Session = { email: string; password: string; exp: number };
 type FolderInfo = { path: string; name: string; specialUse?: string };
 
 function sessionKey() {
-  // Cette clé doit rester identique entre les déploiements : la modifier invalide les sessions chiffrées déjà enregistrées sur les appareils.
-  const secret = process.env["LTMAIL_SESSION_SECRET"];
-  if (!secret) throw new Error("Le service de messagerie n'est pas encore configuré.");
-  return createHash("sha256").update(secret).digest();
+  return ltmailSessionKey();
 }
 
 function sealSession(session: Session) {
@@ -59,22 +57,31 @@ function makeImap(session: Session, host: string) {
   });
 }
 
+function isAuthFailure(error: unknown) {
+  const e = error as { authenticationFailed?: boolean; responseText?: string; serverResponseCode?: string; message?: string; responseCode?: number } | null;
+  if (!e) return false;
+  if (e.authenticationFailed || e.serverResponseCode === "AUTHENTICATIONFAILED" || e.responseCode === 535) return true;
+  return /auth|login|password|credentials/i.test((e.message || "") + " " + (e.responseText || ""));
+}
+
 async function connectImap(session: Session) {
   let lastError: unknown;
   for (const host of [...new Set([FALLBACK_HOST, IMAP_HOST])]) {
     const client = makeImap(session, host);
+    // Sans écouteur, une coupure réseau tardive ferait planter le serveur.
+    client.on("error", () => undefined);
     try {
       await client.connect();
       return client;
     } catch (error) {
       lastError = error;
       try { await client.logout(); } catch { /* socket may not have opened */ }
+      // Un refus d'identifiants est définitif : ne pas réessayer sur un autre hôte (évite le blocage anti-intrusion).
+      if (isAuthFailure(error)) throw new Error("Adresse e-mail ou mot de passe incorrect.");
     }
   }
-  const message = lastError instanceof Error ? lastError.message : "Serveur IMAP inaccessible";
-  throw new Error(/auth|login|password|credentials|authentication/i.test(message)
-    ? "Adresse e-mail ou mot de passe incorrect."
-    : "Connexion IMAP impossible. Vérifiez le DNS et le certificat du serveur de messagerie.");
+  console.error("LT Mail IMAP:", lastError instanceof Error ? lastError.message : lastError);
+  throw new Error("Le serveur de messagerie ne répond pas pour le moment. Réessayez dans quelques instants.");
 }
 
 async function connectSmtp(session: Session) {
@@ -93,13 +100,12 @@ async function connectSmtp(session: Session) {
       } catch (error) {
         lastError = error;
         transport.close();
+        if (isAuthFailure(error)) throw new Error("Authentification SMTP refusée pour cette boîte.");
       }
     }
   }
-  const message = lastError instanceof Error ? lastError.message : "Serveur SMTP inaccessible";
-  throw new Error(/auth|login|password|credentials|authentication/i.test(message)
-    ? "Authentification SMTP refusée pour cette boîte."
-    : "Connexion SMTP impossible. Vérifiez le DNS et le certificat du serveur de messagerie.");
+  console.error("LT Mail SMTP:", lastError instanceof Error ? lastError.message : lastError);
+  throw new Error("Le serveur d'envoi ne répond pas pour le moment. Réessayez dans quelques instants.");
 }
 
 async function listFolders(client: ImapFlow): Promise<FolderInfo[]> {
@@ -221,8 +227,6 @@ export const mailLogin = createServerFn({ method: "POST" })
     try {
       await client.mailboxOpen("INBOX");
       const folders = await listFolders(client);
-      const smtp = await connectSmtp(session);
-      smtp.close();
       return { ok: true as const, token: sealSession(session), email: session.email, folders };
     } finally {
       await client.logout().catch(() => undefined);
