@@ -97,7 +97,7 @@ function Page() {
       </section>
 
       <section className="mx-auto grid max-w-7xl gap-6 px-5 py-7 lg:grid-cols-[0.85fr_1.15fr] lg:px-8 lg:py-8 border-t border-border">
-        <div id="devis" className="min-w-0">
+        <div className="min-w-0">
           <p className="eyebrow">Devis gratuit</p>
           <h2 className="mt-2 text-xl lg:text-2xl">Demandez votre devis</h2>
           <hr className="gold-rule mt-4 w-16" />
@@ -109,7 +109,7 @@ function Page() {
           </p>
         </div>
 
-        <div className="rounded-xl border border-border/80 bg-card p-4 shadow-soft sm:p-5">
+        <div id="devis" className="scroll-mt-28 rounded-xl border border-border/80 bg-card p-4 shadow-soft sm:p-5">
           {done ? (
             <div className="rounded-md border border-gold/40 bg-muted p-6">
               <h3 className="font-display text-xl">Demande envoyée</h3>
