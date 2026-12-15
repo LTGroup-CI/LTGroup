@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { LtAccessGate } from "@/components/site/LtAccessGate";
+import { CommShell } from "@/components/comm/CommShell";
 import { createFileRoute } from "@tanstack/react-router";
 import { driveDownload, driveUpload, workspaceCreate, workspaceDelete, workspaceList } from "@/lib/workspace.functions";
 import { ArrowLeft, Download, File, FileImage, FileSpreadsheet, FileText, Folder, FolderPlus, HardDrive, LoaderCircle, RefreshCw, Trash2, Upload, X } from "lucide-react";
@@ -61,7 +62,7 @@ function DrivePage(){
  };
  if(!token)return <LtAccessGate title="LT Drive" description="Connectez-vous avec votre adresse professionnelle pour accéder au stockage de l’équipe." icon={<HardDrive className="h-5 w-5" />} onConnected={(value)=>{setLoading(true);setToken(value);}} />;
 
- return <main className="min-h-screen bg-[#f3f6f3] text-[#193126]">
+ return <CommShell active="drive"><main className="min-h-screen bg-[#f3f6f3] text-[#193126]">
   <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2 border-b border-[#dce7dd] bg-white/95 px-3 py-2 shadow-sm backdrop-blur sm:px-5">
    <a href="/mail" className="text-sm font-extrabold tracking-wide">LT GROUP <span className="font-normal text-slate-400">/ LT Drive</span></a>
    <nav aria-label="Modules de communication" className="flex w-full flex-nowrap items-center justify-between gap-0 overflow-hidden rounded-xl border border-[#dce7dd] bg-[#f7faf7] p-1 sm:w-auto sm:justify-center sm:gap-1">    <a href="/mail" title="Mail" aria-label="Mail" className="flex min-w-0 flex-1 items-center justify-center rounded-lg px-1.5 py-2 text-[11px] font-semibold text-slate-600 hover:bg-white sm:flex-none sm:px-3"><Mail className="h-4 w-4 shrink-0"/><span className="hidden sm:inline">Mail</span></a>
@@ -83,5 +84,5 @@ function DrivePage(){
    <p className="mt-3 text-[11px] text-slate-400">Stockage privé. Les fichiers sont accessibles uniquement après connexion à une boîte LT GROUP. Limite actuelle d'import : 4 Mo par fichier.</p>
   </div>
   {preview&&<div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-3 sm:p-8"><section className="flex h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"><header className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3"><strong className="min-w-0 truncate text-sm">{preview.item.name}</strong><div className="flex items-center gap-2"><a href={preview.url} target="_blank" rel="noreferrer" className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50" title="Télécharger"><Download className="h-4 w-4"/></a><button onClick={()=>setPreview(null)} className="rounded-lg bg-rose-50 p-2 text-rose-600 hover:bg-rose-100" title="Fermer"><X className="h-4 w-4"/></button></div></header><div className="min-h-0 flex-1 bg-slate-100">{preview.item.mime_type?.startsWith("image/")?<img src={preview.url} alt={preview.item.name} className="h-full w-full object-contain"/>:preview.item.mime_type?.startsWith("video/")?<video src={preview.url} controls className="h-full w-full"/>:preview.item.mime_type?.includes("pdf")?<iframe title={preview.item.name} src={preview.url} className="h-full w-full bg-white"/>:<div className="grid h-full place-items-center p-8 text-center"><div><File className="mx-auto h-10 w-10 text-slate-400"/><p className="mt-3 text-sm font-semibold">Aperçu non disponible pour ce format</p><a href={preview.url} target="_blank" rel="noreferrer" className="mt-3 inline-flex rounded-lg bg-[#193d2b] px-4 py-2 text-xs font-semibold text-white">Télécharger le fichier</a></div></div>}</div></section></div>}
- </main>;
+ </main></CommShell>;
 }
